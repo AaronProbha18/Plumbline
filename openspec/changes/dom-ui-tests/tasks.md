@@ -1,6 +1,6 @@
 ## 1. DOM test setup
 
-- [ ] 1.1 Add `jsdom`, `@testing-library/react`, `@testing-library/user-event` as frontend dev dependencies; add one trivial `// @vitest-environment jsdom` smoke test proving `npm test` runs both Node and jsdom files.
+- [x] 1.1 Add `jsdom`, `@testing-library/react`, `@testing-library/user-event` as frontend dev dependencies; add one trivial `// @vitest-environment jsdom` smoke test proving `npm test` runs both Node and jsdom files.
 
 ## 2. Acceptance tests
 
