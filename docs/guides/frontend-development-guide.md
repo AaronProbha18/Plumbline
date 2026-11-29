@@ -297,7 +297,7 @@ for an empty list, so abstentions show no sources without a special case:
 
 ## 7. Testing
 
-**7.1 Vitest in Node, without jsdom or testing-library.** Components are
+**7.1 Vitest in Node by default; jsdom only per file.** Components are
 stateless enough to check as static markup with React's own
 `renderToStaticMarkup`:
 
@@ -323,10 +323,28 @@ returns and call a handler with a fake event (`shell/SidebarDrawer.test.tsx`).
 Stub `window` with `vi.stubGlobal` for code that uses the History API
 (`shell/route.test.ts`). `AppShell` takes the saved chat's load result as a
 prop (`saved`), so its loading, not-found and error screens are static tests too.
-A static render cannot show these, so check them by hand in the running app:
-that a restored thread keeps its `metadata.custom` after the runtime loads
-`initialMessages`, the sidebar list refreshing after a rename or delete, focus
-moving into the rename input, and the thread's height under the chat header.
+A static render cannot show effects, events or focus. Test those in a file
+named `*.dom.test.tsx` that starts with `// @vitest-environment jsdom` and uses
+Testing Library and `user-event`; every other file stays in Node. Each file
+opts in on its own, and `npm test` runs both kinds
+(`chat/new-chat.dom.test.tsx`, `documents/documents.dom.test.tsx`,
+`shell/drawer-focus.dom.test.tsx`). Three things to know:
+
+- jsdom has no `ResizeObserver`, which the chat thread needs. A test that
+  mounts it stubs one with `vi.stubGlobal('ResizeObserver', ...)`.
+- `fetch` is stubbed per file and throws on a URL it does not know, so a
+  missed endpoint fails the test (see 7.2).
+- No stylesheet is loaded in tests, so Tailwind classes have no effect and a
+  `md:hidden` element is still present. Assert focus and roles, not CSS
+  visibility.
+
+Clean up in `afterEach` (`cleanup()`, `vi.unstubAllGlobals()`, and reset the
+URL if the test moved it).
+
+Check these by hand in the running app: a restored thread keeps its
+`metadata.custom` after the runtime loads `initialMessages`; the sidebar list
+refreshes after a rename or delete; focus moves into the rename input; the
+thread's height under the chat header.
 
 A read-only thread can't run or cancel, so Stop, Copy (the clipboard),
 Regenerate and scrolling are checked by hand in a browser, and so is the
