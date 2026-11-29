@@ -120,8 +120,8 @@ def get_recorder(conn: Conn) -> Recorder:
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health() -> dict[str, str | None]:
+    return {"status": "ok", "chat_model": os.environ.get("PLUMBLINE_LLM") or None}
 
 
 @app.get("/quality")

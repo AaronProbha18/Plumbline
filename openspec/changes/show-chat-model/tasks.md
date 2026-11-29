@@ -1,6 +1,6 @@
 ## 1. Backend
 
-- [ ] 1.1 `/health` returns `chat_model` (the `PLUMBLINE_LLM` value, or `null` when unset or empty); update `test_health.py` and the `/health` assertion in `test_ui_mount.py`; document the field wherever the docs list `/health`.
+- [x] 1.1 `/health` returns `chat_model` (the `PLUMBLINE_LLM` value, or `null` when unset or empty); update `test_health.py` and the `/health` assertion in `test_ui_mount.py`; document the field wherever the docs list `/health`.
 
 ## 2. Frontend
 
