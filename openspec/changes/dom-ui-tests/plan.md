@@ -1,45 +1,49 @@
 ## Task
-2.1 GIVEN a chat with an answer WHEN the person activates New chat THEN the thread is empty (fetch stubbed, no live backend).
+2.2 GIVEN the Documents page WHEN a file is uploaded or a document is deleted THEN the list and the sidebar count update (API stubbed).
 
 ## Scope
-- Guide read: `docs/guides/frontend-development-guide.md` §7.1. Its Node-first default is why this file opts into jsdom: the behaviour needs effects and click events, which static markup can't show.
-- One new test file, `frontend/src/chat/new-chat.dom.test.tsx`, with the `// @vitest-environment jsdom` docblock.
-- It renders the real `<App />` and stubs `fetch` with `vi.stubGlobal`, routed by URL and method:
-  - `GET /documents` returns one synthetic document, so the chat shows instead of the first-run screen.
-  - `GET /conversations` returns `[]`.
-  - `GET /unanswered` returns `{ items: [] }`.
-  - `GET /quality` returns `{ state: 'not_measured', eval_command: 'x' }`.
-  - `GET /connectors` is stubbed only if `App` fetches it on load (UNVERIFIED, checked when I run it).
-  - `POST /chat` returns an SSE body of `delta` and `done` events, using the format in `chat/sse.ts` (`event: x\ndata: {json}\n\n`). The `done` event carries no `conversation_id`, so the URL stays `/`.
-- Flow:
-  1. Type a synthetic question and click Send.
-  2. Wait for the stubbed answer text.
-  3. Click New chat.
-  4. Assert the answer and question text are gone and the welcome text "Ask about your documents" shows.
-- Data is synthetic only: a fake document title and a fake question and answer.
+- Guide read: `docs/guides/frontend-development-guide.md` §7.1. The test needs effects, file and click events, and a confirm dialog, so it opts into jsdom.
+- One new file, `frontend/src/documents/documents.dom.test.tsx`, with the `// @vitest-environment jsdom` docblock and two tests.
+- It renders the real `<App />` at `/app/documents` (`window.history.replaceState` before render). `fetch` is stubbed with a stateful in-file document array:
+  - `GET /documents` returns the array.
+  - `POST /documents` returns 201 `{ title, chunks }` and prepends a synthetic document.
+  - `DELETE /documents/{id}` returns 204 and removes it.
+  - `GET /conversations`, `/unanswered` and `/quality` return the same stubs as 2.1.
+  - An unknown request throws.
+- Upload test:
+  1. Start with one document, "Sample Policy". The sidebar link reads "Documents (1)".
+  2. Upload a synthetic `File` through the "Upload a PDF or Word document" input with `user.upload`.
+  3. Wait for the new title in the list and the "Documents (2)" link.
+- Delete test:
+  1. Start with two documents.
+  2. Click `Delete <title>`, confirm in the dialog.
+  3. The title leaves the list and the link reads "Documents (1)".
+- `ResizeObserver` is stubbed in the file only if the Documents page mounts the chat thread (it does: the chat stays mounted but hidden), so yes.
 
 ## Not in scope
-- Documents upload/delete (2.2), the drawer focus test (2.3) and the guide rewrite (3.1).
-- Any change to `App.tsx`, a shared stub helper or a test-utils module. The stub stays inline until 2.2 shows what is shared.
-- jsdom polyfills in config.
+- The drawer test (2.3) and the guide rewrite (3.1).
+- Search and type filters, upload failure messages, the first-run empty state, and the samples button.
+- A shared stub or helper module. 2.1 and 2.2 each keep their stub inline, which is two copies. A shared helper waits until 2.3 shows the third need.
+- Any change to production code.
 
 ## Files
 | File | Change |
 | --- | --- |
-| `frontend/src/chat/new-chat.dom.test.tsx` | new DOM acceptance test |
+| `frontend/src/documents/documents.dom.test.tsx` | new DOM acceptance tests |
 
 ## Tests
-- Spec scenario "New chat empties the thread" (tasks 2.1): the flow above, ending with an empty thread and the welcome text visible.
-- The New chat button appears twice in jsdom (desktop sidebar plus the mobile drawer closed). I use `getAllByRole('button', { name: 'New chat' })[0]`, because CSS `hidden md:block` doesn't apply in jsdom.
+- "Upload adds the document to the list and the sidebar count" (task 2.2, upload half).
+- "Delete removes the document from the list and the sidebar count" (task 2.2, delete half).
+- Each is proved to fail by temporarily breaking the step it checks (skip the upload or the confirm click), as in 2.1.
 
 ## Checks to run
-- `cd frontend && npx vitest run src/chat/new-chat.dom.test.tsx`
+- `cd frontend && npx vitest run src/documents/documents.dom.test.tsx`
 - `cd frontend && npm test`
 - `cd frontend && npm run lint`
 - `cd frontend && npm run build`
 
 ## Risks / Questions
-- UNVERIFIED: `@assistant-ui/react` may need browser APIs jsdom lacks (`ResizeObserver`, `scrollTo`, `matchMedia`). If so, I stub the missing ones with `vi.stubGlobal` inside this file and report it. A repo-wide setup file stays out of scope.
-- UNVERIFIED: whether `new Response(stream)` in Node's `fetch` stub gives `parseSse` a working `body` under jsdom. If jsdom's globals interfere, I fall back to Node's own `Response`/`TextDecoderStream`.
-- `useCollapsed` reads `localStorage`, which jsdom provides. I'll clear it and reset the URL between tests.
-- If `App` fetches an endpoint I haven't stubbed, the test fails loudly. The stub throws on unknown URLs rather than answering silently.
+- The sidebar shows "Documents (N)" in the desktop sidebar. The drawer's copy isn't rendered while it is closed (UNVERIFIED), so I expect a single match. I use `getAllByRole` and take the first if there are several.
+- The confirm dialog renders in a portal. Testing Library queries `document.body`, so `screen` should find it (UNVERIFIED).
+- jsdom's `File` upload with `accept=".pdf,.docx"` filters by file type in `user-event`. I give the synthetic file a `.pdf` name and `application/pdf` type to be accepted.
+- Synthetic data only: fake titles, fake file bytes.
