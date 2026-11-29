@@ -1,21 +1,21 @@
 ## Task
-2.1 Set `--ring` in both theme blocks of `index.css` so the contrast test passes.
+2.2 Replace `outline-ring/50` and `ring-ring/50` with solid `outline-ring` and `ring-ring` everywhere in `src/` (including the vendored kit). Run `npm test`, lint and build.
 
 ## Scope
-- Light `--ring` darkened to oklch(0.6 0 0) (~3.9:1 on white). Dark `--ring` already passes (0.556 on 0.145), left unchanged. Guide: frontend-development-guide.md.
+- sed the 6 files (index.css, ChatList, FeedbackControls, Sidebar, button, thread.aui). Guide: frontend-development-guide.md.
 ## Not in scope
-- Class changes (2.2).
+- ring-destructive/20 and other tints.
 
 ## Files
 | File | Change |
 | --- | --- |
-| frontend/src/index.css | light --ring value |
+| the 6 files above | drop /50 on ring token |
 
 ## Tests
-- design-tokens.test.ts ring contrast test passes.
+- translucent-ring test passes; full suite green.
 
 ## Checks to run
-- npx vitest run src/design-tokens.test.ts (translucent test still fails until 2.2)
+- npm test; npm run lint; npm run build (from frontend/)
 
 ## Risks / Questions
 - none

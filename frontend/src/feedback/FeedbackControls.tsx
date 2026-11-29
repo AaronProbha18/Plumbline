@@ -58,7 +58,7 @@ export function FeedbackView({ state, onUp, onDown, onCancel, onSubmit }: ViewPr
             <legend className="text-foreground mb-1 font-medium">What went wrong? (optional)</legend>
             {REASONS.map((r) => (
               <label key={r.value} className="flex items-center gap-2">
-                <input type="radio" name="reason" value={r.value} className="focus-visible:ring-ring/50 focus-visible:ring-2" />
+                <input type="radio" name="reason" value={r.value} className="focus-visible:ring-ring focus-visible:ring-2" />
                 {r.label}
               </label>
             ))}
@@ -69,7 +69,7 @@ export function FeedbackView({ state, onUp, onDown, onCancel, onSubmit }: ViewPr
               name="comment"
               maxLength={2000}
               rows={3}
-              className="border-input bg-background focus-visible:ring-ring/50 rounded-md border p-2 outline-none focus-visible:ring-2"
+              className="border-input bg-background focus-visible:ring-ring rounded-md border p-2 outline-none focus-visible:ring-2"
             />
           </label>
           <div className="flex gap-2">
