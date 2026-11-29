@@ -30,7 +30,6 @@ None from the proposal. Notes for review:
 
 - `ResizeObserver` is stubbed in the New chat and Documents tests because jsdom lacks it and the chat thread needs it. The drawer test needs no stubs (confirmed after review).
 - `npm install` reported 4 moderate audit findings. They are not investigated; check them when reviewing the new dev dependencies.
-- The guide's hand-check list still names drawer focus as a manual check, which test 2.3 now covers. Left as out of scope.
 
 ## Verdict
 
