@@ -26,6 +26,7 @@ type Props = {
   onNewChat: () => void
   onNavigate?: () => void // after a navigating click, so the drawer can close
   chats?: ChatsProps // the saved chats; the section is hidden when there are none or the sidebar is collapsed
+  chatModel?: string | null // the running chat model, shown under Docs; nothing when absent or collapsed
 }
 
 /** A tooltip on the right of `children`, shown only when `show` (the collapsed, icon-only sidebar). */
@@ -40,7 +41,7 @@ function Tip({ label, show, children }: { label: string; show: boolean; children
 }
 
 /** Main navigation. Collapsed shows icons only; every item keeps its name as screen-reader text. */
-export function Sidebar({ page, documentCount, unansweredCount, collapsed, onToggleCollapse, onNewChat, onNavigate, chats }: Props) {
+export function Sidebar({ page, documentCount, unansweredCount, collapsed, onToggleCollapse, onNewChat, onNavigate, chats, chatModel }: Props) {
   const label = collapsed ? 'sr-only' : undefined
   // Collapsed: icons centred and spaced apart.
   const row = collapsed ? `${item} justify-center py-2.5` : `${item} py-1.5`
@@ -127,6 +128,7 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
             <span className={label}>Docs</span>
           </a>
         </Tip>
+        {chatModel && !collapsed && <p className="px-2 text-xs text-muted-foreground">{chatModel}</p>}
       </nav>
     </TooltipProvider>
   )

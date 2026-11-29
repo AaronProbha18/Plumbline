@@ -1,22 +1,25 @@
 ## Task
-2.1 Add a `/health` fetch helper that returns the model id, or `null` on a null value or any failure, with a unit test for each case.
+2.2 Add a footer line under the Docs link in `Sidebar.tsx` (no footer exists today; hidden when the sidebar is collapsed) that shows the model id when the helper returns one and nothing otherwise, with tests for both scenarios (model present; no model / request failed).
 
 ## Scope
-- `getChatModel()` in new `frontend/src/shell/health.ts`, never throws. Guide read: frontend-development-guide (7.2 stubbed fetch).
+- `useChatModel` hook (fetch once on mount) beside `getChatModel`; App passes `chatModel` via AppShell and SidebarDrawer to Sidebar; Sidebar renders the line. Guide read: frontend-development-guide (colours from tokens, 7.1 static tests).
 ## Not in scope
-- Hook, Sidebar, App wiring (2.2).
+- Model-name mapping, other models.
 
 ## Files
 | File | Change |
 | --- | --- |
-| frontend/src/shell/health.ts | helper |
-| frontend/src/shell/health.test.ts | model / null / non-ok / network failure |
+| frontend/src/shell/health.ts | `useChatModel` |
+| frontend/src/App.tsx | call hook, pass `chatModel` |
+| frontend/src/shell/AppShell.tsx, SidebarDrawer.tsx | optional `chatModel` prop passed through |
+| frontend/src/shell/Sidebar.tsx | footer line, `text-muted-foreground` token |
+| frontend/src/shell/Sidebar.test.tsx | present / null / undefined / collapsed |
 
 ## Tests
-- Spec scenario "No model name available" (helper half) and the present case.
+- Scenarios "Footer shows the configured model" and "No model name available".
 
 ## Checks to run
 - `cd frontend && npm run lint && npm run build && npm test`
 
 ## Risks / Questions
-- none
+- Visual check in a browser not run by this agent (reported).

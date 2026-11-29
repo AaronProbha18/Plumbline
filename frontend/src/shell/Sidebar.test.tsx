@@ -16,7 +16,7 @@ const chats: ChatsProps = {
   onRename: () => {},
   onDelete: () => {},
 }
-const render = (page: Page = 'chat', collapsed = false, withChats?: ChatsProps) =>
+const render = (page: Page = 'chat', collapsed = false, withChats?: ChatsProps, chatModel?: string | null) =>
   renderToStaticMarkup(
     <Sidebar
       page={page}
@@ -26,6 +26,7 @@ const render = (page: Page = 'chat', collapsed = false, withChats?: ChatsProps) 
       onToggleCollapse={() => {}}
       onNewChat={() => {}}
       chats={withChats}
+      chatModel={chatModel}
     />,
   )
 const links = (html: string, href: string) => html.match(new RegExp(`<a[^>]*href="${href}"[^>]*>`, 'g')) ?? []
@@ -141,5 +142,22 @@ describe('Sidebar', () => {
 
   it('expanded offers Collapse', () => {
     expect(render()).toContain('aria-label="Collapse sidebar"')
+  })
+})
+
+describe('Sidebar chat model footer', () => {
+  it('shows the model id under the Docs link', () => {
+    const html = render('chat', false, undefined, 'fake:chat')
+
+    expect(html).toContain('fake:chat')
+    expect(html.indexOf('fake:chat')).toBeGreaterThan(html.indexOf('>Docs<'))
+  })
+
+  it('shows nothing when there is no model, or the request failed', () => {
+    for (const none of [null, undefined]) expect(render('chat', false, undefined, none)).not.toContain('text-xs text-muted-foreground">')
+  })
+
+  it('is hidden when the sidebar is collapsed', () => {
+    expect(render('chat', true, undefined, 'fake:chat')).not.toContain('fake:chat')
   })
 })
