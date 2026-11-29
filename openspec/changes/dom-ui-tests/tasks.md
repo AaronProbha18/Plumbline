@@ -6,7 +6,7 @@
 
 - [x] 2.1 GIVEN a chat with an answer WHEN the person activates New chat THEN the thread is empty (fetch stubbed, no live backend).
 - [x] 2.2 GIVEN the Documents page WHEN a file is uploaded or a document is deleted THEN the list and the sidebar count update (API stubbed).
-- [ ] 2.3 GIVEN the narrow-window drawer WHEN it opens and closes THEN focus moves in and returns to the menu button.
+- [x] 2.3 GIVEN the narrow-window drawer WHEN it opens and closes THEN focus moves in and returns to the menu button.
 
 ## 3. Guide
 
