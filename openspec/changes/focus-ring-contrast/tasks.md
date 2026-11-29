@@ -1,6 +1,6 @@
 ## 1. Test first
 
-- [ ] 1.1 In `design-tokens.test.ts`, add a test that `--ring` has at least 3:1 contrast against `--background` in light and dark, and a test that no file under `src/` uses a translucent ring (`ring/<n>`). Both fail on the current code.
+- [x] 1.1 In `design-tokens.test.ts`, add a test that `--ring` has at least 3:1 contrast against `--background` in light and dark, and a test that no file under `src/` uses a translucent ring (`ring/<n>`). Both fail on the current code.
 
 ## 2. Fix
 

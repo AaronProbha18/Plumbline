@@ -1,6 +1,6 @@
 /// <reference types="node" /> // this test reads index.css from disk
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 // Guards the styling rules in docs/guides/frontend-development-guide.md §6.
@@ -87,6 +87,23 @@ describe('design tokens', () => {
 
     expect(colours.length).toBeGreaterThan(0)
     for (const c of colours) expect(PAIRS, `text-${c} is not measured`).toContainEqual([`--${c}`, '--background'])
+  })
+
+  it.each([
+    ['light', light],
+    ['dark', dark],
+  ])('keeps the focus ring at 3:1 against the background in %s mode', (_, block) => {
+    const t = tokens(block)
+    expect(contrast(t['--ring'], t['--background'])).toBeGreaterThanOrEqual(3)
+  })
+
+  it('uses no translucent focus ring anywhere in src', () => {
+    const dir = fileURLToPath(new URL('.', import.meta.url))
+    const files = (readdirSync(dir, { recursive: true }) as string[]).filter(
+      (f) => /\.(tsx?|css)$/.test(f) && !/\.test\.tsx?$/.test(f),
+    )
+    const hits = files.filter((f) => /(outline-ring|ring-ring)\/\d+/.test(readFileSync(dir + f, 'utf-8')))
+    expect(hits).toEqual([])
   })
 
   it('computes contrast like the WCAG formula', () => {
