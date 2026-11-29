@@ -1,23 +1,21 @@
 ## Task
-1.1 In `design-tokens.test.ts`, add a test that `--ring` has at least 3:1 contrast against `--background` in light and dark, and a test that no file under `src/` uses a translucent ring (`ring/<n>`). Both fail on the current code.
+2.1 Set `--ring` in both theme blocks of `index.css` so the contrast test passes.
 
 ## Scope
-- Two tests in design-tokens.test.ts, reusing `tokens`, `contrast`, `tokenBlocks`. Guide read: frontend-development-guide.md (focus rule, §6).
-- Translucent test scans `src/**` (non-test files) for `(outline-ring|ring-ring)/<n>` via node fs.
+- Light `--ring` darkened to oklch(0.6 0 0) (~3.9:1 on white). Dark `--ring` already passes (0.556 on 0.145), left unchanged. Guide: frontend-development-guide.md.
 ## Not in scope
-- Fixing --ring or classes (2.1, 2.2); destructive ring tints.
+- Class changes (2.2).
 
 ## Files
 | File | Change |
 | --- | --- |
-| frontend/src/design-tokens.test.ts | add 2 tests |
+| frontend/src/index.css | light --ring value |
 
 ## Tests
-- ring >= 3:1 on background, light and dark (fails: 0.708 on white ~2.6:1).
-- no translucent ring token in src (fails: 8 hits).
+- design-tokens.test.ts ring contrast test passes.
 
 ## Checks to run
-- npx vitest run src/design-tokens.test.ts (expect 2 failures)
+- npx vitest run src/design-tokens.test.ts (translucent test still fails until 2.2)
 
 ## Risks / Questions
 - none
