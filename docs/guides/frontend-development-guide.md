@@ -334,14 +334,17 @@ opts in on its own, and `npm test` runs both kinds
   mounts it stubs one with `vi.stubGlobal('ResizeObserver', ...)`.
 - `fetch` is stubbed per file and throws on a URL it does not know, so a
   missed endpoint fails the test (see 7.2).
-- jsdom ignores Tailwind classes, so a `md:hidden` element is still present.
-  Assert focus and roles, not CSS visibility.
+- No stylesheet is loaded in tests, so Tailwind classes have no effect and a
+  `md:hidden` element is still present. Assert focus and roles, not CSS
+  visibility.
 
 Clean up in `afterEach` (`cleanup()`, `vi.unstubAllGlobals()`, and reset the
-URL if the test moved it). Anything still not covered, check by hand
-in the running app: that a restored thread keeps its `metadata.custom` after the runtime loads
-`initialMessages`, the sidebar list refreshing after a rename or delete, focus
-moving into the rename input, and the thread's height under the chat header.
+URL if the test moved it).
+
+Check these by hand in the running app: a restored thread keeps its
+`metadata.custom` after the runtime loads `initialMessages`; the sidebar list
+refreshes after a rename or delete; focus moves into the rename input; the
+thread's height under the chat header.
 
 A read-only thread can't run or cancel, so Stop, Copy (the clipboard),
 Regenerate and scrolling are checked by hand in a browser, and so is the

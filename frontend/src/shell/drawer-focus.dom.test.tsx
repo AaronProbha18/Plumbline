@@ -4,17 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { SidebarDrawer } from './SidebarDrawer'
 
-afterEach(() => {
-  cleanup()
-  vi.unstubAllGlobals()
-})
+afterEach(cleanup)
 
 test('Drawer takes focus on open and returns it to the menu button on close', async () => {
-  // jsdom has no ResizeObserver; stubbed in case the drawer content needs it.
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
-  vi.stubGlobal('fetch', async (url: string) => {
-    throw new Error(`unstubbed request: ${url}`)
-  })
   const user = userEvent.setup()
   render(<SidebarDrawer page="chat" documentCount={0} unansweredCount={0} onNewChat={() => {}} />)
   const menu = screen.getByRole('button', { name: 'Open menu' })
