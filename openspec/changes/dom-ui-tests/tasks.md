@@ -10,4 +10,4 @@
 
 ## 3. Guide
 
-- [ ] 3.1 Rewrite `docs/guides/frontend-development-guide.md` §7.1: Node static markup by default, jsdom + Testing Library per file only for effects, events and focus.
+- [x] 3.1 Rewrite `docs/guides/frontend-development-guide.md` §7.1: Node static markup by default, jsdom + Testing Library per file only for effects, events and focus.
