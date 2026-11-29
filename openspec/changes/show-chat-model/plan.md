@@ -1,23 +1,22 @@
 ## Task
-1.1 `/health` returns `chat_model` (the `PLUMBLINE_LLM` value, or `null` when unset or empty); update `test_health.py` and the `/health` assertion in `test_ui_mount.py`; document the field wherever the docs list `/health`.
+2.1 Add a `/health` fetch helper that returns the model id, or `null` on a null value or any failure, with a unit test for each case.
 
 ## Scope
-- Add `chat_model` to `/health` in `app.py`. Guides read: backend-development-guide.
+- `getChatModel()` in new `frontend/src/shell/health.ts`, never throws. Guide read: frontend-development-guide (7.2 stubbed fetch).
 ## Not in scope
-- Frontend; any other route.
+- Hook, Sidebar, App wiring (2.2).
 
 ## Files
 | File | Change |
 | --- | --- |
-| backend/src/plumbline/api/app.py | `/health` returns `chat_model` |
-| backend/tests/test_health.py | set / unset / empty cases |
-| backend/tests/test_ui_mount.py | two `/health` assertions include `chat_model` |
+| frontend/src/shell/health.ts | helper |
+| frontend/src/shell/health.test.ts | model / null / non-ok / network failure |
 
 ## Tests
-- Health reports the model: set, unset, empty.
+- Spec scenario "No model name available" (helper half) and the present case.
 
 ## Checks to run
-- `cd backend && uv run ruff check . && uv run ruff format --check . && uv run pytest tests/test_health.py tests/test_ui_mount.py tests/test_boundaries.py`
+- `cd frontend && npm run lint && npm run build && npm test`
 
 ## Risks / Questions
-- Docs: grep of docs/ and READMEs finds no place that lists `/health`, so no doc edit.
+- none
