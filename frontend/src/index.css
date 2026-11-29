@@ -19,7 +19,7 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --ring: oklch(0.6 0 0);
   --radius: 0.625rem;
 }
 @media (prefers-color-scheme: dark) {
@@ -69,7 +69,7 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 @layer base {
-  * { @apply border-border outline-ring/50; }
+  * { @apply border-border outline-ring; }
   body { @apply bg-background text-foreground; }
 }
 body { margin: 0; }
