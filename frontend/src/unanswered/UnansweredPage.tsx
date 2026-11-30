@@ -142,6 +142,10 @@ type ViewProps = {
   onDismissed: (dismissed: boolean) => void
   onRestore: (id: string) => void
   onRecheck: (item: UnansweredItem) => void
+  onRecheckAll?: () => void
+  /** Re-check all is running or has finished: "Re-checking 2 of 5", announced politely. */
+  progress?: string
+  running?: boolean
   rowState?: Record<string, RowState>
   /** What the last re-check resolved, announced politely. */
   notice?: string
@@ -149,7 +153,7 @@ type ViewProps = {
   undo?: { id: string; question: string } | null
 }
 
-export function UnansweredView({ items, counts, message, days, onDays, onDismiss, dismissed, onDismissed, onRestore, onRecheck, rowState = {}, notice = '', undo }: ViewProps) {
+export function UnansweredView({ items, counts, message, days, onDays, onDismiss, dismissed, onDismissed, onRestore, onRecheck, onRecheckAll, progress = '', running = false, rowState = {}, notice = '', undo }: ViewProps) {
   const total = dismissed ? counts.dismissed : counts.open
   return (
     <div className="flex min-h-full flex-col">
@@ -181,6 +185,12 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
               </button>
             ))}
           </nav>
+          {!dismissed && (
+            <Button type="button" variant="outline" disabled={running || items.length === 0} onClick={onRecheckAll} className="min-h-9 px-3">
+              <RefreshCwIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              Re-check all
+            </Button>
+          )}
           <label>
             <span className="sr-only">Date range</span>
             <select
@@ -200,7 +210,7 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
           {message}
         </p>
         <p role="status" aria-live="polite" className="min-h-5 text-sm text-foreground">
-          {notice}
+          {progress || notice}
         </p>
         {items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
@@ -255,7 +265,7 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
                       type="button"
                       variant="outline"
                       aria-label={`Re-check: ${item.question}`}
-                      disabled={rowState[item.id] === 'busy'}
+                      disabled={running || rowState[item.id] === 'busy'}
                       onClick={() => onRecheck(item)}
                       className="min-h-9 px-3"
                     >
@@ -304,10 +314,15 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
   const [rowState, setRowState] = useState<Record<string, RowState>>({})
   const [notice, setNotice] = useState('')
   const { items, counts, message, dismiss, restore, recheck } = useUnanswered(days, dismissed)
-  const checkRow = async (item: UnansweredItem) => {
+  const [progress, setProgress] = useState('')
+  const [running, setRunning] = useState(false)
+  const stop = useRef<AbortController | null>(null)
+  useEffect(() => () => stop.current?.abort(), [])
+  const checkRow = async (item: UnansweredItem, signal?: AbortSignal) => {
     setNotice('')
     setRowState((s) => ({ ...s, [item.id]: 'busy' }))
-    const result = await recheck(item.id)
+    const result = await recheck(item.id, signal)
+    if (signal?.aborted) return
     setRowState((s) => {
       const next = { ...s, [item.id]: result ? ('still' as const) : ('error' as const) }
       if (result?.resolved) delete next[item.id]
@@ -317,6 +332,20 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
       setNotice(`Now answered: "${item.question}" (${result.document_title})`)
       onChanged?.()
     }
+  }
+  /** One request at a time over the listed open rows; a failed row shows its error and the run goes on. */
+  const checkAll = async () => {
+    const controller = new AbortController()
+    stop.current = controller
+    const queue = items.slice()
+    setRunning(true)
+    for (const [i, item] of queue.entries()) {
+      setProgress(`Re-checking ${i + 1} of ${queue.length}`)
+      await checkRow(item, controller.signal)
+      if (controller.signal.aborted) return
+    }
+    setProgress(`Re-checked ${queue.length} ${queue.length === 1 ? 'question' : 'questions'}`)
+    setRunning(false)
   }
   useEffect(() => {
     if (!undo) return
@@ -345,7 +374,13 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
         setUndo(null)
         if (await restore(id)) onChanged?.()
       }}
-      onRecheck={checkRow}
+      onRecheck={(item) => {
+        setProgress('')
+        checkRow(item)
+      }}
+      onRecheckAll={checkAll}
+      progress={progress}
+      running={running}
       rowState={rowState}
       notice={notice}
       undo={undo}

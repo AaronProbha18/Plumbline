@@ -11,7 +11,7 @@
 
 - [x] 3.1 `unanswered/api.ts` and `useUnanswered`: `may_be_answered` and a `recheck` call, with tests.
 - [x] 3.2 "May be answered now" mark and a per-row Re-check action with its result (row leaves, mark clears, or a row error). Tests for all three, accessible names and focus.
-- [ ] 3.3 Re-check all: one request at a time over open rows, progress in a live region, continue past a failed row, stop on unmount. Tests for order, progress announcement, continue-on-error and abort.
+- [x] 3.3 Re-check all: one request at a time over open rows, progress in a live region, continue past a failed row, stop on unmount. Tests for order, progress announcement, continue-on-error and abort.
 
 ## 4. Docs
 

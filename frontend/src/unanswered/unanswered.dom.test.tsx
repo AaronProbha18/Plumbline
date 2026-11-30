@@ -248,3 +248,92 @@ test('a failed Re-check shows an error on its row and keeps the focusable button
   expect((button as HTMLButtonElement).disabled).toBe(false)
   expect(screen.getByText('Refund window?')).toBeTruthy()
 })
+
+// Wraps the stub so a re-check can wait for the test, fail for chosen ids, and be seen in order.
+function gateRechecks(failIds: string[] = []) {
+  const fetchWas = globalThis.fetch
+  const calls: { id: string; signal?: AbortSignal | null }[] = []
+  const waiting: (() => void)[] = []
+  let inflight = 0
+  let maxInflight = 0
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (init?.method !== 'POST' || !url.endsWith('/recheck')) return fetchWas(url, init)
+    const id = url.split('/')[2]
+    calls.push({ id, signal: init.signal })
+    maxInflight = Math.max(maxInflight, ++inflight)
+    try {
+      await new Promise<void>((resolve, reject) => {
+        waiting.push(resolve)
+        init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      })
+    } finally {
+      inflight--
+    }
+    return failIds.includes(id) ? new Response(null, { status: 503 }) : json({ resolved: false })
+  })
+  return { calls, release: () => waiting.shift()!(), max: () => maxInflight }
+}
+
+const three = () => [
+  row('uq_1', 'First?', 'not_in_documents'),
+  row('uq_2', 'Second?', 'not_in_documents'),
+  row('uq_3', 'Third?', 'not_in_documents'),
+]
+
+test('Re-check all goes one at a time in list order and announces progress', async () => {
+  stubApi(three())
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText('First?')
+  const gate = gateRechecks()
+
+  await user.click(screen.getByRole('button', { name: 'Re-check all' }))
+
+  expect(await screen.findByText('Re-checking 1 of 3')).toBeTruthy()
+  expect(screen.getByText('Re-checking 1 of 3').closest('[aria-live="polite"]')).toBeTruthy()
+  expect((screen.getByRole('button', { name: 'Re-check all' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(gate.calls.map((c) => c.id)).toEqual(['uq_1'])
+  gate.release()
+  expect(await screen.findByText('Re-checking 2 of 3')).toBeTruthy()
+  gate.release()
+  expect(await screen.findByText('Re-checking 3 of 3')).toBeTruthy()
+  gate.release()
+  expect(await screen.findByText('Re-checked 3 questions')).toBeTruthy()
+  expect(gate.calls.map((c) => c.id)).toEqual(['uq_1', 'uq_2', 'uq_3'])
+  expect(gate.max()).toBe(1)
+})
+
+test('Re-check all continues past a failed row and shows its error', async () => {
+  stubApi(three())
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText('First?')
+  const gate = gateRechecks(['uq_2'])
+
+  await user.click(screen.getByRole('button', { name: 'Re-check all' }))
+  for (const text of ['Re-checking 1 of 3', 'Re-checking 2 of 3', 'Re-checking 3 of 3']) {
+    await screen.findByText(text)
+    gate.release()
+  }
+
+  expect(await screen.findByText('Re-checked 3 questions')).toBeTruthy()
+  expect(gate.calls.map((c) => c.id)).toEqual(['uq_1', 'uq_2', 'uq_3'])
+  expect(screen.getAllByText('Re-check failed. Try again.')).toHaveLength(1)
+  expect(screen.getAllByText('Still not answered')).toHaveLength(2)
+})
+
+test('leaving the page stops Re-check all and aborts the request in flight', async () => {
+  stubApi(three())
+  const user = userEvent.setup()
+  const { unmount } = render(<App />)
+  await screen.findByText('First?')
+  const gate = gateRechecks()
+  await user.click(screen.getByRole('button', { name: 'Re-check all' }))
+  await screen.findByText('Re-checking 1 of 3')
+
+  unmount()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+
+  expect(gate.calls).toHaveLength(1)
+  expect(gate.calls[0].signal?.aborted).toBe(true)
+})
