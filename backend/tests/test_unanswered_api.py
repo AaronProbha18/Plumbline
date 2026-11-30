@@ -97,3 +97,42 @@ def test_dismissed_filter_and_default_count(client, db):
 @pytest.mark.parametrize("days", ["5", "abc"])
 def test_invalid_days_is_422(client, days):
     assert client.get(f"/unanswered?days={days}").status_code == 422
+
+
+def _uid(db, key):
+    return db.execute(
+        "SELECT public_id FROM unanswered_questions WHERE key = %s", (key,)
+    ).fetchone()[0]
+
+
+def test_dismiss_hides_the_group(client, db):
+    _add(db, "Refused?", abstained=True)
+
+    r = client.post(f"/unanswered/{_uid(db, 'refused?')}/dismiss")
+
+    assert r.status_code == 204
+    assert client.get("/unanswered").json() == {"items": []}
+    assert len(client.get("/unanswered?dismissed=true").json()["items"]) == 1
+
+
+def test_dismiss_marked_wrong_without_reason_is_422(client, db):
+    _add(db, "Wrong?", abstained=False, rating="down")
+    uid = _uid(db, "wrong?")
+
+    assert client.post(f"/unanswered/{uid}/dismiss", json={}).status_code == 422
+    assert (
+        client.post(f"/unanswered/{uid}/dismiss", json={"reason": "bogus"}).status_code
+        == 422
+    )
+    assert (
+        client.post(f"/unanswered/{uid}/dismiss", json={"reason": "fixed"}).status_code
+        == 204
+    )
+    assert len(client.get("/unanswered?dismissed=true").json()["items"]) == 1
+
+
+def test_dismiss_unknown_id_is_404(client):
+    r = client.post("/unanswered/uq_nope/dismiss")
+
+    assert r.status_code == 404
+    assert r.json() == {"detail": "Not found"}

@@ -82,6 +82,9 @@ code marks this with a `ponytail:` comment.
 | 404 | (also) an unknown `conversation_id` on any `/conversations/{conversation_id}` route, or in a `POST /chat` request (checked before anything is generated); the message is always "Conversation not found" |
 | 200 | (also) `GET /unanswered`: refused and thumbs-down questions grouped by question; `days` of 7, 30 or 90 limits the range, absent means all time; each group has an opaque `id`, and `dismissed=true` lists only dismissed groups (default `false` hides them) |
 | 422 | (also) `GET /unanswered` with a `days` other than 7, 30 or 90 |
+| 204 | (also) `POST /unanswered/{id}/dismiss` hid the group; answers and feedback are unchanged |
+| 404 | (also) `POST /unanswered/{id}/dismiss` for an unknown id; the message is always "Not found" |
+| 422 | (also) `POST /unanswered/{id}/dismiss` on a Marked wrong group without a `reason` of `fixed`, `not_a_problem` or `other`, or with a `note` over 500 characters |
 | 200 | `GET /quality` always; no usable summary is `state: "not_measured"`, never an error |
 | 200 | (also) `GET /connectors` always; a connector that failed to load or declares another contract version is not listed |
 | 404 | (also) `POST /documents/samples` when the samples directory is missing; the message names the path |

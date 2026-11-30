@@ -1,25 +1,25 @@
 ## Task
-2.1 `list_groups` and `GET /unanswered` return `id` per group and accept `dismissed` (default false). Tests for both filter values and that the default count excludes dismissed groups.
+2.2 `POST /unanswered/{id}/dismiss` stores the dismissal, requires a reason when the latest event is Marked wrong (422 without), and returns 404 for an unknown id. Tests that answers and feedback are unchanged and that a later refusal stays hidden with a higher count.
 
 ## Scope
-- Join `unanswered_questions` in the list query; return `id` (public_id) and `dismissal_reason`; `dismissed` filter on `list_groups` and the route. Guides read: backend guide s2, s8; guide row for GET /unanswered updated.
+- `unanswered.dismiss` + `DismissRequest` + `ReasonRequired` (domain exception mapped to 422 at the route, guide s3.1); route returns 204 / 404 "Not found". Latest event computed all-time with `_KEY`. Guides read: backend guide s2, s3, s8; guide status table updated.
 
 ## Not in scope
-- dismiss/restore endpoints (2.2, 2.3).
+- restore (2.3), frontend.
 
 ## Files
 | File | Change |
 | --- | --- |
-| backend/src/plumbline/unanswered.py | join, id, dismissal_reason, filter |
-| backend/src/plumbline/api/app.py | `dismissed` query param |
-| backend/tests/test_unanswered.py, test_unanswered_api.py | key sets, filter tests |
-| docs/guides/backend-development-guide.md | GET /unanswered row |
+| backend/src/plumbline/unanswered.py | dismiss, request model, exception |
+| backend/src/plumbline/api/app.py | dismiss route |
+| backend/tests/test_unanswered.py, test_unanswered_api.py | tests |
+| docs/guides/backend-development-guide.md | status rows |
 
 ## Tests
-- Both filter values; default excludes dismissed; ids are `uq_`; no internal id leaks.
+- Spec scenarios: dismiss leaves list with data unchanged; asked again stays hidden, count grows; Marked wrong needs reason and it is stored; unknown id 404.
 
 ## Checks to run
-- ruff check/format; pytest unanswered + boundaries
+- ruff check/format; full pytest
 
 ## Risks / Questions
 - none

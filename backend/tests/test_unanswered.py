@@ -2,7 +2,12 @@ import psycopg
 import pytest
 
 from plumbline.feedback import FeedbackRequest, record_answer, save_feedback
-from plumbline.unanswered import list_groups
+from plumbline.unanswered import (
+    DismissRequest,
+    ReasonRequired,
+    dismiss,
+    list_groups,
+)
 
 pytestmark = pytest.mark.db
 
@@ -113,6 +118,63 @@ def test_dismissed_filter_splits_the_list(conn):
     ]
     (g,) = list_groups(conn, None, dismissed=True)
     assert (g["question"], g["dismissal_reason"]) == ("Hidden?", "fixed")
+
+
+def _uid(conn, key):
+    return conn.execute(
+        "SELECT public_id FROM unanswered_questions WHERE key = %s", (key,)
+    ).fetchone()[0]
+
+
+def test_dismiss_refused_needs_no_reason(conn):
+    _add(conn, "Q?")
+    assert dismiss(conn, _uid(conn, "q?"), DismissRequest())
+    assert list_groups(conn, None) == []
+    (g,) = list_groups(conn, None, dismissed=True)
+    assert g["dismissal_reason"] is None
+
+
+def test_dismiss_marked_wrong_requires_reason_and_stores_it(conn):
+    _add(conn, "Q?", abstained=False, rating="down")
+    uid = _uid(conn, "q?")
+    with pytest.raises(ReasonRequired):
+        dismiss(conn, uid, DismissRequest(note="only a note"))
+    assert len(list_groups(conn, None)) == 1
+
+    assert dismiss(conn, uid, DismissRequest(reason="fixed", note="docs updated"))
+    assert conn.execute(
+        "SELECT dismissal_reason, dismissal_note FROM unanswered_questions"
+    ).fetchone() == ("fixed", "docs updated")
+
+
+def test_dismiss_unknown_id(conn):
+    assert not dismiss(conn, "uq_nope", DismissRequest())
+
+
+def test_dismiss_leaves_answers_and_feedback_and_later_refusal_stays_hidden(conn):
+    _add(conn, "Q?", abstained=False, rating="down", age_days=2)
+    before = conn.execute(
+        "SELECT (SELECT count(*) FROM answers), (SELECT count(*) FROM feedback)"
+    ).fetchone()
+    dismiss(conn, _uid(conn, "q?"), DismissRequest(reason="other"))
+    assert (
+        conn.execute(
+            "SELECT (SELECT count(*) FROM answers), (SELECT count(*) FROM feedback)"
+        ).fetchone()
+        == before
+    )
+
+    _add(conn, " Q? ")  # refused again, spacing differs
+
+    assert list_groups(conn, None) == []
+    (g,) = list_groups(conn, None, dismissed=True)
+    assert g["count"] == 2
+
+
+def test_latest_event_decides_the_reason_rule(conn):
+    _add(conn, "Q?", abstained=False, rating="down", age_days=3)
+    _add(conn, "Q?", age_days=1)  # latest is a refusal
+    assert dismiss(conn, _uid(conn, "q?"), DismissRequest())
 
 
 def _keys(conn):

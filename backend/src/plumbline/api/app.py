@@ -299,6 +299,21 @@ def list_unanswered(
     return {"items": unanswered.list_groups(conn, days, dismissed)}
 
 
+@app.post("/unanswered/{unanswered_id}/dismiss", status_code=204)
+def dismiss_unanswered(
+    unanswered_id: str, conn: Conn, request: unanswered.DismissRequest | None = None
+) -> Response:
+    try:
+        found = unanswered.dismiss(
+            conn, unanswered_id, request or unanswered.DismissRequest()
+        )
+    except unanswered.ReasonRequired as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if not found:
+        raise HTTPException(404, "Not found")
+    return Response(status_code=204)
+
+
 @app.get("/conversations/{conversation_id}")
 def get_conversation(conversation_id: str, conn: Conn) -> dict:
     conversation = conversations.get(conn, conversation_id)

@@ -1,8 +1,21 @@
 """Questions the documents could not answer: refusals and thumbs-down answers."""
 
+from typing import Literal
+
 import psycopg
+from pydantic import BaseModel, Field
 
 from plumbline.ingestion import new_public_id
+
+
+class ReasonRequired(Exception):
+    """A Marked wrong group needs a dismissal reason."""
+
+
+class DismissRequest(BaseModel):
+    reason: Literal["fixed", "not_a_problem", "other"] | None = None
+    note: str | None = Field(default=None, max_length=500)
+
 
 _KEY = r"lower(regexp_replace(btrim(a.question), '\s+', ' ', 'g'))"
 
@@ -59,3 +72,29 @@ def list_groups(
     )
     rows = conn.execute(_QUERY, {"days": days, "dismissed": dismissed}).fetchall()
     return [dict(zip(keys, row)) for row in rows]
+
+
+def dismiss(conn: psycopg.Connection, public_id: str, req: DismissRequest) -> bool:
+    """Hide the group; False if no such id. Raises ReasonRequired for Marked wrong."""
+    row = conn.execute(
+        "SELECT key FROM unanswered_questions WHERE public_id = %s", (public_id,)
+    ).fetchone()
+    if row is None:
+        return False
+    (abstained,) = conn.execute(
+        f"""
+        SELECT a.abstained FROM answers a LEFT JOIN feedback f ON f.answer_id = a.id
+        WHERE {_KEY} = %s AND (a.abstained OR f.rating = 'down')
+        ORDER BY a.created_at DESC, a.id DESC LIMIT 1
+        """,
+        row,
+    ).fetchone() or (True,)
+    if not abstained and req.reason is None:
+        raise ReasonRequired("a reason is required for a Marked wrong question")
+    conn.execute(
+        "UPDATE unanswered_questions SET dismissed_at = now(),"
+        " dismissal_reason = %s, dismissal_note = %s, updated_at = now()"
+        " WHERE public_id = %s",
+        (req.reason, req.note, public_id),
+    )
+    return True
