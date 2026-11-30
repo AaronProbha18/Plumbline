@@ -30,7 +30,7 @@ def ensure_row(conn: psycopg.Connection, answer_public_id: str) -> None:
     )
 
 
-_GROUPS = f"""
+_QUERY = f"""
 WITH ev AS (
   SELECT a.id, {_KEY} AS key, a.question, a.created_at, a.abstained, f.reason
   FROM answers a LEFT JOIN feedback f ON f.answer_id = a.id
@@ -51,26 +51,10 @@ WITH ev AS (
             AND ev.created_at > uq.dismissed_at) AS since
   FROM latest l JOIN agg USING (key) JOIN unanswered_questions uq USING (key)
 )
-"""
-
-_QUERY = (
-    _GROUPS
-    + """
 SELECT public_id, question, n, last_at, why, fb_reason, dismissal_reason,
        dismissed_at, since
-FROM grp WHERE (dismissed_at IS NOT NULL) = %(dismissed)s
-ORDER BY last_at DESC, key
+FROM grp ORDER BY last_at DESC, key
 """
-)
-
-_COUNTS = (
-    _GROUPS
-    + """
-SELECT count(*) FILTER (WHERE dismissed_at IS NULL),
-       count(*) FILTER (WHERE dismissed_at IS NOT NULL)
-FROM grp
-"""
-)
 
 
 def list_groups(
@@ -93,12 +77,14 @@ def list_groups(
         "dismissed_at",
         "count_since_dismissed",
     )
-    params = {"days": days, "dismissed": dismissed}
-    rows = conn.execute(_QUERY, params).fetchall()
-    open_, closed = conn.execute(_COUNTS, params).fetchone()
+    rows = [
+        dict(zip(keys, row)) for row in conn.execute(_QUERY, {"days": days}).fetchall()
+    ]
+    shown = [r for r in rows if (r["dismissed_at"] is not None) == dismissed]
+    n_dismissed = sum(r["dismissed_at"] is not None for r in rows)
     return {
-        "items": [dict(zip(keys, row)) for row in rows],
-        "counts": {"open": open_, "dismissed": closed},
+        "items": shown,
+        "counts": {"open": len(rows) - n_dismissed, "dismissed": n_dismissed},
     }
 
 

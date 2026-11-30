@@ -56,9 +56,9 @@ src/
           ConnectorCard.tsx  one connector: subtitle, status pill, metric bars, last-checked footer
           ConnectorsPage.tsx title, intro, 0.80 explainer, card grid, Build your own card;
                              joins /connectors, /quality and /documents by connector name
-  unanswered/ api.ts   GET /unanswered?days=
+  unanswered/ api.ts   GET /unanswered?days= (items plus open/dismissed counts)
           useUnanswered.ts   the refused and wrong-marked groups for a range: fetched on mount, on a range change and after refresh
-          UnansweredPage.tsx title, Date range select, rows (question, Asked N times, last date, reason text, Add a document link), empty state
+          UnansweredPage.tsx title, Date range select, rows (question, Asked N times, last date, reason text, Add a document link, dismissal date and asks since on dismissed rows), Open/Dismissed tabs with counts, empty state
   quality/ api.ts      GET /quality
           useQuality.ts      the latest eval result, fetched once in App and passed to the Connectors page
   components/
