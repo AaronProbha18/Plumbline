@@ -98,3 +98,14 @@ def dismiss(conn: psycopg.Connection, public_id: str, req: DismissRequest) -> bo
         (req.reason, req.note, public_id),
     )
     return True
+
+
+def restore(conn: psycopg.Connection, public_id: str) -> bool:
+    """Show the group again; False if no such id."""
+    cur = conn.execute(
+        "UPDATE unanswered_questions SET dismissed_at = NULL,"
+        " dismissal_reason = NULL, dismissal_note = NULL, updated_at = now()"
+        " WHERE public_id = %s",
+        (public_id,),
+    )
+    return cur.rowcount == 1

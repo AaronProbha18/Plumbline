@@ -136,3 +136,23 @@ def test_dismiss_unknown_id_is_404(client):
 
     assert r.status_code == 404
     assert r.json() == {"detail": "Not found"}
+
+
+def test_restore_returns_the_group_with_its_full_count(client, db):
+    _add(db, "Refused?", abstained=True)
+    uid = _uid(db, "refused?")
+    client.post(f"/unanswered/{uid}/dismiss")
+    _add(db, "refused?", abstained=True)
+
+    assert client.post(f"/unanswered/{uid}/restore").status_code == 204
+
+    (item,) = client.get("/unanswered").json()["items"]
+    assert (item["id"], item["count"]) == (uid, 2)
+    assert client.get("/unanswered?dismissed=true").json() == {"items": []}
+
+
+def test_restore_unknown_id_is_404(client):
+    r = client.post("/unanswered/uq_nope/restore")
+
+    assert r.status_code == 404
+    assert r.json() == {"detail": "Not found"}

@@ -314,6 +314,13 @@ def dismiss_unanswered(
     return Response(status_code=204)
 
 
+@app.post("/unanswered/{unanswered_id}/restore", status_code=204)
+def restore_unanswered(unanswered_id: str, conn: Conn) -> Response:
+    if not unanswered.restore(conn, unanswered_id):
+        raise HTTPException(404, "Not found")
+    return Response(status_code=204)
+
+
 @app.get("/conversations/{conversation_id}")
 def get_conversation(conversation_id: str, conn: Conn) -> dict:
     conversation = conversations.get(conn, conversation_id)

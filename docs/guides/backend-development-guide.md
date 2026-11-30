@@ -83,6 +83,7 @@ code marks this with a `ponytail:` comment.
 | 200 | (also) `GET /unanswered`: refused and thumbs-down questions grouped by question; `days` of 7, 30 or 90 limits the range, absent means all time; each group has an opaque `id`, and `dismissed=true` lists only dismissed groups (default `false` hides them) |
 | 422 | (also) `GET /unanswered` with a `days` other than 7, 30 or 90 |
 | 204 | (also) `POST /unanswered/{id}/dismiss` hid the group; answers and feedback are unchanged |
+| 204 | (also) `POST /unanswered/{id}/restore` showed it again with its full count; 404 "Not found" for an unknown id |
 | 404 | (also) `POST /unanswered/{id}/dismiss` for an unknown id; the message is always "Not found" |
 | 422 | (also) `POST /unanswered/{id}/dismiss` on a Marked wrong group without a `reason` of `fixed`, `not_a_problem` or `other`, or with a `note` over 500 characters |
 | 200 | `GET /quality` always; no usable summary is `state: "not_measured"`, never an error |

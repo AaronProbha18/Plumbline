@@ -7,6 +7,7 @@ from plumbline.unanswered import (
     ReasonRequired,
     dismiss,
     list_groups,
+    restore,
 )
 
 pytestmark = pytest.mark.db
@@ -175,6 +176,23 @@ def test_latest_event_decides_the_reason_rule(conn):
     _add(conn, "Q?", abstained=False, rating="down", age_days=3)
     _add(conn, "Q?", age_days=1)  # latest is a refusal
     assert dismiss(conn, _uid(conn, "q?"), DismissRequest())
+
+
+def test_restore_returns_the_group_with_its_full_count(conn):
+    _add(conn, "Q?", age_days=2)
+    uid = _uid(conn, "q?")
+    dismiss(conn, uid, DismissRequest(reason="fixed", note="n"))
+    _add(conn, "q?")  # asked again while dismissed
+
+    assert restore(conn, uid)
+
+    (g,) = list_groups(conn, None)
+    assert (g["count"], g["dismissal_reason"]) == (2, None)
+    assert list_groups(conn, None, dismissed=True) == []
+
+
+def test_restore_unknown_id(conn):
+    assert not restore(conn, "uq_nope")
 
 
 def _keys(conn):
