@@ -1,6 +1,6 @@
 ## Checks Run
 
-All run in this session, 2026-11-30, on branch `feat/61-recheck-unanswered` at `da388f4`.
+All run in this session, 2026-11-30, on branch `feat/61-recheck-unanswered` at `63bbfb5` (re-run in full after the last two refactor commits).
 
 | Command | Result |
 | --- | --- |
@@ -10,9 +10,10 @@ All run in this session, 2026-11-30, on branch `feat/61-recheck-unanswered` at `
 | `npm run lint` (frontend/) | oxlint clean |
 | `npm run build` (frontend/) | built OK (chunk-size warning only) |
 | `npm test` (frontend/) | 45 files, 372 tests passed |
-| `openspec validate recheck-unanswered` | valid |
+| `openspec validate recheck-unanswered`; `openspec validate --all` | valid; 17 passed, 0 failed |
+| `python scripts/check_links.py` | links ok (222 files) |
+| `uv run python -m pytest -q` (datamodel/) | 46 passed, 4 skipped |
 | Drift check: Alembic head vs `tools/ddl.py` schema, then `tools/drift.py` (`PLUMBLINE_EMBEDDING_DIM=8`, throwaway databases in the Docker Postgres, `psql` run through `docker exec`) | `no drift`, exit 0. CI `plumbline-drift` still runs on the PR. |
-| `uv run ruff check .`, `ruff format --check .`, `python -m pytest -q` (backend/, re-run after the `_threshold` helper) | clean, clean, 308 passed, 1 skipped |
 
 ## Scenario Coverage
 
@@ -34,7 +35,7 @@ N/A per eval-plan (answer pipeline, retrieval, prompts unchanged).
 
 - Added a page notice naming the resolving document on a successful re-check (design left it open).
 - Re-check all covers the open rows listed (capped by the existing list limit).
-- Frontend not exercised in a real browser this session; jsdom tests, lint and build only.
+- Frontend not viewed in a browser by Claude. Backend flow exercised live through the Vite proxy with local Ollama (`llama3.1:8b`): the sample upload marked all 7 open rows, one re-check resolved citing the new document, one stayed unanswered with its mark cleared. Light and dark mode still need a person.
 - `datamodel/tests/test_plumbline_model.py` COLUMNS list updated to include the new columns (required by the new model).
 - No `mkdocs build --strict` run (mkdocs not installed); no new links added.
 
