@@ -143,6 +143,7 @@ type ViewProps = {
 }
 
 export function UnansweredView({ items, counts, message, days, onDays, onDismiss, dismissed, onDismissed, onRestore, undo }: ViewProps) {
+  const total = dismissed ? counts.dismissed : counts.open
   return (
     <div className="flex min-h-full flex-col">
       <header className="flex flex-wrap items-center gap-4 border-b border-border px-4 pt-7 pb-5 md:px-10">
@@ -239,6 +240,9 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
               </li>
             ))}
           </ul>
+        )}
+        {total > items.length && (
+          <p className="text-[13px] text-muted-foreground">{`Showing the ${items.length} most recent of ${total}`}</p>
         )}
         {undo && (
           <div role="status" className="flex items-center gap-3 self-start rounded-[10px] bg-foreground py-2.5 pr-3 pl-4 text-sm text-background">
