@@ -237,6 +237,10 @@ class ChatRequest(BaseModel):
         return messages
 
 
+def _threshold() -> float:
+    return float(os.environ.get("PLUMBLINE_ABSTAIN_THRESHOLD", DEFAULT_THRESHOLD))
+
+
 def _sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
@@ -250,7 +254,7 @@ def chat(
 ) -> StreamingResponse:
     if request.conversation_id and not recorder.resolve(request.conversation_id):
         raise HTTPException(404, "Conversation not found")
-    threshold = float(os.environ.get("PLUMBLINE_ABSTAIN_THRESHOLD", DEFAULT_THRESHOLD))
+    threshold = _threshold()
     # Option A (design D8): run to completion first, so only verified answers stream.
     try:
         question = request.messages[-1].content
@@ -328,7 +332,7 @@ def recheck_unanswered(
     retriever: Annotated[object, Depends(get_retriever)],
     llm: Annotated[object, Depends(get_llm)],
 ) -> dict:
-    threshold = float(os.environ.get("PLUMBLINE_ABSTAIN_THRESHOLD", DEFAULT_THRESHOLD))
+    threshold = _threshold()
     try:
         result = unanswered.recheck(conn, unanswered_id, retriever, llm, threshold)
     except Exception:
