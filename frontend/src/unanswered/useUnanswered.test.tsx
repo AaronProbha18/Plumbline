@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { loadUnanswered, useUnanswered } from './useUnanswered'
+import { changeUnanswered, loadUnanswered, useUnanswered } from './useUnanswered'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -19,12 +19,28 @@ describe('loadUnanswered', () => {
   })
 })
 
+describe('loadUnanswered with dismissed', () => {
+  it('asks for the dismissed groups', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ items: [] }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await loadUnanswered(30, true)
+    expect(fetchMock).toHaveBeenCalledWith('/unanswered?days=30&dismissed=true')
+  })
+})
+
+describe('changeUnanswered', () => {
+  it('is empty on success and a generic message on any failure', async () => {
+    expect(await changeUnanswered(async () => {})).toBe('')
+    expect(await changeUnanswered(() => Promise.reject(new Error('dismiss failed (500)')))).toBe("Couldn't update that question. Try again.")
+  })
+})
+
 describe('useUnanswered', () => {
   it('starts empty and exposes refresh on the first render', () => {
     function Probe() {
-      const { items, refresh } = useUnanswered(30)
-      return <span>{`${items.length}:${typeof refresh}`}</span>
+      const { items, refresh, dismiss, restore } = useUnanswered(30)
+      return <span>{`${items.length}:${typeof refresh}:${typeof dismiss}:${typeof restore}`}</span>
     }
-    expect(renderToStaticMarkup(<Probe />)).toBe('<span>0:function</span>')
+    expect(renderToStaticMarkup(<Probe />)).toBe('<span>0:function:function:function</span>')
   })
 })

@@ -11,7 +11,7 @@ page at a time: the chat, a Documents page, a Connectors page and an Unanswered 
 
 ```mermaid
 flowchart LR
-  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET /quality; GET /connectors; GET /unanswered| API[FastAPI api/app.py]
+  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET /quality; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore| API[FastAPI api/app.py]
   API --> ING[ingestion.ingest]
   API --> G[graph.build_graph]
   API --> CONV[conversations.py] --> DB
@@ -42,7 +42,7 @@ goes:
 | the quality summary the UI shows | `backend/src/plumbline/quality.py` (`GET /quality`); the Connectors page reads it |
 | the list of loaded connectors | `api/app.py` (`GET /connectors`, over the registry) |
 | saved conversations (list, open, rename, delete) | `backend/src/plumbline/conversations.py`, called by the `/conversations` routes and by `POST /chat` through the `Recorder` in `api/app.py` |
-| the unanswered list (refused and wrong-marked questions) | `backend/src/plumbline/unanswered.py`, called by `GET /unanswered`; the Unanswered page and the sidebar count read it |
+| the unanswered list (refused and wrong-marked questions), dismiss and restore | `backend/src/plumbline/unanswered.py`, called by `GET /unanswered` and `POST /unanswered/{id}/dismiss` and `/restore`; the Unanswered page and the sidebar count use them; `feedback.py` creates each question's row when it writes |
 | answer feedback and its export | `backend/src/plumbline/feedback.py` (`plumbline-feedback-export`) |
 | an eval set | `evals/connectors/<name>/{corpus/,golden.yaml}` |
 
@@ -138,17 +138,39 @@ A conversation is a title plus the `answers` rows that point at it, in
 ### List unanswered questions: `GET /unanswered`
 
 1. `days` is 7, 30 or 90, or absent for all time; any other value is **422**.
+   `dismissed` is `false` by default (dismissed groups are hidden) or `true`
+   (only dismissed groups).
 2. `unanswered.list_groups` reads `answers LEFT JOIN feedback` for events that
    are a refusal (`abstained`) or a thumbs down, keeps those created in the
-   range, and groups them by question ignoring case and extra spaces. It has
-   no table of its own.
-3. Each group carries the latest question text, the count and last date of
-   its in-range events, and the latest event's `reason`: `not_in_documents`
-   for a refusal, or `marked_wrong` with the stored `feedback_reason` (null
-   when none was given). There are no scores, ids or answer text.
+   range, and groups them by question ignoring case and extra spaces. The
+   group's key is that normalised text, and it joins `unanswered_questions` on
+   the key for the group's opaque `uq_` id and its dismissal. Counts stay
+   derived from `answers` and `feedback`.
+3. Each group carries the `id`, the latest question text, the count and last
+   date of its in-range events, and the latest event's `reason`:
+   `not_in_documents` for a refusal, or `marked_wrong` with the stored
+   `feedback_reason` (null when none was given). `dismissal_reason` is set
+   only on dismissed groups. There are no scores, internal ids or answer
+   text.
 4. The sidebar's Unanswered count is the number of groups from the same call
-   with `days=30`, refreshed after every chat answer; a refusal in the chat
-   links to the page.
+   with `days=30` that are not dismissed, refreshed after every chat answer,
+   dismiss and restore; a refusal in the chat links to the page, also when
+   the question is dismissed.
+
+### Dismiss and restore: `POST /unanswered/{id}/dismiss`, `/restore`
+
+1. `record_answer` (when the answer abstained) and `save_feedback` (when the
+   rating is down) create the question's `unanswered_questions` row in the
+   same transaction (`ON CONFLICT (key) DO NOTHING`), so every listed group
+   has a row. Migration `0004` backfilled the existing ones.
+2. Dismiss stores `dismissed_at`, and optionally `dismissal_reason` (`fixed`,
+   `not_a_problem`, `other`) and `dismissal_note` (max 500 characters). When
+   the group's latest event is Marked wrong, a reason is required (**422**
+   without). An unknown id is **404**; success is **204**. Answers and feedback
+   are not touched, so a later refusal of the same question stays hidden while
+   its count grows.
+3. Restore clears the three columns (**204**; unknown id **404**) and the group
+   returns with its full count.
 
 ### Review feedback: `plumbline-feedback-export`
 
@@ -241,15 +263,17 @@ fails CI.
 | `chunks` | text + locator + `embedding vector(N)` | `ON DELETE CASCADE` from `documents`; unique `(document_id, ordinal)` |
 | `answers` | one row per answer or abstention `/chat` returned | `public_id` is `ans_<ULID>`. Holds the question, answer text, `abstained`, model ids and abstain threshold, and `citations` as JSONB (`document_id`, `title`, `filename`, `locator`) **copied** so a later document delete doesn't lose it. `conversation_id` points at `conversations` with `ON DELETE SET NULL` (null for answers recorded before conversations existed, or after their chat was deleted). |
 | `conversations` | one row per saved chat | `public_id` is `conv_<ULID>`. `title` is 1 to 200 characters (`CHECK`); `updated_at` is set when an answer is added or the chat is renamed. Created with the first answer, so there are no empty ones. |
+| `unanswered_questions` | one row per distinct refused or thumbs-down question | `public_id` is `uq_<ULID>`. `key` is unique: the question lower-cased with spaces collapsed, the same expression the list groups by. `dismissed_at`, `dismissal_reason` (`fixed`, `not_a_problem`, `other`) and `dismissal_note` (max 500) hold a dismissal; `CHECK`s enforce the allowed values and length. |
 | `feedback` | at most one row per answer | `answer_id` is unique; `ON DELETE CASCADE` from `answers`. `rating` up or down, optional `reason` (down only) and `comment` (max 2000), enforced by `CHECK`s. |
 
-The Unanswered list is a read-only query over `answers` and `feedback`; it has no table of its own.
+The Unanswered list is still derived from `answers` and `feedback` on every call; `unanswered_questions` only adds each question's public id and its dismissal.
 
 **Stored locally:** every question asked and every answer is kept, with no
 retention limit, so nobody should type real personal data into the chat.
 A conversation's title is its first question (or a name the person typed),
 so it carries the same text; the open question on classifying it and on
-retention is OQ-ANSWERS-001.
+retention is OQ-ANSWERS-001. `unanswered_questions.key` (the normalised question) and
+`dismissal_note` (free text) are stored text too and share that open question.
 The exported candidates file holds the same text.
 
 - Internal integer ids never leave the backend.

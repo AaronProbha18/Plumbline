@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from plumbline.db import database_url
 from plumbline.ingestion import new_public_id
+from plumbline.unanswered import ensure_row
 
 
 def record_answer(
@@ -30,22 +31,25 @@ def record_answer(
         {k: c[k] for k in ("document_id", "title", "filename", "locator")}
         for c in result["citations"]
     ]
-    conn.execute(
-        "INSERT INTO answers (public_id, question, answer, abstained, citations,"
-        " chat_model, embedding_model, abstain_threshold, conversation_id)"
-        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-        (
-            answer_id,
-            question,
-            result["answer"],
-            result["abstained"],
-            json.dumps(citations),
-            chat_model,
-            embedding_model,
-            threshold,
-            conversation_id,
-        ),
-    )
+    with conn.transaction():
+        conn.execute(
+            "INSERT INTO answers (public_id, question, answer, abstained, citations,"
+            " chat_model, embedding_model, abstain_threshold, conversation_id)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (
+                answer_id,
+                question,
+                result["answer"],
+                result["abstained"],
+                json.dumps(citations),
+                chat_model,
+                embedding_model,
+                threshold,
+                conversation_id,
+            ),
+        )
+        if result["abstained"]:
+            ensure_row(conn, answer_id)
     return answer_id
 
 
@@ -67,14 +71,18 @@ class FeedbackRequest(BaseModel):
 
 def save_feedback(conn: psycopg.Connection, req: FeedbackRequest) -> bool:
     """Store or replace the one feedback row for an answer; False if no such answer."""
-    cur = conn.execute(
-        "INSERT INTO feedback (answer_id, rating, reason, comment)"
-        " SELECT id, %s, %s, %s FROM answers WHERE public_id = %s"
-        " ON CONFLICT (answer_id) DO UPDATE SET rating = EXCLUDED.rating,"
-        " reason = EXCLUDED.reason, comment = EXCLUDED.comment, updated_at = now()",
-        (req.rating, req.reason, req.comment, req.answer_id),
-    )
-    return cur.rowcount == 1
+    with conn.transaction():
+        cur = conn.execute(
+            "INSERT INTO feedback (answer_id, rating, reason, comment)"
+            " SELECT id, %s, %s, %s FROM answers WHERE public_id = %s"
+            " ON CONFLICT (answer_id) DO UPDATE SET rating = EXCLUDED.rating,"
+            " reason = EXCLUDED.reason, comment = EXCLUDED.comment,"
+            " updated_at = now()",
+            (req.rating, req.reason, req.comment, req.answer_id),
+        )
+        if cur.rowcount == 1 and req.rating == "down":
+            ensure_row(conn, req.answer_id)
+        return cur.rowcount == 1
 
 
 DEFAULT_OUT = Path(__file__).parents[3] / "evals" / "feedback" / "candidates.yaml"

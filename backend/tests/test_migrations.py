@@ -63,9 +63,10 @@ def test_downgrade_removes_tables(migrate, database_url):
     tables = _query(
         database_url,
         "SELECT to_regclass('documents'), to_regclass('chunks'),"
-        " to_regclass('answers'), to_regclass('feedback'), to_regclass('conversations')",
+        " to_regclass('answers'), to_regclass('feedback'), to_regclass('conversations'),"
+        " to_regclass('unanswered_questions')",
     )
-    assert tables == [(None, None, None, None, None)]
+    assert tables == [(None, None, None, None, None, None)]
     migrate()  # upgrades cleanly again
 
 
@@ -173,6 +174,84 @@ def test_conversation_title_length(migrate, database_url, title, ok):
         else:
             with pytest.raises(psycopg.errors.CheckViolation):
                 conn.execute(insert, (title,))
+
+
+def test_downgrade_0004_drops_unanswered_questions(migrate, database_url):
+    migrate()
+    command.downgrade(Config(INI), "0003")
+
+    assert _query(database_url, "SELECT to_regclass('unanswered_questions')") == [
+        (None,)
+    ]
+    migrate()  # upgrades cleanly again
+
+
+def test_unanswered_backfill(migrate, database_url):
+    migrate("0003")
+    with psycopg.connect(database_url) as conn:
+        for pid, q, abstained in [
+            ("ans_1", "Refund  policy?", True),
+            ("ans_2", " refund policy? ", True),
+            ("ans_3", "Wrong one", False),  # thumbs down below
+            ("ans_4", "Good one", False),  # thumbs up below
+            ("ans_5", "Plain answer", False),
+        ]:
+            conn.execute(
+                "INSERT INTO answers (public_id, question, answer, abstained,"
+                " citations, chat_model, embedding_model, abstain_threshold)"
+                " VALUES (%s, %s, 'a', %s, '[]', 'm', 'e', 0.5)",
+                (pid, q, abstained),
+            )
+        conn.execute(
+            "INSERT INTO feedback (answer_id, rating)"
+            " SELECT id, CASE WHEN public_id = 'ans_3' THEN 'down' ELSE 'up' END"
+            " FROM answers WHERE public_id IN ('ans_3', 'ans_4')"
+        )
+
+    migrate()
+
+    rows = _query(
+        database_url,
+        "SELECT key, public_id, dismissed_at FROM unanswered_questions ORDER BY key",
+    )
+    assert [r[0] for r in rows] == ["refund policy?", "wrong one"]
+    assert all(r[1].startswith("uq_") and len(r[1]) == 29 for r in rows)
+    assert all(r[2] is None for r in rows)
+
+
+@pytest.mark.parametrize(
+    "reason, note, ok",
+    [
+        ("bogus", None, False),
+        ("fixed", "x" * 501, False),
+        ("fixed", "x" * 500, True),
+        (None, None, True),
+    ],
+)
+def test_unanswered_questions_checks(migrate, database_url, reason, note, ok):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        insert = (
+            "INSERT INTO unanswered_questions (public_id, key, dismissal_reason,"
+            " dismissal_note) VALUES ('uq_x', 'q', %s, %s)"
+        )
+        if ok:
+            conn.execute(insert, (reason, note))
+        else:
+            with pytest.raises(psycopg.errors.CheckViolation):
+                conn.execute(insert, (reason, note))
+
+
+def test_unanswered_questions_key_is_unique(migrate, database_url):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        conn.execute(
+            "INSERT INTO unanswered_questions (public_id, key) VALUES ('uq_a', 'q')"
+        )
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            conn.execute(
+                "INSERT INTO unanswered_questions (public_id, key) VALUES ('uq_b', 'q')"
+            )
 
 
 def test_missing_dim_fails_clearly(migrate, monkeypatch):

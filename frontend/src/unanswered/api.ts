@@ -1,17 +1,44 @@
 export type UnansweredItem = {
+  id: string
   question: string
   count: number
   last_asked_at: string
   reason: 'not_in_documents' | 'marked_wrong'
   feedback_reason: string | null
+  /** Set only on dismissed items. */
+  dismissal_reason: DismissalReason | null
 }
+
+export type DismissalReason = 'fixed' | 'not_a_problem' | 'other'
 
 /** The day ranges the backend accepts; null is all time. */
 export type Range = 7 | 30 | 90 | null
 
-/** GET /unanswered. Throws on any failure; the caller shows a generic message. */
-export async function listUnanswered(days: Range): Promise<UnansweredItem[]> {
-  const response = await fetch(days === null ? '/unanswered' : `/unanswered?days=${days}`)
+/** GET /unanswered; `dismissed` lists the dismissed groups instead. Throws on any failure; the caller shows a generic message. */
+export async function listUnanswered(days: Range, dismissed = false): Promise<UnansweredItem[]> {
+  const params = new URLSearchParams()
+  if (days !== null) params.set('days', String(days))
+  if (dismissed) params.set('dismissed', 'true')
+  const query = params.toString()
+  const response = await fetch(query ? `/unanswered?${query}` : '/unanswered')
   if (!response.ok) throw new Error(`list unanswered failed (${response.status})`)
   return (await response.json()).items
+}
+
+const path = (id: string, action: 'dismiss' | 'restore') => `/unanswered/${encodeURIComponent(id)}/${action}`
+
+/** POST /unanswered/{id}/dismiss. A Marked wrong group needs a `reason`. Throws on anything but 204. */
+export async function dismissUnanswered(id: string, body: { reason?: DismissalReason; note?: string } = {}): Promise<void> {
+  const response = await fetch(path(id, 'dismiss'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (response.status !== 204) throw new Error(`dismiss unanswered failed (${response.status})`)
+}
+
+/** POST /unanswered/{id}/restore. Throws on anything but 204. */
+export async function restoreUnanswered(id: string): Promise<void> {
+  const response = await fetch(path(id, 'restore'), { method: 'POST' })
+  if (response.status !== 204) throw new Error(`restore unanswered failed (${response.status})`)
 }

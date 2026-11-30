@@ -1,8 +1,34 @@
 """Questions the documents could not answer: refusals and thumbs-down answers."""
 
+from typing import Literal
+
 import psycopg
+from pydantic import BaseModel, Field
+
+from plumbline.ingestion import new_public_id
+
+
+class ReasonRequired(Exception):
+    """A Marked wrong group needs a dismissal reason."""
+
+
+class DismissRequest(BaseModel):
+    reason: Literal["fixed", "not_a_problem", "other"] | None = None
+    note: str | None = Field(default=None, max_length=500)
+
 
 _KEY = r"lower(regexp_replace(btrim(a.question), '\s+', ' ', 'g'))"
+
+
+def ensure_row(conn: psycopg.Connection, answer_public_id: str) -> None:
+    """Make sure the answer's question has an `unanswered_questions` row."""
+    conn.execute(
+        "INSERT INTO unanswered_questions (public_id, key)"
+        f" SELECT %s, {_KEY} FROM answers a WHERE a.public_id = %s"
+        " ON CONFLICT (key) DO NOTHING",
+        (new_public_id("uq"), answer_public_id),
+    )
+
 
 _QUERY = f"""
 WITH ev AS (
@@ -17,17 +43,69 @@ WITH ev AS (
 ), agg AS (
   SELECT key, count(*) AS n, max(created_at) AS last_at FROM ev GROUP BY key
 )
-SELECT l.question, agg.n, agg.last_at,
+SELECT uq.public_id, l.question, agg.n, agg.last_at,
        CASE WHEN l.abstained THEN 'not_in_documents' ELSE 'marked_wrong' END,
-       CASE WHEN l.abstained THEN NULL ELSE l.reason END
-FROM latest l JOIN agg USING (key)
+       CASE WHEN l.abstained THEN NULL ELSE l.reason END,
+       uq.dismissal_reason
+FROM latest l JOIN agg USING (key) JOIN unanswered_questions uq USING (key)
+WHERE (uq.dismissed_at IS NOT NULL) = %(dismissed)s
 ORDER BY agg.last_at DESC, l.key
 """
 
 
-def list_groups(conn: psycopg.Connection, days: int | None) -> list[dict]:
-    """Groups, newest last_asked_at first; `days` None means all time."""
-    # ponytail: unbounded; add a LIMIT or dismissal when the list gets long
-    keys = ("question", "count", "last_asked_at", "reason", "feedback_reason")
-    rows = conn.execute(_QUERY, {"days": days}).fetchall()
+def list_groups(
+    conn: psycopg.Connection, days: int | None, dismissed: bool = False
+) -> list[dict]:
+    """Groups, newest last_asked_at first; `days` None means all time.
+
+    Only dismissed groups when `dismissed`, otherwise only the others.
+    """
+    # ponytail: unbounded; add a LIMIT when the list gets long
+    keys = (
+        "id",
+        "question",
+        "count",
+        "last_asked_at",
+        "reason",
+        "feedback_reason",
+        "dismissal_reason",
+    )
+    rows = conn.execute(_QUERY, {"days": days, "dismissed": dismissed}).fetchall()
     return [dict(zip(keys, row)) for row in rows]
+
+
+def dismiss(conn: psycopg.Connection, public_id: str, req: DismissRequest) -> bool:
+    """Hide the group; False if no such id. Raises ReasonRequired for Marked wrong."""
+    row = conn.execute(
+        "SELECT key FROM unanswered_questions WHERE public_id = %s", (public_id,)
+    ).fetchone()
+    if row is None:
+        return False
+    (abstained,) = conn.execute(
+        f"""
+        SELECT a.abstained FROM answers a LEFT JOIN feedback f ON f.answer_id = a.id
+        WHERE {_KEY} = %s AND (a.abstained OR f.rating = 'down')
+        ORDER BY a.created_at DESC, a.id DESC LIMIT 1
+        """,
+        row,
+    ).fetchone() or (True,)
+    if not abstained and req.reason is None:
+        raise ReasonRequired("a reason is required for a Marked wrong question")
+    conn.execute(
+        "UPDATE unanswered_questions SET dismissed_at = now(),"
+        " dismissal_reason = %s, dismissal_note = %s, updated_at = now()"
+        " WHERE public_id = %s",
+        (req.reason, req.note, public_id),
+    )
+    return True
+
+
+def restore(conn: psycopg.Connection, public_id: str) -> bool:
+    """Show the group again; False if no such id."""
+    cur = conn.execute(
+        "UPDATE unanswered_questions SET dismissed_at = NULL,"
+        " dismissal_reason = NULL, dismissal_note = NULL, updated_at = now()"
+        " WHERE public_id = %s",
+        (public_id,),
+    )
+    return cur.rowcount == 1
