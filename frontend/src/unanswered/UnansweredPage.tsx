@@ -3,6 +3,7 @@ import { RefreshCwIcon, Undo2Icon, UploadIcon, XIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { REASONS } from '../feedback/reasons'
+import { PageBody, PageHeader } from '../shell/PageHeader'
 import { isPlainClick, navigate } from '../shell/route'
 import type { DismissalReason, Range, UnansweredCounts, UnansweredItem } from './api'
 import { useUnanswered } from './useUnanswered'
@@ -157,15 +158,11 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
   const total = dismissed ? counts.dismissed : counts.open
   return (
     <div className="flex min-h-full flex-col">
-      <header className="flex flex-wrap items-center gap-4 border-b border-border px-4 pt-7 pb-5 md:px-10">
-        <div className="min-w-60 grow">
-          <h1 className="text-[22px] font-semibold tracking-tight">Unanswered questions</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Questions Plumbline couldn't answer, and answers people marked wrong. Each one points to a document you may be missing.
-          </p>
-        </div>
-      </header>
-      <div className="flex flex-col gap-4 px-4 pt-6 pb-10 md:px-10">
+      <PageHeader
+        title="Unanswered questions"
+        description="Questions Plumbline couldn't answer, and answers people marked wrong. Each one points to a document you may be missing."
+      />
+      <PageBody className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <nav aria-label="Filter questions" className="inline-flex gap-0.5 rounded-lg bg-muted p-[3px]">
             {[
@@ -300,7 +297,7 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
             ? 'Dismissed questions stay hidden from the list and the sidebar count. Restoring one brings it back with its full count.'
             : 'Dismissing hides a question but keeps its answers and feedback. If it is asked again, it stays dismissed and its count still goes up.'}
         </p>
-      </div>
+      </PageBody>
     </div>
   )
 }
