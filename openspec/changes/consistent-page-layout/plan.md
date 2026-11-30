@@ -1,20 +1,19 @@
 ## Task
-2.1 Documents uses `PageHeader` with "N documents. Plumbline answers only from these." and `PageBody`; content keeps `max-w-[44rem]`, left-aligned. Existing upload, search, filter and delete tests still pass; add a test that the page renders through `PageHeader` with exactly one `h1`.
+2.2 Connectors uses `PageHeader` (its existing description) and `PageBody`; content keeps `max-w-6xl`, left-aligned. Existing tests still pass; add a test that the page renders through `PageHeader` with exactly one `h1`.
 
 ## Scope
-- DocumentsPage wraps content in PageHeader + PageBody + inner `max-w-[44rem]` div (no mx-auto). Guide read: frontend-development-guide.
+- ConnectorsView wraps content in PageHeader + PageBody + inner `max-w-6xl space-y-6` div (no mx-auto).
 ## Not in scope
-- Connectors, docs guide.
+- Docs guide, verification.
 
 ## Files
 | File | Change |
 | --- | --- |
-| frontend/src/documents/DocumentsPage.tsx | use PageHeader/PageBody |
-| frontend/src/documents/DocumentsPage.test.tsx | add PageHeader test |
-| frontend/src/shell/AppShell.test.tsx | update the old h1 class assertion |
+| frontend/src/connectors/ConnectorsPage.tsx | use PageHeader/PageBody |
+| frontend/src/connectors/ConnectorsPage.test.tsx | add PageHeader test |
 
 ## Tests
-- One h1, border-b, description text with N (singular for 1).
+- One h1 and border-b via the static view.
 
 ## Checks to run
 - cd frontend: npm run lint && npm run build; npm test from D:\ path
