@@ -17,7 +17,7 @@ const item = (over: Partial<UnansweredItem> = {}): UnansweredItem => ({
   ...over,
 })
 const view = (items: UnansweredItem[], extra: { message?: string; days?: 7 | 30 | 90 | null } = {}) =>
-  renderToStaticMarkup(<UnansweredView items={items} message={extra.message ?? ''} days={extra.days ?? 30} onDays={() => {}} />)
+  renderToStaticMarkup(<UnansweredView items={items} message={extra.message ?? ''} days={extra.days ?? 30} onDays={() => {}} onDismiss={() => {}} />)
 
 function find(node: ReactNode, match: (el: ReactElement<Record<string, any>>) => boolean): ReactElement<Record<string, any>> | null {
   if (!node || typeof node !== 'object') return null
@@ -58,7 +58,7 @@ describe('UnansweredView', () => {
   it('handles a plain click as navigation and leaves modified clicks alone', () => {
     const pushState = vi.fn()
     vi.stubGlobal('window', { history: { pushState }, location: { pathname: '/' }, addEventListener() {}, removeEventListener() {} })
-    const tree = UnansweredView({ items: [item()], message: '', days: 30, onDays: () => {} })
+    const tree = UnansweredView({ items: [item()], message: '', days: 30, onDays: () => {}, onDismiss: () => {} })
     const link = find(tree, (el) => el.type === 'a')!
     const event = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, preventDefault: vi.fn() }
     link.props.onClick({ ...event, ctrlKey: true })
@@ -76,12 +76,18 @@ describe('UnansweredView', () => {
 
   it('maps the select to a range', () => {
     const onDays = vi.fn()
-    const tree = UnansweredView({ items: [], message: '', days: 30, onDays })
+    const tree = UnansweredView({ items: [], message: '', days: 30, onDays, onDismiss: () => {} })
     const select = find(tree, (el) => el.type === 'select')!
     for (const [value, days] of [['7', 7], ['90', 90], ['null', null]] as const) {
       select.props.onChange({ target: { value } })
       expect(onDays).toHaveBeenLastCalledWith(days)
     }
+  })
+
+  it('gives every row a Dismiss button named with its question', () => {
+    const html = view([item(), item({ id: 'uq_2', question: 'Pets?', reason: 'marked_wrong' })])
+    expect(html).toContain('aria-label="Dismiss: What is the refund window?"')
+    expect(html).toContain('aria-label="Dismiss: Pets?"')
   })
 
   it('shows the empty state only when there are no rows', () => {

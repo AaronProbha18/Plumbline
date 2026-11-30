@@ -1,22 +1,22 @@
 ## Task
-3.1 `unanswered/api.ts` and `useUnanswered` carry `id`, the `dismissed` filter, and `dismiss` / `restore` calls, with tests.
+3.2 Dismiss action per row; "Marked wrong" rows ask for a reason (Fixed, Not a real problem, Other) with an optional note before dismissing. Tests for both row kinds, accessible names and focus.
 
 ## Scope
-- api.ts: `id`, `dismissal_reason` on the item type; `listUnanswered(days, dismissed)`; `dismissUnanswered`, `restoreUnanswered` (throw on non-204, generic handling by the caller, guide s3.2).
-- Hook: `useUnanswered(days, dismissed)` returns `dismiss`/`restore`, which call the API, show a generic message on failure and refresh on success. Guide read: frontend guide s3, s7.
+- `DismissControl` per row: refused rows dismiss at once; Marked wrong rows open a native form (fieldset radios, required; optional note, max 500), focus to the first radio, Cancel returns focus to the button. `UnansweredView` takes `onDismiss`; the page passes the hook's `dismiss`. Guide read: frontend guide s4-s7; a11y bullet updated.
 
 ## Not in scope
-- UI controls (3.2, 3.3), sidebar count refresh (3.3); no vite proxy change needed (`/unanswered` prefix covers sub-paths).
+- Dismissed filter, Restore, sidebar count refresh and contrast pair test (3.3).
 
 ## Files
 | File | Change |
 | --- | --- |
-| frontend/src/unanswered/api.ts, useUnanswered.ts | as above |
-| frontend/src/unanswered/api.test.ts, useUnanswered.test.tsx | tests |
-| frontend/src/unanswered/UnansweredPage.test.tsx | item factory gets the new fields |
+| frontend/src/unanswered/UnansweredPage.tsx | DismissControl, onDismiss, row key by id |
+| frontend/src/unanswered/UnansweredPage.test.tsx | static markup test, new prop |
+| frontend/src/unanswered/unanswered.dom.test.tsx | new: both row kinds, required reason, focus |
+| docs/guides/frontend-development-guide.md | Unanswered a11y bullet |
 
 ## Tests
-- URLs for each filter combination; dismiss body and path; non-204 throws; generic message helper; hook exposes the new members.
+- Spec scenarios "Dismiss leaves list" and "Marked wrong needs a reason"; names and focus (jsdom).
 
 ## Checks to run
 - `npm run lint && npm run build`; `npm test`

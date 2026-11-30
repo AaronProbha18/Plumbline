@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import App from '@/App'
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+const row = (id: string, question: string, reason: 'not_in_documents' | 'marked_wrong') => ({
+  id,
+  question,
+  count: 1,
+  last_asked_at: '2026-11-20T10:00:00Z',
+  reason,
+  feedback_reason: reason === 'marked_wrong' ? 'wrong' : null,
+  dismissal_reason: null,
+})
+
+// A stateful stub of the unanswered API; an unknown request throws so a missed endpoint fails the test.
+function stubApi(items: ReturnType<typeof row>[]) {
+  const dismissed: { id: string; body: unknown }[] = []
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }) // jsdom has none
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    const path = new URL(url, 'http://x').pathname
+    if (method === 'GET' && path === '/unanswered') return json({ items: items.filter((i) => !dismissed.some((d) => d.id === i.id)) })
+    if (method === 'POST' && path.endsWith('/dismiss')) {
+      const id = path.split('/')[2]
+      dismissed.push({ id, body: JSON.parse(String(init?.body)) })
+      return new Response(null, { status: 204 })
+    }
+    if (method === 'GET' && path === '/documents') return json([])
+    if (method === 'GET' && path === '/conversations') return json([])
+    if (method === 'GET' && path === '/quality') return json({ state: 'not_measured', eval_command: 'x' })
+    throw new Error(`unstubbed request: ${method} ${url}`)
+  })
+  return dismissed
+}
+
+beforeEach(() => window.history.replaceState(null, '', '/app/unanswered'))
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  window.history.replaceState(null, '', '/')
+})
+
+test('a refused question is dismissed in one click and leaves the list', async () => {
+  const dismissed = stubApi([row('uq_1', 'Refund window?', 'not_in_documents')])
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(await screen.findByRole('button', { name: 'Dismiss: Refund window?' }))
+
+  expect(dismissed).toEqual([{ id: 'uq_1', body: {} }])
+  await vi.waitFor(() => expect(screen.queryByText('Refund window?')).toBeNull())
+})
+
+test('a Marked wrong question asks for a reason, with focus on the first choice, and stores it', async () => {
+  const dismissed = stubApi([row('uq_2', 'Pets allowed?', 'marked_wrong')])
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(await screen.findByRole('button', { name: 'Dismiss: Pets allowed?' }))
+
+  const form = screen.getByRole('form', { name: 'Why dismiss: Pets allowed?' })
+  expect(form).toBeTruthy()
+  expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Fixed' }))
+  for (const name of ['Fixed', 'Not a real problem', 'Other']) expect(screen.getByRole('radio', { name })).toBeTruthy()
+
+  await user.click(screen.getByRole('button', { name: 'Dismiss question' }))
+  expect(dismissed).toEqual([]) // a reason is required
+
+  await user.click(screen.getByRole('radio', { name: 'Not a real problem' }))
+  await user.type(screen.getByRole('textbox', { name: 'Note (optional)' }), 'duplicate of another')
+  await user.click(screen.getByRole('button', { name: 'Dismiss question' }))
+
+  expect(dismissed).toEqual([{ id: 'uq_2', body: { reason: 'not_a_problem', note: 'duplicate of another' } }])
+  await vi.waitFor(() => expect(screen.queryByText('Pets allowed?')).toBeNull())
+})
+
+test('cancelling the reason form returns focus to the Dismiss button', async () => {
+  const dismissed = stubApi([row('uq_2', 'Pets allowed?', 'marked_wrong')])
+  const user = userEvent.setup()
+  render(<App />)
+  const dismiss = await screen.findByRole('button', { name: 'Dismiss: Pets allowed?' })
+
+  await user.click(dismiss)
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+  expect(screen.queryByRole('form', { name: 'Why dismiss: Pets allowed?' })).toBeNull()
+  expect(document.activeElement).toBe(dismiss)
+  expect(dismissed).toEqual([])
+})

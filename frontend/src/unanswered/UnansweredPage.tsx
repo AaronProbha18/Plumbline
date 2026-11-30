@@ -1,9 +1,18 @@
 import { UploadIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { REASONS } from '../feedback/reasons'
 import { isPlainClick, navigate } from '../shell/route'
-import type { Range, UnansweredItem } from './api'
+import type { DismissalReason, Range, UnansweredItem } from './api'
 import { useUnanswered } from './useUnanswered'
+
+const DISMISS_REASONS: { value: DismissalReason; label: string }[] = [
+  { value: 'fixed', label: 'Fixed' },
+  { value: 'not_a_problem', label: 'Not a real problem' },
+  { value: 'other', label: 'Other' },
+]
+
+type DismissBody = { reason?: DismissalReason; note?: string }
 
 const RANGES: { days: Range; label: string }[] = [
   { days: 7, label: 'Last 7 days' },
@@ -19,9 +28,95 @@ function reasonText(item: UnansweredItem): string {
   return label ? `Marked wrong: ${label.toLowerCase()}` : 'Marked wrong'
 }
 
-type ViewProps = { items: UnansweredItem[]; message: string; days: Range; onDays: (days: Range) => void }
+/** Dismiss for one row. A Marked wrong row first asks why (a reason is required), a refused one dismisses at once. */
+function DismissControl({ item, onDismiss }: { item: UnansweredItem; onDismiss: (id: string, body: DismissBody) => void }) {
+  const [asking, setAsking] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const firstReason = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (asking) firstReason.current?.focus()
+  }, [asking])
 
-export function UnansweredView({ items, message, days, onDays }: ViewProps) {
+  return (
+    <>
+      <Button
+        ref={button}
+        type="button"
+        variant="outline"
+        aria-label={`Dismiss: ${item.question}`}
+        aria-expanded={item.reason === 'marked_wrong' ? asking : undefined}
+        onClick={() => (item.reason === 'marked_wrong' ? setAsking(true) : onDismiss(item.id, {}))}
+        className="min-h-9 px-3"
+      >
+        Dismiss
+      </Button>
+      {asking && (
+        <form
+          aria-label={`Why dismiss: ${item.question}`}
+          className="flex basis-full flex-col gap-3 rounded-lg border border-border p-3 text-sm"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const data = new FormData(e.currentTarget)
+            const note = String(data.get('note') ?? '').trim()
+            onDismiss(item.id, { reason: data.get('reason') as DismissalReason, ...(note && { note }) })
+          }}
+        >
+          <fieldset className="flex flex-col gap-1">
+            <legend className="mb-1 font-medium text-foreground">Why dismiss this?</legend>
+            {DISMISS_REASONS.map((r, i) => (
+              <label key={r.value} className="flex items-center gap-2">
+                <input
+                  ref={i === 0 ? firstReason : undefined}
+                  type="radio"
+                  name="reason"
+                  value={r.value}
+                  required
+                  className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                />
+                {r.label}
+              </label>
+            ))}
+          </fieldset>
+          <label className="flex flex-col gap-1">
+            Note (optional)
+            <textarea
+              name="note"
+              maxLength={500}
+              rows={2}
+              className="rounded-md border border-border bg-background p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            />
+          </label>
+          <div className="flex gap-2">
+            <Button type="submit" size="sm">
+              Dismiss question
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setAsking(false)
+                button.current?.focus()
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+    </>
+  )
+}
+
+type ViewProps = {
+  items: UnansweredItem[]
+  message: string
+  days: Range
+  onDays: (days: Range) => void
+  onDismiss: (id: string, body: DismissBody) => void
+}
+
+export function UnansweredView({ items, message, days, onDays, onDismiss }: ViewProps) {
   return (
     <div className="flex min-h-full flex-col">
       <header className="flex flex-wrap items-center gap-4 border-b border-border px-4 pt-7 pb-5 md:px-10">
@@ -57,7 +152,7 @@ export function UnansweredView({ items, message, days, onDays }: ViewProps) {
         ) : (
           <ul className="divide-y divide-border rounded-xl border border-border">
             {items.map((item) => (
-              <li key={item.question + item.last_asked_at} className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4">
+              <li key={item.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4">
                 <div className="min-w-0 flex-[1_1_20rem]">
                   <p className="text-[15px] font-semibold">{item.question}</p>
                   <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
@@ -82,6 +177,7 @@ export function UnansweredView({ items, message, days, onDays }: ViewProps) {
                   <UploadIcon aria-hidden="true" className="size-3.5 shrink-0" />
                   Add a document
                 </a>
+                <DismissControl item={item} onDismiss={onDismiss} />
               </li>
             ))}
           </ul>
@@ -98,5 +194,6 @@ export function UnansweredView({ items, message, days, onDays }: ViewProps) {
 // ponytail: no loaded flag, so the empty state flashes before the first response; add `loaded` like useDocuments if it matters
 export function UnansweredPage() {
   const [days, setDays] = useState<Range>(30)
-  return <UnansweredView {...useUnanswered(days)} days={days} onDays={setDays} />
+  const { items, message, dismiss } = useUnanswered(days)
+  return <UnansweredView items={items} message={message} days={days} onDays={setDays} onDismiss={dismiss} />
 }
