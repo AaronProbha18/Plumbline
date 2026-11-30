@@ -48,7 +48,10 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
 
   return (
     <>
-      <PageHeader title="Documents" description={`${documents.length} ${documents.length === 1 ? 'document' : 'documents'}. Plumbline answers only from these.`} />
+      <PageHeader
+        title="Documents"
+        description={`${documents.length} ${documents.length === 1 ? 'document' : 'documents'}. Plumbline answers only from these.`}
+      />
       <PageBody>
         <div className="max-w-[44rem]">
           <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
