@@ -5,6 +5,7 @@ from typing import Literal
 import psycopg
 from pydantic import BaseModel, Field
 
+from plumbline.graph import build_graph
 from plumbline.ingestion import new_public_id
 
 
@@ -48,14 +49,17 @@ WITH ev AS (
   SELECT uq.public_id, l.key, l.question, agg.n, agg.last_at,
          CASE WHEN l.abstained THEN 'not_in_documents' ELSE 'marked_wrong' END AS why,
          CASE WHEN l.abstained THEN NULL ELSE l.reason END AS fb_reason,
-         uq.dismissal_reason, uq.dismissed_at,
+         uq.dismissal_reason, uq.dismissed_at, uq.resolved_at, uq.last_rechecked_at,
          (SELECT count(*) FROM ev WHERE ev.key = l.key
             AND ev.created_at > uq.dismissed_at) AS since
   FROM latest l JOIN agg USING (key) JOIN unanswered_questions uq USING (key)
 )
 SELECT public_id, question, n, last_at, why, fb_reason, dismissal_reason,
-       dismissed_at, since
-FROM grp ORDER BY last_at DESC, key
+       dismissed_at, since,
+       coalesce((SELECT max(created_at) FROM documents)
+                > greatest(last_at, last_rechecked_at), false)
+FROM grp WHERE resolved_at IS NULL OR last_at > resolved_at
+ORDER BY last_at DESC, key
 """
 
 
@@ -80,6 +84,7 @@ def list_groups(
         "dismissal_reason",
         "dismissed_at",
         "count_since_dismissed",
+        "may_be_answered",
     )
     rows = [
         dict(zip(keys, row)) for row in conn.execute(_QUERY, {"days": days}).fetchall()
@@ -127,3 +132,47 @@ def restore(conn: psycopg.Connection, public_id: str) -> bool:
         (public_id,),
     )
     return cur.rowcount == 1
+
+
+def recheck(
+    conn: psycopg.Connection, public_id: str, retriever, llm, threshold: float
+) -> dict | None:
+    """Ask the group's latest question through the chat pipeline, recording nothing
+    but the outcome on the group. None if the id is unknown or dismissed.
+
+    A cited answer resolves the group with its first citation's document; a refusal
+    only stamps `last_rechecked_at`. Pipeline errors propagate with nothing written.
+    """
+    row = conn.execute(
+        "SELECT key FROM unanswered_questions"
+        " WHERE public_id = %s AND dismissed_at IS NULL",
+        (public_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    latest = conn.execute(
+        f"""
+        SELECT a.question FROM answers a LEFT JOIN feedback f ON f.answer_id = a.id
+        WHERE {_KEY} = %s AND (a.abstained OR f.rating = 'down')
+        ORDER BY a.created_at DESC, a.id DESC LIMIT 1
+        """,
+        row,
+    ).fetchone()
+    if latest is None:
+        return None
+    result = build_graph(retriever, llm, threshold).invoke({"question": latest[0]})
+    if result["abstained"] or not result["citations"]:
+        conn.execute(
+            "UPDATE unanswered_questions SET last_rechecked_at = now(),"
+            " updated_at = now() WHERE public_id = %s",
+            (public_id,),
+        )
+        return {"resolved": False}
+    first = result["citations"][0]
+    conn.execute(
+        "UPDATE unanswered_questions SET resolved_at = now(), last_rechecked_at = now(),"
+        " resolved_document_id = (SELECT id FROM documents WHERE public_id = %s),"
+        " resolved_document_title = %s, updated_at = now() WHERE public_id = %s",
+        (first["document_id"], first["title"], public_id),
+    )
+    return {"resolved": True, "document_title": first["title"]}

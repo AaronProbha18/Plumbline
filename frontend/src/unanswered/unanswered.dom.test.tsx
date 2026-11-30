@@ -16,12 +16,15 @@ const row = (id: string, question: string, reason: 'not_in_documents' | 'marked_
   dismissal_reason: null,
   dismissed_at: null,
   count_since_dismissed: 0,
+  may_be_answered: false,
 })
 
 // A stateful stub of the unanswered API; an unknown request throws so a missed endpoint fails the test.
-function stubApi(items: ReturnType<typeof row>[], failDismiss = false) {
+function stubApi(items: ReturnType<typeof row>[], failDismiss = false, recheck: 'resolved' | 'still' | 'error' = 'still') {
   const dismissed: { id: string; body: unknown }[] = []
   const restored: string[] = []
+  const resolved: string[] = []
+  const rechecked: string[] = []
   const lists = { n: 0 } // GET /unanswered calls, so a refresh can be seen
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }) // jsdom has none
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -32,10 +35,21 @@ function stubApi(items: ReturnType<typeof row>[], failDismiss = false) {
       const wantDismissed = new URL(url, 'http://x').searchParams.get('dismissed') === 'true'
       const isDismissed = (id: string) => dismissed.some((d) => d.id === id) && !restored.includes(id)
       const nDismissed = items.filter((i) => isDismissed(i.id)).length
+      items = items.filter((i) => !resolved.includes(i.id))
       return json({
         items: items.filter((i) => isDismissed(i.id) === wantDismissed).map((i) => ({ ...i, dismissal_reason: wantDismissed ? 'fixed' : null })),
         counts: { open: items.length - nDismissed, dismissed: nDismissed },
       })
+    }
+    if (method === 'POST' && path.endsWith('/recheck')) {
+      const id = path.split('/')[2]
+      rechecked.push(id)
+      if (recheck === 'error') return new Response(null, { status: 503 })
+      if (recheck === 'resolved') {
+        resolved.push(id)
+        return json({ resolved: true, document_title: 'Leave policy' })
+      }
+      return json({ resolved: false })
     }
     if (method === 'POST' && path.endsWith('/restore')) {
       restored.push(path.split('/')[2])
@@ -52,7 +66,7 @@ function stubApi(items: ReturnType<typeof row>[], failDismiss = false) {
     if (method === 'GET' && path === '/quality') return json({ state: 'not_measured', eval_command: 'x' })
     throw new Error(`unstubbed request: ${method} ${url}`)
   })
-  return Object.assign(dismissed, { restored, lists })
+  return Object.assign(dismissed, { restored, lists, rechecked })
 }
 
 beforeEach(() => window.history.replaceState(null, '', '/app/unanswered'))
@@ -186,4 +200,140 @@ test('the Open and Dismissed tabs show their counts, which follow a dismiss', as
 
   expect(await screen.findByRole('button', { name: 'Open 1' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Dismissed 1' })).toBeTruthy()
+})
+
+test('Re-check on a row now answered removes it and says which document answered', async () => {
+  const api = stubApi([row('uq_1', 'Refund window?', 'not_in_documents')], false, 'resolved')
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(await screen.findByRole('button', { name: 'Re-check: Refund window?' }))
+
+  expect(api.rechecked).toEqual(['uq_1'])
+  await vi.waitFor(() => expect(screen.queryByText('Refund window?', { selector: 'p' })).toBeNull())
+  expect(screen.getByText('Now answered: "Refund window?" (Leave policy)')).toBeTruthy()
+})
+
+test('Re-check on a row still not answered keeps it and the mark clears', async () => {
+  const marked = { ...row('uq_1', 'Refund window?', 'not_in_documents'), may_be_answered: true }
+  const user = userEvent.setup()
+  const api = stubApi([marked])
+  render(<App />)
+  expect(await screen.findByText('May be answered now')).toBeTruthy()
+  // after the re-check the backend no longer marks the row
+  const fetchWas = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const res = await fetchWas(url, init)
+    if (init?.method === 'POST') marked.may_be_answered = false
+    return res
+  })
+
+  await user.click(screen.getByRole('button', { name: 'Re-check: Refund window?' }))
+
+  expect(await screen.findByText('Still not answered')).toBeTruthy()
+  await vi.waitFor(() => expect(screen.queryByText('May be answered now')).toBeNull())
+  expect(screen.getByText('Refund window?')).toBeTruthy()
+  expect(api.rechecked).toEqual(['uq_1'])
+})
+
+test('a failed Re-check shows an error on its row and keeps the focusable button', async () => {
+  stubApi([row('uq_1', 'Refund window?', 'not_in_documents')], false, 'error')
+  const user = userEvent.setup()
+  render(<App />)
+  const button = await screen.findByRole('button', { name: 'Re-check: Refund window?' })
+
+  await user.click(button)
+
+  expect(await screen.findByText('Re-check failed. Try again.')).toBeTruthy()
+  expect((button as HTMLButtonElement).disabled).toBe(false)
+  expect(screen.getByText('Refund window?')).toBeTruthy()
+})
+
+// Wraps the stub so a re-check can wait for the test, fail for chosen ids, and be seen in order.
+function gateRechecks(failIds: string[] = []) {
+  const fetchWas = globalThis.fetch
+  const calls: { id: string; signal?: AbortSignal | null }[] = []
+  const waiting: (() => void)[] = []
+  let inflight = 0
+  let maxInflight = 0
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (init?.method !== 'POST' || !url.endsWith('/recheck')) return fetchWas(url, init)
+    const id = url.split('/')[2]
+    calls.push({ id, signal: init.signal })
+    maxInflight = Math.max(maxInflight, ++inflight)
+    try {
+      await new Promise<void>((resolve, reject) => {
+        waiting.push(resolve)
+        init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      })
+    } finally {
+      inflight--
+    }
+    return failIds.includes(id) ? new Response(null, { status: 503 }) : json({ resolved: false })
+  })
+  return { calls, release: () => waiting.shift()!(), max: () => maxInflight }
+}
+
+const three = () => [
+  row('uq_1', 'First?', 'not_in_documents'),
+  row('uq_2', 'Second?', 'not_in_documents'),
+  row('uq_3', 'Third?', 'not_in_documents'),
+]
+
+test('Re-check all goes one at a time in list order and announces progress', async () => {
+  stubApi(three())
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText('First?')
+  const gate = gateRechecks()
+
+  await user.click(screen.getByRole('button', { name: 'Re-check all' }))
+
+  expect(await screen.findByText('Re-checking 1 of 3')).toBeTruthy()
+  expect(screen.getByText('Re-checking 1 of 3').closest('[aria-live="polite"]')).toBeTruthy()
+  expect((screen.getByRole('button', { name: 'Re-check all' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(gate.calls.map((c) => c.id)).toEqual(['uq_1'])
+  gate.release()
+  expect(await screen.findByText('Re-checking 2 of 3')).toBeTruthy()
+  gate.release()
+  expect(await screen.findByText('Re-checking 3 of 3')).toBeTruthy()
+  gate.release()
+  expect(await screen.findByText('Re-checked 3 questions')).toBeTruthy()
+  expect(gate.calls.map((c) => c.id)).toEqual(['uq_1', 'uq_2', 'uq_3'])
+  expect(gate.max()).toBe(1)
+})
+
+test('Re-check all continues past a failed row and shows its error', async () => {
+  stubApi(three())
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText('First?')
+  const gate = gateRechecks(['uq_2'])
+
+  await user.click(screen.getByRole('button', { name: 'Re-check all' }))
+  for (const text of ['Re-checking 1 of 3', 'Re-checking 2 of 3', 'Re-checking 3 of 3']) {
+    await screen.findByText(text)
+    gate.release()
+  }
+
+  expect(await screen.findByText('Re-checked 3 questions')).toBeTruthy()
+  expect(gate.calls.map((c) => c.id)).toEqual(['uq_1', 'uq_2', 'uq_3'])
+  expect(screen.getAllByText('Re-check failed. Try again.')).toHaveLength(1)
+  expect(screen.getAllByText('Still not answered')).toHaveLength(2)
+})
+
+test('leaving the page stops Re-check all and aborts the request in flight', async () => {
+  stubApi(three())
+  const user = userEvent.setup()
+  const { unmount } = render(<App />)
+  await screen.findByText('First?')
+  const gate = gateRechecks()
+  await user.click(screen.getByRole('button', { name: 'Re-check all' }))
+  await screen.findByText('Re-checking 1 of 3')
+
+  unmount()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+
+  expect(gate.calls).toHaveLength(1)
+  expect(gate.calls[0].signal?.aborted).toBe(true)
 })

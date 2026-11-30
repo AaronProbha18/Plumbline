@@ -268,3 +268,45 @@ def test_legacy_variable_fails_before_the_dimension_is_read(migrate, monkeypatch
         migrate()
 
     monkeypatch.delenv("INSIGHT_RAG_EMBEDDING_DIM")  # the fixture downgrades on exit
+
+
+def test_downgrade_0005_drops_resolution_columns(migrate, database_url):
+    migrate()
+    command.downgrade(Config(INI), "0004")
+
+    cols = _query(
+        database_url,
+        "SELECT column_name FROM information_schema.columns"
+        " WHERE table_name = 'unanswered_questions'",
+    )
+    assert {c for (c,) in cols}.isdisjoint(
+        {
+            "resolved_at",
+            "resolved_document_id",
+            "resolved_document_title",
+            "last_rechecked_at",
+        }
+    )
+    migrate()  # upgrades cleanly again
+
+
+def test_deleting_the_resolving_document_keeps_the_title(migrate, database_url):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        (doc_id,) = conn.execute(
+            "INSERT INTO documents (public_id, content_hash, title, filename, connector)"
+            " VALUES ('doc_x', repeat('a', 64), 't', 'f.pdf', 'pdf') RETURNING id"
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO unanswered_questions (public_id, key, resolved_at,"
+            " resolved_document_id, resolved_document_title)"
+            " VALUES ('uq_x', 'q', now(), %s, 'Leave policy')",
+            (doc_id,),
+        )
+        conn.execute("DELETE FROM documents WHERE id = %s", (doc_id,))
+        row = conn.execute(
+            "SELECT resolved_document_id, resolved_document_title"
+            " FROM unanswered_questions"
+        ).fetchone()
+
+    assert row == (None, "Leave policy")

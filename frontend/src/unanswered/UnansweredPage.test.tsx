@@ -16,10 +16,11 @@ const item = (over: Partial<UnansweredItem> = {}): UnansweredItem => ({
   feedback_reason: null,
   dismissed_at: null,
   count_since_dismissed: 0,
+  may_be_answered: false,
   ...over,
 })
 const counts = { open: 2, dismissed: 1 }
-const noop = { onDismiss: () => {}, onDismissed: () => {}, onRestore: () => {} }
+const noop = { onDismiss: () => {}, onDismissed: () => {}, onRestore: () => {}, onRecheck: () => {} }
 const view = (items: UnansweredItem[], extra: { message?: string; days?: 7 | 30 | 90 | null; dismissed?: boolean } = {}) =>
   renderToStaticMarkup(<UnansweredView items={items} counts={counts} message={extra.message ?? ''} days={extra.days ?? 30} onDays={() => {}} {...noop} dismissed={extra.dismissed ?? false} />)
 
@@ -160,5 +161,43 @@ describe('UnansweredView', () => {
 
   it('shows a failure in a status region', () => {
     expect(view([], { message: "Couldn't load unanswered questions. Try again." })).toMatch(/role="status"[^>]*>Couldn(&#x27;|')t load/)
+  })
+})
+
+describe('UnansweredView re-check', () => {
+  it('shows May be answered now only on marked open rows', () => {
+    const html = view([item({ may_be_answered: true }), item({ id: 'uq_2', question: 'Pets?' })])
+    expect(html.match(/May be answered now/g)).toHaveLength(1)
+  })
+
+  it('gives each row a named Re-check button', () => {
+    expect(view([item()])).toContain('aria-label="Re-check: What is the refund window?"')
+  })
+
+  it('disables the button while a row is re-checking', () => {
+    const html = renderToStaticMarkup(
+      <UnansweredView items={[item()]} counts={counts} message="" days={30} onDays={() => {}} {...noop} dismissed={false} rowState={{ uq_1: 'busy' }} />,
+    )
+    expect(html).toMatch(/<button[^>]*aria-label="Re-check: What is the refund window\?"[^>]*disabled/)
+  })
+
+  it('has no Re-check on the dismissed tab', () => {
+    expect(view([item({ dismissed_at: '2026-11-22T10:00:00Z' })], { dismissed: true })).not.toContain('Re-check')
+  })
+})
+
+describe('UnansweredView re-check all', () => {
+  it('offers Re-check all on the open tab only', () => {
+    expect(view([item()])).toContain('Re-check all')
+    expect(view([item({ dismissed_at: '2026-11-22T10:00:00Z' })], { dismissed: true })).not.toContain('Re-check all')
+  })
+
+  it('disables Re-check all with nothing listed, and the row buttons while it runs', () => {
+    expect(view([])).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Re-check all/)
+    const html = renderToStaticMarkup(
+      <UnansweredView items={[item()]} counts={counts} message="" days={30} onDays={() => {}} {...noop} dismissed={false} running progress="Re-checking 1 of 1" />,
+    )
+    expect(html).toMatch(/<button[^>]*aria-label="Re-check: What is the refund window\?"[^>]*disabled/)
+    expect(html).toContain('Re-checking 1 of 1')
   })
 })

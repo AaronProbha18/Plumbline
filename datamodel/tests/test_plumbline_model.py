@@ -12,7 +12,9 @@ COLUMNS = {
     "conversations": ["id", "public_id", "title", "created_at", "updated_at"],
     "feedback": ["id", "answer_id", "rating", "reason", "comment", "updated_at"],
     "unanswered_questions": ["id", "public_id", "key", "dismissed_at", "dismissal_reason",
-                             "dismissal_note", "created_at", "updated_at"],
+                             "dismissal_note", "resolved_at", "resolved_document_id",
+                             "resolved_document_title", "last_rechecked_at", "created_at",
+                             "updated_at"],
 }
 
 

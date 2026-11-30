@@ -11,7 +11,7 @@ page at a time: the chat, a Documents page, a Connectors page and an Unanswered 
 
 ```mermaid
 flowchart LR
-  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET /quality; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore| API[FastAPI api/app.py]
+  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET /quality; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck| API[FastAPI api/app.py]
   API --> ING[ingestion.ingest]
   API --> G[graph.build_graph]
   API --> CONV[conversations.py] --> DB
@@ -42,7 +42,7 @@ goes:
 | the quality summary the UI shows | `backend/src/plumbline/quality.py` (`GET /quality`); the Connectors page reads it |
 | the list of loaded connectors | `api/app.py` (`GET /connectors`, over the registry) |
 | saved conversations (list, open, rename, delete) | `backend/src/plumbline/conversations.py`, called by the `/conversations` routes and by `POST /chat` through the `Recorder` in `api/app.py` |
-| the unanswered list (refused and wrong-marked questions), dismiss and restore | `backend/src/plumbline/unanswered.py`, called by `GET /unanswered` and `POST /unanswered/{id}/dismiss` and `/restore`; the Unanswered page and the sidebar count use them; `feedback.py` creates each question's row when it writes |
+| the unanswered list (refused and wrong-marked questions), dismiss and restore | `backend/src/plumbline/unanswered.py`, called by `GET /unanswered` and `POST /unanswered/{id}/dismiss`, `/restore` and `/recheck`; the Unanswered page and the sidebar count use them; `feedback.py` creates each question's row when it writes |
 | answer feedback and its export | `backend/src/plumbline/feedback.py` (`plumbline-feedback-export`) |
 | an eval set | `evals/connectors/<name>/{corpus/,golden.yaml}` |
 
@@ -152,7 +152,11 @@ A conversation is a title plus the `answers` rows that point at it, in
    `feedback_reason` (null when none was given). `dismissal_reason` is set
    only on dismissed groups. `dismissed_at` is the dismissal time (null when
    open) and `count_since_dismissed` is the number of in-range events after
-   it (0 when open). There are no scores, internal ids or answer text.
+   it (0 when open). `may_be_answered` is true when the newest document's
+   `created_at` is later than both the group's last event and its
+   `last_rechecked_at`; an upload marks rows and removes none. A resolved group
+   (`resolved_at` set) is hidden unless it has an event newer than
+   `resolved_at`. There are no scores, internal ids or answer text.
 4. The response is `{items, counts}`. `counts` is `{open, dismissed}`, the
    number of groups in each state for the same `days`, whichever `dismissed`
    value was asked for; the Open and Dismissed tabs show them. `items` holds
@@ -178,6 +182,23 @@ A conversation is a title plus the `answers` rows that point at it, in
    its count grows.
 3. Restore clears the three columns (**204**; unknown id **404**) and the group
    returns with its full count.
+
+### Re-check a question: `POST /unanswered/{id}/recheck`
+
+1. `unanswered.recheck` takes the group's latest question text and runs it
+   through `build_graph` with the chat's retriever and model, without the
+   recorder: no answer, conversation or turn is written, so the ask count does
+   not change. An unknown or dismissed id is **404** `Not found`.
+2. A cited answer sets `resolved_at`, `resolved_document_id` (the first
+   citation's document, `ON DELETE SET NULL`), `resolved_document_title` (copied
+   so it survives a delete) and `last_rechecked_at`, and returns
+   `{resolved: true, document_title}`. A refusal sets only `last_rechecked_at`
+   and returns `{resolved: false}`. Any pipeline error is **503** `Re-check
+   failed` and nothing is written.
+3. Deleting the resolving document does not bring the group back; only a new
+   unanswered event after `resolved_at` does.
+4. Re-check all is the page looping over the open rows, one request at a time;
+   leaving the page aborts it. There is no server job.
 
 ### Review feedback: `plumbline-feedback-export`
 
@@ -270,10 +291,10 @@ fails CI.
 | `chunks` | text + locator + `embedding vector(N)` | `ON DELETE CASCADE` from `documents`; unique `(document_id, ordinal)` |
 | `answers` | one row per answer or abstention `/chat` returned | `public_id` is `ans_<ULID>`. Holds the question, answer text, `abstained`, model ids and abstain threshold, and `citations` as JSONB (`document_id`, `title`, `filename`, `locator`) **copied** so a later document delete doesn't lose it. `conversation_id` points at `conversations` with `ON DELETE SET NULL` (null for answers recorded before conversations existed, or after their chat was deleted). |
 | `conversations` | one row per saved chat | `public_id` is `conv_<ULID>`. `title` is 1 to 200 characters (`CHECK`); `updated_at` is set when an answer is added or the chat is renamed. Created with the first answer, so there are no empty ones. |
-| `unanswered_questions` | one row per distinct refused or thumbs-down question | `public_id` is `uq_<ULID>`. `key` is unique: the question lower-cased with spaces collapsed, the same expression the list groups by. `dismissed_at`, `dismissal_reason` (`fixed`, `not_a_problem`, `other`) and `dismissal_note` (max 500) hold a dismissal; `CHECK`s enforce the allowed values and length. |
+| `unanswered_questions` | one row per distinct refused or thumbs-down question | `public_id` is `uq_<ULID>`. `key` is unique: the question lower-cased with spaces collapsed, the same expression the list groups by. `dismissed_at`, `dismissal_reason` (`fixed`, `not_a_problem`, `other`) and `dismissal_note` (max 500) hold a dismissal; `CHECK`s enforce the allowed values and length. `resolved_at`, `resolved_document_id` (`ON DELETE SET NULL` from `documents`), `resolved_document_title` and `last_rechecked_at` hold the result of a re-check. |
 | `feedback` | at most one row per answer | `answer_id` is unique; `ON DELETE CASCADE` from `answers`. `rating` up or down, optional `reason` (down only) and `comment` (max 2000), enforced by `CHECK`s. |
 
-The Unanswered list is still derived from `answers` and `feedback` on every call; `unanswered_questions` only adds each question's public id and its dismissal.
+The Unanswered list is still derived from `answers` and `feedback` on every call; `unanswered_questions` only adds each question's public id, its dismissal and its re-check result.
 
 **Stored locally:** every question asked and every answer is kept, with no
 retention limit, so nobody should type real personal data into the chat.
