@@ -7,7 +7,16 @@ export type UnansweredItem = {
   feedback_reason: string | null
   /** Set only on dismissed items. */
   dismissal_reason: DismissalReason | null
+  /** ISO 8601; null on open items. */
+  dismissed_at: string | null
+  /** In-range asks after `dismissed_at`; 0 on open items. */
+  count_since_dismissed: number
 }
+
+/** The number of groups in each tab for the requested range. */
+export type UnansweredCounts = { open: number; dismissed: number }
+
+export type UnansweredResponse = { items: UnansweredItem[]; counts: UnansweredCounts }
 
 export type DismissalReason = 'fixed' | 'not_a_problem' | 'other'
 
@@ -15,14 +24,14 @@ export type DismissalReason = 'fixed' | 'not_a_problem' | 'other'
 export type Range = 7 | 30 | 90 | null
 
 /** GET /unanswered; `dismissed` lists the dismissed groups instead. Throws on any failure; the caller shows a generic message. */
-export async function listUnanswered(days: Range, dismissed = false): Promise<UnansweredItem[]> {
+export async function listUnanswered(days: Range, dismissed = false): Promise<UnansweredResponse> {
   const params = new URLSearchParams()
   if (days !== null) params.set('days', String(days))
   if (dismissed) params.set('dismissed', 'true')
   const query = params.toString()
   const response = await fetch(query ? `/unanswered?${query}` : '/unanswered')
   if (!response.ok) throw new Error(`list unanswered failed (${response.status})`)
-  return (await response.json()).items
+  return response.json()
 }
 
 const path = (id: string, action: 'dismiss' | 'restore') => `/unanswered/${encodeURIComponent(id)}/${action}`

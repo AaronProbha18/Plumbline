@@ -14,6 +14,8 @@ const item = (over: Partial<UnansweredItem> = {}): UnansweredItem => ({
   last_asked_at: '2026-11-20T10:00:00Z',
   reason: 'not_in_documents',
   feedback_reason: null,
+  dismissed_at: null,
+  count_since_dismissed: 0,
   ...over,
 })
 const noop = { onDismiss: () => {}, onDismissed: () => {}, onRestore: () => {} }

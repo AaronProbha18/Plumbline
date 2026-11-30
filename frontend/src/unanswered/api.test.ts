@@ -11,29 +11,40 @@ function stubFetch(status: number, body?: object) {
 
 describe('listUnanswered', () => {
   it('asks for all time without a days parameter', async () => {
-    const fetchMock = stubFetch(200, { items: [] })
-    expect(await listUnanswered(null)).toEqual([])
+    const fetchMock = stubFetch(200, { items: [], counts: { open: 0, dismissed: 0 } })
+    expect(await listUnanswered(null)).toEqual({ items: [], counts: { open: 0, dismissed: 0 } })
     expect(fetchMock).toHaveBeenCalledWith('/unanswered')
   })
 
   it.each([7, 30, 90] as const)('asks for the last %i days', async (days) => {
-    const fetchMock = stubFetch(200, { items: [] })
+    const fetchMock = stubFetch(200, { items: [], counts: { open: 0, dismissed: 0 } })
     await listUnanswered(days)
     expect(fetchMock).toHaveBeenCalledWith(`/unanswered?days=${days}`)
   })
 
   it('asks for dismissed groups, with or without a range', async () => {
-    const fetchMock = stubFetch(200, { items: [] })
+    const fetchMock = stubFetch(200, { items: [], counts: { open: 0, dismissed: 0 } })
     await listUnanswered(null, true)
     await listUnanswered(30, true)
     expect(fetchMock).toHaveBeenNthCalledWith(1, '/unanswered?dismissed=true')
     expect(fetchMock).toHaveBeenNthCalledWith(2, '/unanswered?days=30&dismissed=true')
   })
 
-  it('returns the items', async () => {
-    const item = { id: 'uq_1', dismissal_reason: null, question: 'Q?', count: 2, last_asked_at: '2026-01-01', reason: 'marked_wrong', feedback_reason: 'wrong' }
-    stubFetch(200, { items: [item] })
-    expect(await listUnanswered(30)).toEqual([item])
+  it('returns the items with the dismissal detail and the tab counts', async () => {
+    const item = {
+      id: 'uq_1',
+      dismissal_reason: 'fixed',
+      dismissed_at: '2026-01-02T00:00:00Z',
+      count_since_dismissed: 1,
+      question: 'Q?',
+      count: 2,
+      last_asked_at: '2026-01-03',
+      reason: 'marked_wrong',
+      feedback_reason: 'wrong',
+    }
+    const body = { items: [item], counts: { open: 3, dismissed: 1 } }
+    stubFetch(200, body)
+    expect(await listUnanswered(30, true)).toEqual(body)
   })
 
   it('throws on a 500', async () => {

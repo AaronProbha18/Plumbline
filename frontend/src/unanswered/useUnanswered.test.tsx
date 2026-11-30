@@ -6,12 +6,13 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('loadUnanswered', () => {
   it('returns the items and no message on 200', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ items: [] }), { status: 200 })))
-    expect(await loadUnanswered(30)).toEqual({ items: [], message: '' })
+    const counts = { open: 2, dismissed: 1 }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ items: [], counts }), { status: 200 })))
+    expect(await loadUnanswered(30)).toEqual({ items: [], counts, message: '' })
   })
 
   it('returns null and the message on a 500 or a network error', async () => {
-    const failed = { items: null, message: "Couldn't load unanswered questions. Try again." }
+    const failed = { items: null, counts: { open: 0, dismissed: 0 }, message: "Couldn't load unanswered questions. Try again." }
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 500 })))
     expect(await loadUnanswered(30)).toEqual(failed)
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
@@ -21,7 +22,7 @@ describe('loadUnanswered', () => {
 
 describe('loadUnanswered with dismissed', () => {
   it('asks for the dismissed groups', async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ items: [] }), { status: 200 }))
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ items: [], counts: { open: 0, dismissed: 0 } }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
     await loadUnanswered(30, true)
     expect(fetchMock).toHaveBeenCalledWith('/unanswered?days=30&dismissed=true')
@@ -38,9 +39,9 @@ describe('changeUnanswered', () => {
 describe('useUnanswered', () => {
   it('starts empty and exposes refresh on the first render', () => {
     function Probe() {
-      const { items, refresh, dismiss, restore } = useUnanswered(30)
-      return <span>{`${items.length}:${typeof refresh}:${typeof dismiss}:${typeof restore}`}</span>
+      const { items, counts, refresh, dismiss, restore } = useUnanswered(30)
+      return <span>{`${items.length}:${counts.open}:${counts.dismissed}:${typeof refresh}:${typeof dismiss}:${typeof restore}`}</span>
     }
-    expect(renderToStaticMarkup(<Probe />)).toBe('<span>0:function:function:function</span>')
+    expect(renderToStaticMarkup(<Probe />)).toBe('<span>0:0:0:function:function:function</span>')
   })
 })
