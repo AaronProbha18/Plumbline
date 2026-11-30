@@ -24,7 +24,7 @@ function stubApi(documents: ReturnType<typeof doc>[]) {
       return new Response(null, { status: 204 })
     }
     if (method === 'GET' && path === '/conversations') return json([])
-    if (method === 'GET' && path === '/unanswered') return json({ items: [] })
+    if (method === 'GET' && path === '/unanswered') return json({ items: [], counts: { open: 0, dismissed: 0 } })
     if (method === 'GET' && path === '/quality') return json({ state: 'not_measured', eval_command: 'x' })
     throw new Error(`unstubbed request: ${method} ${url}`)
   })

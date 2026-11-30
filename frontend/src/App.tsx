@@ -52,7 +52,7 @@ export default function App() {
           if (leavesAfterDelete(await conversations.remove(id), id, next.id)) startNewChat()
         },
       }}
-      unansweredCount={unanswered.items.length}
+      unansweredCount={unanswered.counts.open}
       onAnswer={unanswered.refresh}
       documents={documents}
       quality={quality}

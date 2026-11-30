@@ -1,6 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import App from './App'
 import { ChatPane } from './chat/ChatPane'
+
+vi.mock('./unanswered/useUnanswered', () => ({
+  useUnanswered: () => ({ items: [], counts: { open: 250, dismissed: 0 }, message: '', refresh: () => {} }),
+}))
 
 describe('App accessible names', () => {
   it('names every chat control', () => {
@@ -27,5 +32,11 @@ describe('App accessible names', () => {
   it('offers the sample question only after the samples are indexed', () => {
     expect(renderToStaticMarkup(<ChatPane />)).not.toContain('What is the returns policy?')
     expect(renderToStaticMarkup(<ChatPane samples />)).toContain('the sample returns policy')
+  })
+})
+
+describe('App sidebar count', () => {
+  it('shows the true open count when items is shorter than counts.open', () => {
+    expect(renderToStaticMarkup(<App />)).toContain('Unanswered (250)')
   })
 })
