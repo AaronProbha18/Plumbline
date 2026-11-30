@@ -26,7 +26,7 @@ type Props = {
   onNewChat: () => void
   onNavigate?: () => void // after a navigating click, so the drawer can close
   chats?: ChatsProps // the saved chats; the section is hidden when there are none or the sidebar is collapsed
-  chatModel?: string | null // the running chat model, shown under Docs; nothing when absent or collapsed
+  chatModel?: string | null // the running chat model, shown above Docs; nothing when absent or collapsed
 }
 
 /** A tooltip on the right of `children`, shown only when `show` (the collapsed, icon-only sidebar). */
@@ -122,19 +122,28 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
           {pageLink('/app/connectors', page === 'connectors', PlugIcon, 'Connectors and quality')}
         </div>
 
-        <div className="mt-auto flex flex-col gap-2 border-t border-border pt-2.5">
-          <Tip label="Docs" show={collapsed}>
-            <a href={DOCS_URL} target="_blank" rel="noreferrer" className={row}>
-              <BookOpenIcon aria-hidden="true" className="size-4 shrink-0" />
-              <span className={label}>Docs</span>
-            </a>
-          </Tip>
+        <div className="mt-auto flex flex-col gap-2.5">
           {chatModel && !collapsed && (
             <p className="flex flex-col gap-1.5 rounded-[10px] border border-border bg-card px-3 py-2.5 text-sm font-semibold">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Model</span>
+              <span className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Model
+                {/* Configured, not probed: /health reports the id, not whether the model answers. */}
+                <span className="flex items-center gap-1.5 normal-case tracking-normal text-emerald-700 dark:text-emerald-400">
+                  <span aria-hidden="true" className="size-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+                  Configured
+                </span>
+              </span>
               <span className="truncate">{chatModel}</span>
             </p>
           )}
+          <div className="border-t border-border pt-2.5">
+            <Tip label="Docs" show={collapsed}>
+              <a href={DOCS_URL} target="_blank" rel="noreferrer" className={row}>
+                <BookOpenIcon aria-hidden="true" className="size-4 shrink-0" />
+                <span className={label}>Docs</span>
+              </a>
+            </Tip>
+          </div>
         </div>
       </nav>
     </TooltipProvider>

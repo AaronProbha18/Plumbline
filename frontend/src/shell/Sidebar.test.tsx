@@ -146,11 +146,16 @@ describe('Sidebar', () => {
 })
 
 describe('Sidebar chat model footer', () => {
-  it('shows the model id under the Docs link', () => {
+  it('shows the model id above the Docs link', () => {
     const html = render('chat', false, undefined, 'fake:chat')
 
     expect(html).toContain('fake:chat')
-    expect(html.indexOf('fake:chat')).toBeGreaterThan(html.indexOf('>Docs<'))
+    expect(html.indexOf('fake:chat')).toBeLessThan(html.indexOf('>Docs<'))
+  })
+
+  it('marks the model as configured', () => {
+    expect(render('chat', false, undefined, 'fake:chat')).toContain('Configured')
+    expect(render('chat', false, undefined, null)).not.toContain('Configured')
   })
 
   it('shows nothing when there is no model, or the request failed', () => {
