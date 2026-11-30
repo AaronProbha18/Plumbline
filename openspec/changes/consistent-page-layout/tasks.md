@@ -1,6 +1,6 @@
 ## 1. Shared layout
 
-- [ ] 1.1 Add `shell/PageHeader.tsx` (`PageHeader` with title, optional description and action; `PageBody` with the content padding), copied from the Unanswered page's classes, and move Unanswered onto it with no visual change. Test: one `h1`, the header bar has the bottom border and `px-4 md:px-10` padding, and the description and action render only when given.
+- [x] 1.1 Add `shell/PageHeader.tsx` (`PageHeader` with title, optional description and action; `PageBody` with the content padding), copied from the Unanswered page's classes, and move Unanswered onto it with no visual change. Test: one `h1`, the header bar has the bottom border and `px-4 md:px-10` padding, and the description and action render only when given.
 
 ## 2. Pages
 
