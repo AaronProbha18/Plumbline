@@ -14,6 +14,8 @@ const row = (id: string, question: string, reason: 'not_in_documents' | 'marked_
   reason,
   feedback_reason: reason === 'marked_wrong' ? 'wrong' : null,
   dismissal_reason: null,
+  dismissed_at: null,
+  count_since_dismissed: 0,
 })
 
 // A stateful stub of the unanswered API; an unknown request throws so a missed endpoint fails the test.
@@ -29,7 +31,11 @@ function stubApi(items: ReturnType<typeof row>[], failDismiss = false) {
       lists.n++
       const wantDismissed = new URL(url, 'http://x').searchParams.get('dismissed') === 'true'
       const isDismissed = (id: string) => dismissed.some((d) => d.id === id) && !restored.includes(id)
-      return json({ items: items.filter((i) => isDismissed(i.id) === wantDismissed).map((i) => ({ ...i, dismissal_reason: wantDismissed ? 'fixed' : null })) })
+      const nDismissed = items.filter((i) => isDismissed(i.id)).length
+      return json({
+        items: items.filter((i) => isDismissed(i.id) === wantDismissed).map((i) => ({ ...i, dismissal_reason: wantDismissed ? 'fixed' : null })),
+        counts: { open: items.length - nDismissed, dismissed: nDismissed },
+      })
     }
     if (method === 'POST' && path.endsWith('/restore')) {
       restored.push(path.split('/')[2])
@@ -111,13 +117,13 @@ test('the sidebar count drops on dismiss and returns on restore, and Restore bri
   await user.click(screen.getByRole('button', { name: 'Dismiss: Refund window?' }))
   expect((await screen.findAllByRole('link', { name: 'Unanswered (1)' })).length).toBeGreaterThan(0)
 
-  await user.click(screen.getByRole('button', { name: 'Dismissed' }))
+  await user.click(screen.getByRole('button', { name: 'Dismissed 1' }))
   expect(await screen.findByText('Reason: Fixed')).toBeTruthy()
   await user.click(screen.getByRole('button', { name: 'Restore: Refund window?' }))
 
   expect((await screen.findAllByRole('link', { name: 'Unanswered (2)' })).length).toBeGreaterThan(0)
   await vi.waitFor(() => expect(screen.queryByText('Refund window?')).toBeNull()) // gone from the dismissed list
-  await user.click(screen.getByRole('button', { name: 'Open' }))
+  await user.click(screen.getByRole('button', { name: 'Open 2' }))
   expect(await screen.findByText('Refund window?')).toBeTruthy()
 })
 
@@ -166,4 +172,18 @@ test('the Undo toast goes away after eight seconds', async () => {
   await act(async () => hide!())
 
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+})
+
+test('the Open and Dismissed tabs show their counts, which follow a dismiss', async () => {
+  stubApi([row('uq_1', 'Refund window?', 'not_in_documents'), row('uq_2', 'Pets?', 'not_in_documents')])
+  const user = userEvent.setup()
+  render(<App />)
+
+  expect(await screen.findByRole('button', { name: 'Open 2' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Dismissed 0' })).toBeTruthy()
+
+  await user.click(screen.getByRole('button', { name: 'Dismiss: Refund window?' }))
+
+  expect(await screen.findByRole('button', { name: 'Open 1' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Dismissed 1' })).toBeTruthy()
 })

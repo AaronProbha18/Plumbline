@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
-import { dismissUnanswered, listUnanswered, restoreUnanswered, type Range, type UnansweredItem } from './api'
+import { dismissUnanswered, listUnanswered, restoreUnanswered, type Range, type UnansweredCounts, type UnansweredItem } from './api'
 
-/** The list fetch as data: the groups, or null plus the message to show when it failed. */
-export async function loadUnanswered(days: Range, dismissed = false): Promise<{ items: UnansweredItem[] | null; message: string }> {
+const NO_COUNTS: UnansweredCounts = { open: 0, dismissed: 0 }
+
+/** The list fetch as data: the groups and tab counts, or null items plus the message to show when it failed. */
+export async function loadUnanswered(
+  days: Range,
+  dismissed = false,
+): Promise<{ items: UnansweredItem[] | null; counts: UnansweredCounts; message: string }> {
   try {
-    return { items: await listUnanswered(days, dismissed), message: '' }
+    return { ...(await listUnanswered(days, dismissed)), message: '' }
   } catch {
-    return { items: null, message: "Couldn't load unanswered questions. Try again." }
+    return { items: null, counts: NO_COUNTS, message: "Couldn't load unanswered questions. Try again." }
   }
 }
 
@@ -23,6 +28,7 @@ export async function changeUnanswered(call: () => Promise<void>): Promise<strin
 /** The unanswered groups for a range (dismissed or not): fetched on mount, when an argument changes and after refresh(). */
 export function useUnanswered(days: Range, dismissed = false) {
   const [items, setItems] = useState<UnansweredItem[]>([])
+  const [counts, setCounts] = useState(NO_COUNTS)
   const [message, setMessage] = useState('')
   const [version, setVersion] = useState(0)
   const refresh = useCallback(() => setVersion((v) => v + 1), [])
@@ -31,7 +37,10 @@ export function useUnanswered(days: Range, dismissed = false) {
     let stale = false
     loadUnanswered(days, dismissed).then((result) => {
       if (stale) return
-      if (result.items) setItems(result.items)
+      if (result.items) {
+        setItems(result.items)
+        setCounts(result.counts)
+      }
       setMessage(result.message)
     })
     return () => {
@@ -51,5 +60,5 @@ export function useUnanswered(days: Range, dismissed = false) {
   const dismiss = useCallback((...args: Parameters<typeof dismissUnanswered>) => change(() => dismissUnanswered(...args)), [change])
   const restore = useCallback((id: string) => change(() => restoreUnanswered(id)), [change])
 
-  return { items, message, refresh, dismiss, restore }
+  return { items, counts, message, refresh, dismiss, restore }
 }

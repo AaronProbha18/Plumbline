@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { REASONS } from '../feedback/reasons'
 import { isPlainClick, navigate } from '../shell/route'
-import type { DismissalReason, Range, UnansweredItem } from './api'
+import type { DismissalReason, Range, UnansweredCounts, UnansweredItem } from './api'
 import { useUnanswered } from './useUnanswered'
 
 const DISMISS_REASONS: { value: DismissalReason; label: string; hint: string }[] = [
@@ -130,6 +130,7 @@ function DismissControl({ item, onDismiss }: { item: UnansweredItem; onDismiss: 
 
 type ViewProps = {
   items: UnansweredItem[]
+  counts: UnansweredCounts
   message: string
   days: Range
   onDays: (days: Range) => void
@@ -141,7 +142,7 @@ type ViewProps = {
   undo?: { id: string; question: string } | null
 }
 
-export function UnansweredView({ items, message, days, onDays, onDismiss, dismissed, onDismissed, onRestore, undo }: ViewProps) {
+export function UnansweredView({ items, counts, message, days, onDays, onDismiss, dismissed, onDismissed, onRestore, undo }: ViewProps) {
   return (
     <div className="flex min-h-full flex-col">
       <header className="flex flex-wrap items-center gap-4 border-b border-border px-4 pt-7 pb-5 md:px-10">
@@ -156,8 +157,8 @@ export function UnansweredView({ items, message, days, onDays, onDismiss, dismis
         <div className="flex flex-wrap items-center justify-between gap-3">
           <nav aria-label="Filter questions" className="inline-flex gap-0.5 rounded-lg bg-muted p-[3px]">
             {[
-              { value: false, label: 'Open' },
-              { value: true, label: 'Dismissed' },
+              { value: false, label: 'Open', count: counts.open },
+              { value: true, label: 'Dismissed', count: counts.dismissed },
             ].map((tab) => (
               <button
                 key={tab.label}
@@ -168,7 +169,7 @@ export function UnansweredView({ items, message, days, onDays, onDismiss, dismis
                   dismissed === tab.value ? 'bg-background font-semibold shadow-sm' : 'font-medium'
                 }`}
               >
-                {tab.label}
+                {`${tab.label} ${tab.count}`}
               </button>
             ))}
           </nav>
@@ -205,6 +206,8 @@ export function UnansweredView({ items, message, days, onDays, onDismiss, dismis
                   <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
                     {`Asked ${item.count} ${item.count === 1 ? 'time' : 'times'}`} · last{' '}
                     {new Date(item.last_asked_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}
+                    {dismissed && item.dismissed_at && ` · dismissed ${new Date(item.dismissed_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}`}
+                    {dismissed && item.count_since_dismissed > 0 && ` · ${item.count_since_dismissed} since dismissed`}
                     <span className={CHIP}>{reasonText(item)}</span>
                     {dismissed && dismissedReason(item) && <span className={CHIP}>{dismissedReason(item)}</span>}
                   </p>
@@ -266,7 +269,7 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
   const [days, setDays] = useState<Range>(30)
   const [dismissed, setDismissed] = useState(false)
   const [undo, setUndo] = useState<{ id: string; question: string } | null>(null)
-  const { items, message, dismiss, restore } = useUnanswered(days, dismissed)
+  const { items, counts, message, dismiss, restore } = useUnanswered(days, dismissed)
   useEffect(() => {
     if (!undo) return
     const timer = setTimeout(() => setUndo(null), 8000)
@@ -275,6 +278,7 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
   return (
     <UnansweredView
       items={items}
+      counts={counts}
       message={message}
       days={days}
       onDays={setDays}

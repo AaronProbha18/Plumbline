@@ -64,6 +64,8 @@ def test_shape_and_no_internals(client, db):
             "reason",
             "feedback_reason",
             "dismissal_reason",
+            "dismissed_at",
+            "count_since_dismissed",
         }
         assert item["id"].startswith("uq_")
     for leak in ("score", "confidence", "ans_", "public_id", "SECRET-ANSWER"):
@@ -73,7 +75,10 @@ def test_shape_and_no_internals(client, db):
 def test_days_filters_the_range(client, db):
     _add(db, "Old?", abstained=True, age_days=40)
 
-    assert client.get("/unanswered?days=30").json() == {"items": []}
+    assert client.get("/unanswered?days=30").json() == {
+        "items": [],
+        "counts": {"open": 0, "dismissed": 0},
+    }
     assert len(client.get("/unanswered?days=90").json()["items"]) == 1
     assert len(client.get("/unanswered").json()["items"]) == 1
 
@@ -94,6 +99,21 @@ def test_dismissed_filter_and_default_count(client, db):
     assert [i["question"] for i in hidden] == ["Hidden?"]
 
 
+def test_counts_are_the_same_for_both_tabs(client, db):
+    _add(db, "Open?", abstained=True)
+    _add(db, "Hidden?", abstained=True)
+    db.execute(
+        "UPDATE unanswered_questions SET dismissed_at = now() WHERE key = 'hidden?'"
+    )
+    want = {"open": 1, "dismissed": 1}
+    assert client.get("/unanswered").json()["counts"] == want
+    body = client.get("/unanswered?dismissed=true").json()
+    assert body["counts"] == want
+    (item,) = body["items"]
+    assert item["dismissed_at"] is not None
+    assert item["count_since_dismissed"] == 0
+
+
 @pytest.mark.parametrize("days", ["5", "abc"])
 def test_invalid_days_is_422(client, days):
     assert client.get(f"/unanswered?days={days}").status_code == 422
@@ -111,7 +131,7 @@ def test_dismiss_hides_the_group(client, db):
     r = client.post(f"/unanswered/{_uid(db, 'refused?')}/dismiss")
 
     assert r.status_code == 204
-    assert client.get("/unanswered").json() == {"items": []}
+    assert client.get("/unanswered").json()["items"] == []
     assert len(client.get("/unanswered?dismissed=true").json()["items"]) == 1
 
 
@@ -148,7 +168,7 @@ def test_restore_returns_the_group_with_its_full_count(client, db):
 
     (item,) = client.get("/unanswered").json()["items"]
     assert (item["id"], item["count"]) == (uid, 2)
-    assert client.get("/unanswered?dismissed=true").json() == {"items": []}
+    assert client.get("/unanswered?dismissed=true").json()["items"] == []
 
 
 def test_restore_unknown_id_is_404(client):

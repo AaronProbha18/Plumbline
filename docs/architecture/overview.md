@@ -150,9 +150,13 @@ A conversation is a title plus the `answers` rows that point at it, in
    date of its in-range events, and the latest event's `reason`:
    `not_in_documents` for a refusal, or `marked_wrong` with the stored
    `feedback_reason` (null when none was given). `dismissal_reason` is set
-   only on dismissed groups. There are no scores, internal ids or answer
-   text.
-4. The sidebar's Unanswered count is the number of groups from the same call
+   only on dismissed groups. `dismissed_at` is the dismissal time (null when
+   open) and `count_since_dismissed` is the number of in-range events after
+   it (0 when open). There are no scores, internal ids or answer text.
+4. The response is `{items, counts}`. `counts` is `{open, dismissed}`, the
+   number of groups in each state for the same `days`, whichever `dismissed`
+   value was asked for; the Open and Dismissed tabs show them.
+5. The sidebar's Unanswered count is the number of `items` from the same call
    with `days=30` that are not dismissed, refreshed after every chat answer,
    dismiss and restore; a refusal in the chat links to the page, also when
    the question is dismissed.

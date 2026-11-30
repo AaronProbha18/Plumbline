@@ -14,11 +14,14 @@ const item = (over: Partial<UnansweredItem> = {}): UnansweredItem => ({
   last_asked_at: '2026-11-20T10:00:00Z',
   reason: 'not_in_documents',
   feedback_reason: null,
+  dismissed_at: null,
+  count_since_dismissed: 0,
   ...over,
 })
+const counts = { open: 2, dismissed: 1 }
 const noop = { onDismiss: () => {}, onDismissed: () => {}, onRestore: () => {} }
 const view = (items: UnansweredItem[], extra: { message?: string; days?: 7 | 30 | 90 | null; dismissed?: boolean } = {}) =>
-  renderToStaticMarkup(<UnansweredView items={items} message={extra.message ?? ''} days={extra.days ?? 30} onDays={() => {}} {...noop} dismissed={extra.dismissed ?? false} />)
+  renderToStaticMarkup(<UnansweredView items={items} counts={counts} message={extra.message ?? ''} days={extra.days ?? 30} onDays={() => {}} {...noop} dismissed={extra.dismissed ?? false} />)
 
 function find(node: ReactNode, match: (el: ReactElement<Record<string, any>>) => boolean): ReactElement<Record<string, any>> | null {
   if (!node || typeof node !== 'object') return null
@@ -59,7 +62,7 @@ describe('UnansweredView', () => {
   it('handles a plain click as navigation and leaves modified clicks alone', () => {
     const pushState = vi.fn()
     vi.stubGlobal('window', { history: { pushState }, location: { pathname: '/' }, addEventListener() {}, removeEventListener() {} })
-    const tree = UnansweredView({ items: [item()], message: '', days: 30, onDays: () => {}, ...noop, dismissed: false })
+    const tree = UnansweredView({ items: [item()], counts, message: '', days: 30, onDays: () => {}, ...noop, dismissed: false })
     const link = find(tree, (el) => el.type === 'a')!
     const event = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, preventDefault: vi.fn() }
     link.props.onClick({ ...event, ctrlKey: true })
@@ -77,7 +80,7 @@ describe('UnansweredView', () => {
 
   it('maps the select to a range', () => {
     const onDays = vi.fn()
-    const tree = UnansweredView({ items: [], message: '', days: 30, onDays, ...noop, dismissed: false })
+    const tree = UnansweredView({ items: [], counts, message: '', days: 30, onDays, ...noop, dismissed: false })
     const select = find(tree, (el) => el.type === 'select')!
     for (const [value, days] of [['7', 7], ['90', 90], ['null', null]] as const) {
       select.props.onChange({ target: { value } })
@@ -94,11 +97,32 @@ describe('UnansweredView', () => {
   it('lists dismissed rows with their reason and a Restore button, without Dismiss', () => {
     const html = view([item({ dismissal_reason: 'not_a_problem' }), item({ id: 'uq_2', question: 'Pets?' })], { dismissed: true })
     expect(html).toContain('Reason: Not a real problem')
-    expect(html).toContain('Dismissed<')
+    expect(html).toContain('Dismissed 1<')
     expect(html).toContain('aria-label="Restore: What is the refund window?"')
     expect(html).not.toContain('aria-label="Dismiss:')
     expect(html).not.toContain('Add a document')
     expect(html).toMatch(/aria-pressed="true"[^>]*>Dismissed/)
+  })
+
+  it('shows each tab with its count, whichever tab is selected', () => {
+    for (const dismissed of [false, true]) {
+      const html = view([], { dismissed })
+      expect(html).toMatch(/>Open 2</)
+      expect(html).toMatch(/>Dismissed 1</)
+    }
+  })
+
+  it('shows the dismissal date and the asks since on a dismissed row', () => {
+    const when = new Date('2026-11-22T10:00:00Z')
+    const html = view([item({ dismissed_at: when.toISOString(), count_since_dismissed: 2 })], { dismissed: true })
+    expect(html).toContain(`dismissed ${when.toLocaleDateString(undefined, { dateStyle: 'medium' })}`)
+    expect(html).toContain('2 since dismissed')
+  })
+
+  it('shows no "since dismissed" text when it was not asked again', () => {
+    const html = view([item({ dismissed_at: '2026-11-22T10:00:00Z', count_since_dismissed: 0 })], { dismissed: true })
+    expect(html).toContain('dismissed ')
+    expect(html).not.toContain('since dismissed')
   })
 
   it('has its own empty state for dismissed', () => {
@@ -108,10 +132,10 @@ describe('UnansweredView', () => {
   it('maps the Open and Dismissed buttons and calls Restore with the id', () => {
     const onDismissed = vi.fn()
     const onRestore = vi.fn()
-    const tree = UnansweredView({ items: [item()], message: '', days: 30, onDays: () => {}, ...noop, onDismissed, onRestore, dismissed: true })
-    find(tree, (el) => el.type === 'button' && el.props.children === 'Open')!.props.onClick()
+    const tree = UnansweredView({ items: [item()], counts, message: '', days: 30, onDays: () => {}, ...noop, onDismissed, onRestore, dismissed: true })
+    find(tree, (el) => el.type === 'button' && el.props.children === 'Open 2')!.props.onClick()
     expect(onDismissed).toHaveBeenLastCalledWith(false)
-    find(tree, (el) => el.type === 'button' && el.props.children === 'Dismissed')!.props.onClick()
+    find(tree, (el) => el.type === 'button' && el.props.children === 'Dismissed 1')!.props.onClick()
     expect(onDismissed).toHaveBeenLastCalledWith(true)
     find(tree, (el) => el.props['aria-label'] === 'Restore: What is the refund window?')!.props.onClick()
     expect(onRestore).toHaveBeenCalledWith('uq_1')
