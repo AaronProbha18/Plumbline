@@ -30,17 +30,32 @@ WITH ev AS (
 ), agg AS (
   SELECT key, count(*) AS n, max(created_at) AS last_at FROM ev GROUP BY key
 )
-SELECT l.question, agg.n, agg.last_at,
+SELECT uq.public_id, l.question, agg.n, agg.last_at,
        CASE WHEN l.abstained THEN 'not_in_documents' ELSE 'marked_wrong' END,
-       CASE WHEN l.abstained THEN NULL ELSE l.reason END
-FROM latest l JOIN agg USING (key)
+       CASE WHEN l.abstained THEN NULL ELSE l.reason END,
+       uq.dismissal_reason
+FROM latest l JOIN agg USING (key) JOIN unanswered_questions uq USING (key)
+WHERE (uq.dismissed_at IS NOT NULL) = %(dismissed)s
 ORDER BY agg.last_at DESC, l.key
 """
 
 
-def list_groups(conn: psycopg.Connection, days: int | None) -> list[dict]:
-    """Groups, newest last_asked_at first; `days` None means all time."""
-    # ponytail: unbounded; add a LIMIT or dismissal when the list gets long
-    keys = ("question", "count", "last_asked_at", "reason", "feedback_reason")
-    rows = conn.execute(_QUERY, {"days": days}).fetchall()
+def list_groups(
+    conn: psycopg.Connection, days: int | None, dismissed: bool = False
+) -> list[dict]:
+    """Groups, newest last_asked_at first; `days` None means all time.
+
+    Only dismissed groups when `dismissed`, otherwise only the others.
+    """
+    # ponytail: unbounded; add a LIMIT when the list gets long
+    keys = (
+        "id",
+        "question",
+        "count",
+        "last_asked_at",
+        "reason",
+        "feedback_reason",
+        "dismissal_reason",
+    )
+    rows = conn.execute(_QUERY, {"days": days, "dismissed": dismissed}).fetchall()
     return [dict(zip(keys, row)) for row in rows]

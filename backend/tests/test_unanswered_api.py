@@ -57,12 +57,15 @@ def test_shape_and_no_internals(client, db):
     assert len(items) == 2
     for item in items:
         assert set(item) == {
+            "id",
             "question",
             "count",
             "last_asked_at",
             "reason",
             "feedback_reason",
+            "dismissal_reason",
         }
+        assert item["id"].startswith("uq_")
     for leak in ("score", "confidence", "ans_", "public_id", "SECRET-ANSWER"):
         assert leak not in r.text
 
@@ -73,6 +76,22 @@ def test_days_filters_the_range(client, db):
     assert client.get("/unanswered?days=30").json() == {"items": []}
     assert len(client.get("/unanswered?days=90").json()["items"]) == 1
     assert len(client.get("/unanswered").json()["items"]) == 1
+
+
+def test_dismissed_filter_and_default_count(client, db):
+    _add(db, "Open?", abstained=True)
+    _add(db, "Hidden?", abstained=True)
+    db.execute(
+        "UPDATE unanswered_questions SET dismissed_at = now() WHERE key = 'hidden?'"
+    )
+
+    default = client.get("/unanswered").json()["items"]
+    shown = client.get("/unanswered?dismissed=false").json()["items"]
+    hidden = client.get("/unanswered?dismissed=true").json()["items"]
+
+    assert [i["question"] for i in default] == ["Open?"]
+    assert shown == default
+    assert [i["question"] for i in hidden] == ["Hidden?"]
 
 
 @pytest.mark.parametrize("days", ["5", "abc"])

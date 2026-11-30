@@ -291,10 +291,12 @@ def list_conversations(conn: Conn) -> list[dict]:
 
 
 @app.get("/unanswered")
-def list_unanswered(conn: Conn, days: int | None = None) -> dict:
+def list_unanswered(
+    conn: Conn, days: int | None = None, dismissed: bool = False
+) -> dict:
     if days not in (None, 7, 30, 90):
         raise HTTPException(422, "days must be 7, 30 or 90")
-    return {"items": unanswered.list_groups(conn, days)}
+    return {"items": unanswered.list_groups(conn, days, dismissed)}
 
 
 @app.get("/conversations/{conversation_id}")

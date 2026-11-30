@@ -48,7 +48,16 @@ def test_case_and_spacing_group_into_one(conn):
     assert g["question"] == "What is the refund window?"
     assert g["reason"] == "not_in_documents"
     assert g["feedback_reason"] is None
-    assert set(g) == {"question", "count", "last_asked_at", "reason", "feedback_reason"}
+    assert g["id"].startswith("uq_")
+    assert set(g) == {
+        "id",
+        "question",
+        "count",
+        "last_asked_at",
+        "reason",
+        "feedback_reason",
+        "dismissal_reason",
+    }
 
 
 def test_marked_wrong_carries_the_reason(conn):
@@ -83,6 +92,27 @@ def test_range_filters_events_before_counting(conn):
     ]
     assert len(list_groups(conn, 90)) == 2
     assert len(list_groups(conn, None)) == 2
+
+
+def _dismiss(conn, key):
+    conn.execute(
+        "UPDATE unanswered_questions SET dismissed_at = now(),"
+        " dismissal_reason = 'fixed' WHERE key = %s",
+        (key,),
+    )
+
+
+def test_dismissed_filter_splits_the_list(conn):
+    _add(conn, "Open?")
+    _add(conn, "Hidden?")
+    _dismiss(conn, "hidden?")
+
+    assert [g["question"] for g in list_groups(conn, None)] == ["Open?"]
+    assert [g["question"] for g in list_groups(conn, None, dismissed=False)] == [
+        "Open?"
+    ]
+    (g,) = list_groups(conn, None, dismissed=True)
+    assert (g["question"], g["dismissal_reason"]) == ("Hidden?", "fixed")
 
 
 def _keys(conn):

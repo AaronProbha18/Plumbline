@@ -5,7 +5,7 @@
 
 ## 2. API
 
-- [ ] 2.1 `list_groups` and `GET /unanswered` return `id` per group and accept `dismissed` (default false). Tests for both filter values and that the default count excludes dismissed groups.
+- [x] 2.1 `list_groups` and `GET /unanswered` return `id` per group and accept `dismissed` (default false). Tests for both filter values and that the default count excludes dismissed groups.
 - [ ] 2.2 `POST /unanswered/{id}/dismiss` stores the dismissal, requires a reason when the latest event is Marked wrong (422 without), and returns 404 for an unknown id. Tests that answers and feedback are unchanged and that a later refusal stays hidden with a higher count.
 - [ ] 2.3 `POST /unanswered/{id}/restore` clears the dismissal and returns 404 for an unknown id. Test that the group returns with its full count.
 
