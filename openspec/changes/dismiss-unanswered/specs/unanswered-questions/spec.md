@@ -70,13 +70,19 @@ The sidebar SHALL show an Unanswered item with the number of groups in the last 
 
 ### Requirement: Restore a dismissed question
 
-A Dismissed filter on the Unanswered page SHALL list dismissed groups, each with a Restore action. `POST /unanswered/{id}/restore` SHALL clear the dismissal, and the group SHALL return to the list with its full count.
+A Dismissed filter on the Unanswered page SHALL list dismissed groups, each with a Restore action. `POST /unanswered/{id}/restore` SHALL clear the dismissal, and the group SHALL return to the list with its full count. After a dismiss, the page SHALL offer Undo for a short time, which restores the question.
 
 #### Scenario: Restore returns the full count
 
 - **GIVEN** the Dismissed filter
 - **WHEN** the person restores a question
 - **THEN** it returns to the list with its full count
+
+#### Scenario: Undo restores the question
+
+- **GIVEN** a question the person has just dismissed
+- **WHEN** they choose Undo
+- **THEN** the question is restored, and Undo goes away when it is not used within a few seconds
 
 ### Requirement: Dismiss and restore errors and accessibility
 

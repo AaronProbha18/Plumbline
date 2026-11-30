@@ -1,6 +1,6 @@
 ## Checks Run
 
-All run in this session on branch `feat/60-dismiss-unanswered` at 0d9fdb1, except where marked.
+All run in this session on branch `feat/60-dismiss-unanswered` at the head of the branch (frontend, openspec and datamodel checks re-run after the last spec edit), except where marked.
 
 | Command | Result |
 | --- | --- |
@@ -10,7 +10,7 @@ All run in this session on branch `feat/60-dismiss-unanswered` at 0d9fdb1, excep
 | `npm run lint` (frontend/) | oxlint clean |
 | `npx tsc -b` (frontend/) | clean |
 | `npm run build` (frontend/) | built |
-| `npm test` (frontend/, run from `D:\`; a lower-case drive letter makes vitest fail to find its suite) | 348 passed (45 files) |
+| `npm test` (frontend/, run from `D:\`; a lower-case drive letter makes vitest fail to find its suite) | 349 passed (45 files) |
 | `PYTHONPATH=tools uv run --active python tools/validate.py --model models/plumbline` (datamodel/; `make` is not installed) | 1 domains, 6 tables, 0 errors |
 | `uv run python -m pytest -q` (datamodel/) | 46 passed, 4 skipped (Postgres/psql-gated drift and DDL tests) |
 | `openspec validate --all` | 17 passed, 0 failed |
@@ -34,6 +34,7 @@ Mapping from test names and file diffs; mostly new tests from this change, group
 | Asked again while dismissed | `test_unanswered.py::test_dismiss_leaves_answers_and_feedback_and_later_refusal_stays_hidden` |
 | Marked wrong needs a reason | `test_unanswered.py::test_dismiss_marked_wrong_requires_reason_and_stores_it`, `test_latest_event_decides_the_reason_rule`; `test_unanswered_api.py::test_dismiss_marked_wrong_without_reason_is_422`; `unanswered.dom.test.tsx` reason-form tests |
 | Restore returns the full count | `test_unanswered.py::test_restore_returns_the_group_with_its_full_count`; `test_unanswered_api.py::test_restore_returns_the_group_with_its_full_count` |
+| Undo restores the question | `unanswered.dom.test.tsx` "Undo after a dismiss restores the question" and "the Undo toast goes away after eight seconds" |
 | Unknown question | `test_unanswered.py::test_dismiss_unknown_id`, `test_restore_unknown_id`; `test_unanswered_api.py::test_dismiss_unknown_id_is_404`, `test_restore_unknown_id_is_404` |
 | Keyboard and contrast | `unanswered.dom.test.tsx` (dialog opens on the first radio, Fixed preselected, focus returns to Dismiss on Cancel); contrast assertions added to `design-tokens.test.ts` |
 

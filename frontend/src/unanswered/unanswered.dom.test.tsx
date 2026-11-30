@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '@/App'
@@ -145,4 +145,25 @@ test('Undo after a dismiss restores the question', async () => {
 
   expect(api.restored).toEqual(['uq_1'])
   expect(await screen.findByText('Refund window?')).toBeTruthy()
+})
+
+test('the Undo toast goes away after eight seconds', async () => {
+  stubApi([row('uq_1', 'Refund window?', 'not_in_documents')])
+  const real = globalThis.setTimeout
+  let hide: (() => void) | undefined
+  vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number, ...args: unknown[]) => {
+    if (ms === 8000) {
+      hide = fn
+      return 0
+    }
+    return real(fn, ms, ...args)
+  }) as typeof setTimeout)
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(await screen.findByRole('button', { name: 'Dismiss: Refund window?' }))
+  expect(await screen.findByRole('button', { name: 'Undo' })).toBeTruthy()
+  await act(async () => hide!())
+
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
 })
