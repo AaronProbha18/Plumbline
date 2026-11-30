@@ -44,6 +44,7 @@ export function useUnanswered(days: Range, dismissed = false) {
       const failed = await changeUnanswered(call)
       setMessage(failed)
       if (!failed) refresh()
+      return !failed
     },
     [refresh],
   )

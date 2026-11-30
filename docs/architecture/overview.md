@@ -166,7 +166,7 @@ A conversation is a title plus the `answers` rows that point at it, in
 2. Dismiss stores `dismissed_at`, and optionally `dismissal_reason` (`fixed`,
    `not_a_problem`, `other`) and `dismissal_note` (max 500 characters). When
    the group's latest event is Marked wrong, a reason is required (**422**
-   without). An unknown id is **404**: **204** otherwise. Answers and feedback
+   without). An unknown id is **404**; success is **204**. Answers and feedback
    are not touched, so a later refusal of the same question stays hidden while
    its count grows.
 3. Restore clears the three columns (**204**; unknown id **404**) and the group

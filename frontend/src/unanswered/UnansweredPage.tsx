@@ -233,14 +233,12 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
       days={days}
       onDays={setDays}
       onDismiss={async (...args) => {
-        await dismiss(...args)
-        onChanged?.()
+        if (await dismiss(...args)) onChanged?.()
       }}
       dismissed={dismissed}
       onDismissed={setDismissed}
       onRestore={async (id) => {
-        await restore(id)
-        onChanged?.()
+        if (await restore(id)) onChanged?.()
       }}
     />
   )
