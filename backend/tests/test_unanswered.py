@@ -88,6 +88,7 @@ def test_case_and_spacing_group_into_one(conn):
         "dismissal_reason",
         "dismissed_at",
         "count_since_dismissed",
+        "may_be_answered",
     }
     assert (g["dismissed_at"], g["count_since_dismissed"]) == (None, 0)
 
@@ -293,3 +294,53 @@ def test_count_since_dismissed_is_in_range_only(conn):
     (g,) = groups(conn, None, True)
     assert g["count_since_dismissed"] == 1
     assert groups(conn, 30, True) == []
+
+
+def _doc(conn, title="Doc"):
+    return conn.execute(
+        "INSERT INTO documents (public_id, content_hash, title, filename, connector)"
+        " VALUES (%s, md5(random()::text) || md5(random()::text), %s, 'f.pdf', 'pdf')"
+        " RETURNING id",
+        (f"doc_{title}", title),
+    ).fetchone()[0]
+
+
+def test_upload_marks_rows_and_removes_none(conn):
+    _add(conn, "Q1?", age_days=2)
+    _add(conn, "Q2?", age_days=1)
+    assert [g["may_be_answered"] for g in groups(conn, None)] == [False, False]
+
+    _doc(conn)
+
+    out = groups(conn, None)
+    assert [g["may_be_answered"] for g in out] == [True, True]
+
+
+def test_recheck_after_the_upload_clears_the_mark(conn):
+    _add(conn, "Q1?", age_days=1)
+    _doc(conn)
+    conn.execute("UPDATE unanswered_questions SET last_rechecked_at = now()")
+
+    (g,) = groups(conn, None)
+
+    assert g["may_be_answered"] is False
+
+
+def test_resolved_group_hidden_until_a_newer_failure(conn):
+    _add(conn, "Q1?", age_days=1)
+    doc_id = _doc(conn, "Leave policy")
+    conn.execute(
+        "UPDATE unanswered_questions SET resolved_at = now(),"
+        " resolved_document_id = %s, resolved_document_title = 'Leave policy'",
+        (doc_id,),
+    )
+    assert groups(conn, None) == []
+    assert list_groups(conn, None)["counts"] == {"open": 0, "dismissed": 0}
+
+    conn.execute("DELETE FROM documents WHERE id = %s", (doc_id,))
+    assert groups(conn, None) == []  # deleting the document does not bring it back
+
+    _add(conn, "Q1?")  # asked again and failed
+    (g,) = groups(conn, None)
+    assert g["question"] == "Q1?"
+    assert g["count"] == 2

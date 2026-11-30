@@ -48,14 +48,17 @@ WITH ev AS (
   SELECT uq.public_id, l.key, l.question, agg.n, agg.last_at,
          CASE WHEN l.abstained THEN 'not_in_documents' ELSE 'marked_wrong' END AS why,
          CASE WHEN l.abstained THEN NULL ELSE l.reason END AS fb_reason,
-         uq.dismissal_reason, uq.dismissed_at,
+         uq.dismissal_reason, uq.dismissed_at, uq.resolved_at, uq.last_rechecked_at,
          (SELECT count(*) FROM ev WHERE ev.key = l.key
             AND ev.created_at > uq.dismissed_at) AS since
   FROM latest l JOIN agg USING (key) JOIN unanswered_questions uq USING (key)
 )
 SELECT public_id, question, n, last_at, why, fb_reason, dismissal_reason,
-       dismissed_at, since
-FROM grp ORDER BY last_at DESC, key
+       dismissed_at, since,
+       coalesce((SELECT max(created_at) FROM documents)
+                > greatest(last_at, last_rechecked_at), false)
+FROM grp WHERE resolved_at IS NULL OR last_at > resolved_at
+ORDER BY last_at DESC, key
 """
 
 
@@ -80,6 +83,7 @@ def list_groups(
         "dismissal_reason",
         "dismissed_at",
         "count_since_dismissed",
+        "may_be_answered",
     )
     rows = [
         dict(zip(keys, row)) for row in conn.execute(_QUERY, {"days": days}).fetchall()

@@ -66,6 +66,7 @@ def test_shape_and_no_internals(client, db):
             "dismissal_reason",
             "dismissed_at",
             "count_since_dismissed",
+            "may_be_answered",
         }
         assert item["id"].startswith("uq_")
     for leak in ("score", "confidence", "ans_", "public_id", "SECRET-ANSWER"):
