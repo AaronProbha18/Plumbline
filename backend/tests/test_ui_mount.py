@@ -19,7 +19,7 @@ def test_serves_ui_when_dir_set(monkeypatch, tmp_path):
     client = _client(monkeypatch, tmp_path)
 
     assert "<title>Plumbline</title>" in client.get("/").text
-    assert client.get("/health").json() == {"status": "ok"}
+    assert client.get("/health").json()["status"] == "ok"
 
 
 class _NoRows:
@@ -64,4 +64,4 @@ def test_no_ui_mount_by_default(monkeypatch):
     client = _client(monkeypatch)
 
     assert client.get("/").status_code == 404
-    assert client.get("/health").json() == {"status": "ok"}
+    assert client.get("/health").json()["status"] == "ok"

@@ -22,6 +22,9 @@ const PAIRS: [text: string, background: string][] = [
   ['--accent-foreground', '--accent'], // hovered items
   ['--popover-foreground', '--popover'], // menus
   ['--background', '--foreground'], // tooltips
+  ['--foreground', '--card'], // the model name in the sidebar card
+  ['--muted-foreground', '--card'], // the card's Model label
+  ['--success', '--card'], // the card's Configured status
   ['--destructive', '--background'], // errors, Below bar, not-current note
 ]
 

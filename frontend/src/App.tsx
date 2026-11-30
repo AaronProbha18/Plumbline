@@ -7,6 +7,7 @@ import { useUnanswered } from './unanswered/useUnanswered'
 import { AppShell } from './shell/AppShell'
 import { useCollapsed } from './shell/collapsed'
 import { adopt, leavesAfterDelete, newChat, syncTarget, type Target } from './shell/chatTarget'
+import { useChatModel } from './shell/health'
 import { navigate, replace, useChatId, useRoute } from './shell/route'
 
 export default function App() {
@@ -15,6 +16,7 @@ export default function App() {
   const [collapsed, toggleCollapsed] = useCollapsed()
   const documents = useDocuments()
   const quality = useQuality()
+  const chatModel = useChatModel()
   const conversations = useConversations()
   const unanswered = useUnanswered(30)
   // What the chat shows. It follows the URL only while the chat page is open, so the chat
@@ -54,6 +56,7 @@ export default function App() {
       onAnswer={unanswered.refresh}
       documents={documents}
       quality={quality}
+      chatModel={chatModel}
     />
   )
 }

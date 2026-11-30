@@ -15,7 +15,7 @@ import { DOCS_URL } from '@/lib/docsSite'
 import { isPlainClick, navigate, type Page } from './route'
 
 const item =
-  'flex items-center gap-2 rounded-md px-2 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring'
+  'flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring'
 
 type Props = {
   page: Page
@@ -26,6 +26,7 @@ type Props = {
   onNewChat: () => void
   onNavigate?: () => void // after a navigating click, so the drawer can close
   chats?: ChatsProps // the saved chats; the section is hidden when there are none or the sidebar is collapsed
+  chatModel?: string | null // the running chat model, shown above Docs; nothing when absent or collapsed
 }
 
 /** A tooltip on the right of `children`, shown only when `show` (the collapsed, icon-only sidebar). */
@@ -40,12 +41,12 @@ function Tip({ label, show, children }: { label: string; show: boolean; children
 }
 
 /** Main navigation. Collapsed shows icons only; every item keeps its name as screen-reader text. */
-export function Sidebar({ page, documentCount, unansweredCount, collapsed, onToggleCollapse, onNewChat, onNavigate, chats }: Props) {
+export function Sidebar({ page, documentCount, unansweredCount, collapsed, onToggleCollapse, onNewChat, onNavigate, chats, chatModel }: Props) {
   const label = collapsed ? 'sr-only' : undefined
   // Collapsed: icons centred and spaced apart.
-  const row = collapsed ? `${item} justify-center py-2.5` : `${item} py-1.5`
+  const row = collapsed ? `${item} justify-center` : item
   const stack = collapsed ? 'flex flex-col gap-2' : undefined
-  const group = `px-2 pb-1 text-xs font-medium text-muted-foreground ${collapsed ? 'sr-only' : ''}`
+  const group = `px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground ${collapsed ? 'sr-only' : ''}`
   // A link to an app page. A function, not a component, so the anchor stays in Sidebar's own element tree.
   const pageLink = (href: string, current: boolean, Icon: typeof FileTextIcon, text: string, tip = text) => (
     <Tip label={tip} show={collapsed}>
@@ -59,7 +60,7 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
           }
           onNavigate?.()
         }}
-        className={`${row} aria-[current=page]:bg-muted aria-[current=page]:font-medium`}
+        className={`${row} aria-[current=page]:bg-muted aria-[current=page]:font-semibold`}
       >
         <Icon aria-hidden="true" className="size-4 shrink-0" />
         <span className={label}>{text}</span>
@@ -71,15 +72,15 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
     <TooltipProvider delay={200}>
       <nav
         aria-label="Main"
-        className={`flex h-full flex-col border-r border-border bg-background p-2 ${collapsed ? 'w-14 gap-6' : 'w-60 gap-4'}`}
+        className={`flex h-full flex-col border-r border-border bg-background ${collapsed ? 'w-14 gap-6 p-2' : 'w-66 gap-5 px-3 py-3.5'}`}
       >
         {/* Collapsed: the expand button sits over the logo and shows on hover or focus. It stays
             focusable (opacity, not display), so keyboard users reach it. */}
         <div className={`group/head relative flex items-center gap-2 ${collapsed ? 'h-8 justify-center' : 'justify-between'}`}>
           <span
-            className={`flex items-center gap-2 px-2 font-semibold ${collapsed ? 'group-hover/head:opacity-0 group-has-[:focus-visible]/head:opacity-0' : ''}`}
+            className={`flex items-center gap-2.5 px-1.5 text-lg font-semibold tracking-tight ${collapsed ? 'group-hover/head:opacity-0 group-has-[:focus-visible]/head:opacity-0' : ''}`}
           >
-            <img src="/favicon.svg" alt="" className="size-5 shrink-0" />
+            <img src="/favicon.svg" alt="" className="size-7 shrink-0" />
             <span className={label}>Plumbline</span>
           </span>
           {onToggleCollapse && (
@@ -105,7 +106,7 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
               onNewChat()
               onNavigate?.()
             }}
-            className={`${row} font-medium`}
+            className={`${row} justify-center bg-primary font-semibold text-primary-foreground hover:bg-primary/90 ${collapsed ? '' : 'min-h-10'}`}
           >
             <MessageSquarePlusIcon aria-hidden="true" className="size-4 shrink-0" />
             <span className={label}>New chat</span>
@@ -121,12 +122,29 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
           {pageLink('/app/connectors', page === 'connectors', PlugIcon, 'Connectors and quality')}
         </div>
 
-        <Tip label="Docs" show={collapsed}>
-          <a href={DOCS_URL} target="_blank" rel="noreferrer" className={`${row} mt-auto`}>
-            <BookOpenIcon aria-hidden="true" className="size-4 shrink-0" />
-            <span className={label}>Docs</span>
-          </a>
-        </Tip>
+        <div className="mt-auto flex flex-col gap-2.5">
+          {chatModel && !collapsed && (
+            <p className="flex flex-col gap-1.5 rounded-[10px] border border-border bg-card px-3 py-2.5 text-sm font-semibold">
+              <span className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Model
+                {/* Configured, not probed: /health reports the id, not whether the model answers. */}
+                <span className="flex items-center gap-1.5 normal-case tracking-normal text-success">
+                  <span aria-hidden="true" className="size-2 rounded-full bg-success" />
+                  Configured
+                </span>
+              </span>
+              <span className="truncate">{chatModel}</span>
+            </p>
+          )}
+          <div className="border-t border-border pt-2.5">
+            <Tip label="Docs" show={collapsed}>
+              <a href={DOCS_URL} target="_blank" rel="noreferrer" className={row}>
+                <BookOpenIcon aria-hidden="true" className="size-4 shrink-0" />
+                <span className={label}>Docs</span>
+              </a>
+            </Tip>
+          </div>
+        </div>
       </nav>
     </TooltipProvider>
   )

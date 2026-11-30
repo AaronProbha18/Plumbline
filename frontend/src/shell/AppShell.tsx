@@ -27,6 +27,7 @@ type Props = {
   onAnswer?: () => void // after every chat answer, so the count can refresh
   documents: ReturnType<typeof useDocuments>
   quality: ReturnType<typeof useQuality>
+  chatModel?: string | null
 }
 
 /** Sidebar plus one page. The chat stays mounted (hidden) while Documents shows, so it survives navigation. */
@@ -43,6 +44,7 @@ export function AppShell({
   onAnswer,
   documents,
   quality,
+  chatModel,
 }: Props) {
   const count = documents.documents.length
   const [samples, setSamples] = useState(false)
@@ -63,11 +65,12 @@ export function AppShell({
           onToggleCollapse={onToggleCollapse}
           onNewChat={onNewChat}
           chats={chats}
+          chatModel={chatModel}
         />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="border-b border-border p-1 md:hidden">
-          <SidebarDrawer page={page} documentCount={count} unansweredCount={unansweredCount} onNewChat={onNewChat} chats={chats} />
+          <SidebarDrawer page={page} documentCount={count} unansweredCount={unansweredCount} onNewChat={onNewChat} chats={chats} chatModel={chatModel} />
         </div>
         {documents.loaded && (
           <div hidden={page !== 'chat' || firstRun} className="min-h-0 flex-1">
