@@ -16,7 +16,8 @@
 
 | Spec scenario | Test |
 | --- | --- |
-| Footer shows the configured model | `Sidebar.test.tsx` "shows the model id under the Docs link"; `health.test.ts` |
+| Footer shows the configured model | `Sidebar.test.tsx` "shows the model id above the Docs link"; `health.test.ts` |
+| Model shown as configured | `Sidebar.test.tsx` "marks the model as configured" |
 | No model name available | `Sidebar.test.tsx` "shows nothing when there is no model, or the request failed"; `health.test.ts` null and failure cases |
 | Health reports the model | `test_health.py::test_health_reports_chat_model` (set, empty, unset); `test_ui_mount.py` |
 

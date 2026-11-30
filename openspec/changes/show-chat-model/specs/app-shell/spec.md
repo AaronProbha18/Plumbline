@@ -10,6 +10,12 @@
 - **WHEN** the app loads
 - **THEN** the sidebar footer shows that model's name
 
+#### Scenario: Model shown as configured
+
+- **GIVEN** a chat model is configured
+- **WHEN** the app loads
+- **THEN** the footer card above Docs is labelled Model and marked Configured
+
 #### Scenario: No model name available
 
 - **GIVEN** no model name is available, because none is configured or `/health` fails
