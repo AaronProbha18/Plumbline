@@ -138,7 +138,7 @@ uv sync --extra ollama             # install, incl. the Ollama provider
 uv run ruff check . && uv run ruff format --check .
 uv run pytest                      # db tests skip if Postgres is down
 
-# frontend (from frontend/; on Windows use an upper-case drive letter, D:\...)
+# frontend (from frontend/)
 npm run lint && npm run build
 npm test
 
@@ -173,3 +173,10 @@ openspec validate --all            # before opening a PR
 # GitHub (repo admin, from repo root; re-run after editing the files)
 sh scripts/apply_rulesets.sh       # branch ruleset for main + squash-only merging
 ```
+
+**Windows.** If a command fails with the error shown, use the alternative:
+
+| Command | Error | Use instead |
+| --- | --- | --- |
+| `npm test` (in `frontend/`) | `Vitest failed to find the current suite` on every file | Run from an upper-case drive path (`D:\...`, not `/d/...`) |
+| `uv run pytest` (in `backend/`) | `uv trampoline failed to canonicalize script path` | `uv run python -m pytest` |
