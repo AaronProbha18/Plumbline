@@ -1,21 +1,22 @@
 ## Checks Run
 
-All run in this session on branch `feat/60-dismiss-unanswered`, except where marked. Backend and datamodel checks ran before the last two commits, which change no backend or datamodel file. Frontend checks were re-run after the sidebar-count fix and the failure-path test.
+All run in this session on branch `feat/60-dismiss-unanswered` at 0d9fdb1, except where marked.
 
 | Command | Result |
 | --- | --- |
 | `uv run ruff check .` (backend/) | All checks passed |
 | `uv run ruff format --check .` (backend/) | 70 files already formatted |
-| `uv run python -m pytest -q` (backend/; `uv run pytest` hit a uv trampoline error on this machine, so the module form was used) | 292 passed, 1 skipped |
+| `uv run python -m pytest -q` (backend/; `uv run pytest` hits a uv trampoline error on this machine) | 292 passed, 1 skipped |
 | `npm run lint` (frontend/) | oxlint clean |
-| `npm run build` (frontend/) | built, chunk-size advisory only |
-| `npm test` (frontend/) | 347 passed (45 files); run from `D:\` (a lower-case drive letter makes vitest fail to find its suite) |
+| `npx tsc -b` (frontend/) | clean |
+| `npm run build` (frontend/) | built |
+| `npm test` (frontend/, run from `D:\`; a lower-case drive letter makes vitest fail to find its suite) | 348 passed (45 files) |
 | `PYTHONPATH=tools uv run --active python tools/validate.py --model models/plumbline` (datamodel/; `make` is not installed) | 1 domains, 6 tables, 0 errors |
-| `uv run python -m pytest -q -rs` (datamodel/) | 46 passed, 4 skipped (Postgres/psql-gated drift and DDL tests) |
-| `openspec validate dismiss-unanswered` | valid |
+| `uv run python -m pytest -q` (datamodel/) | 46 passed, 4 skipped (Postgres/psql-gated drift and DDL tests) |
 | `openspec validate --all` | 17 passed, 0 failed |
-| Drift check (`tools/drift.py`, Alembic head vs generated DDL) | **PENDING CI.** Not run by me: it needs `psql` plus two scratch databases, which this machine lacks. The implementing subagent reported "no drift" locally through a wrapper; that is not evidence from this session. `plumbline-drift` must be green on the PR. |
-| `mkdocs build --strict` | **PENDING CI.** mkdocs is not installed here. The subagent ran `test_check_links` and `test_old_names`; the backend suite above includes them if they live there, otherwise they were not re-run. |
+| Drift check (`tools/drift.py`, Alembic head vs generated DDL) | **PENDING CI.** Not run by me. The implementing subagent reported "no drift" locally; that is not evidence from this session. `plumbline-drift` must be green on the PR. |
+| `mkdocs build --strict` | **PENDING CI.** mkdocs is not installed here. |
+| UI look-and-feel (REVIEW.md "Look at it") | Confirmed by the user in the browser after the App Shell design alignment and the hover tints. |
 
 ## Scenario Coverage
 
@@ -34,7 +35,7 @@ Mapping from test names and file diffs; mostly new tests from this change, group
 | Marked wrong needs a reason | `test_unanswered.py::test_dismiss_marked_wrong_requires_reason_and_stores_it`, `test_latest_event_decides_the_reason_rule`; `test_unanswered_api.py::test_dismiss_marked_wrong_without_reason_is_422`; `unanswered.dom.test.tsx` reason-form tests |
 | Restore returns the full count | `test_unanswered.py::test_restore_returns_the_group_with_its_full_count`; `test_unanswered_api.py::test_restore_returns_the_group_with_its_full_count` |
 | Unknown question | `test_unanswered.py::test_dismiss_unknown_id`, `test_restore_unknown_id`; `test_unanswered_api.py::test_dismiss_unknown_id_is_404`, `test_restore_unknown_id_is_404` |
-| Keyboard and contrast | `unanswered.dom.test.tsx` (focus on first choice, focus return on cancel); contrast assertions added to `design-tokens.test.ts` |
+| Keyboard and contrast | `unanswered.dom.test.tsx` (dialog opens on the first radio, Fixed preselected, focus returns to Dismiss on Cancel); contrast assertions added to `design-tokens.test.ts` |
 
 Migration 0004 upgrade, backfill and downgrade: `test_migrations.py::test_unanswered_backfill` and the neighbouring revision tests.
 
@@ -44,6 +45,8 @@ N/A per eval-plan (no `answer-quality-change` label; retrieval and prompts untou
 
 ## Deviations
 
+- The page follows the Plumbline App Shell design (user request after planning): a modal reason dialog, an Open / Dismissed segmented control, an Undo toast after a dismiss and hover tints. The Undo toast and Fixed preselected in the dialog are not in the spec; the backend still returns 422 without a reason.
+- The design's tab counts and "since dismissed" detail need API fields that do not exist. Not built; follow-up issue.
 - Backfill ids are generated in Python inside migration 0004 using a local copy of `new_public_id`, because SQL cannot produce the `uq_` format practically and migrations must not import app code.
 - The datamodel validator forces the open-question id `OQ-UNANSWERED_QUESTIONS-001` in the YAML; the text points to OQ-ANSWERS-001.
 - Extra files beyond the task files: `datamodel/tests/test_plumbline_model.py` (pins the column list), `docs/guides/backend-development-guide.md`, `docs/guides/frontend-development-guide.md` (contracts changed).
