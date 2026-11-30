@@ -35,10 +35,10 @@ N/A per eval-plan (answer pipeline, retrieval, prompts unchanged).
 
 - Added a page notice naming the resolving document on a successful re-check (design left it open).
 - Re-check all covers the open rows listed (capped by the existing list limit).
-- Frontend not viewed in a browser by Claude. Backend flow exercised live through the Vite proxy with local Ollama (`llama3.1:8b`): the sample upload marked all 7 open rows, one re-check resolved citing the new document, one stayed unanswered with its mark cleared. Light and dark mode still need a person.
+- Frontend not viewed in a browser by Claude. Backend flow exercised live through the Vite proxy with local Ollama (`llama3.1:8b`): the sample upload marked all 7 open rows, one re-check resolved citing the new document, one stayed unanswered with its mark cleared. The user then viewed the UI in a browser (light and dark mode) and reported it all good (REVIEW.md "Look at it"); Claude did not see it.
 - `datamodel/tests/test_plumbline_model.py` COLUMNS list updated to include the new columns (required by the new model).
 - No `mkdocs build --strict` run (mkdocs not installed); no new links added.
 
 ## Verdict
 
-PASS. Not done: the UI has not been viewed in a browser in light and dark mode (REVIEW.md "Look at it"); a person must do that before merge.
+PASS. The "Look at it" browser check was done by the user, who reported it all good. The CI `plumbline-drift` job still has to go green on the PR.
