@@ -19,11 +19,20 @@ const row = (id: string, question: string, reason: 'not_in_documents' | 'marked_
 // A stateful stub of the unanswered API; an unknown request throws so a missed endpoint fails the test.
 function stubApi(items: ReturnType<typeof row>[]) {
   const dismissed: { id: string; body: unknown }[] = []
+  const restored: string[] = []
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }) // jsdom has none
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const path = new URL(url, 'http://x').pathname
-    if (method === 'GET' && path === '/unanswered') return json({ items: items.filter((i) => !dismissed.some((d) => d.id === i.id)) })
+    if (method === 'GET' && path === '/unanswered') {
+      const wantDismissed = new URL(url, 'http://x').searchParams.get('dismissed') === 'true'
+      const isDismissed = (id: string) => dismissed.some((d) => d.id === id) && !restored.includes(id)
+      return json({ items: items.filter((i) => isDismissed(i.id) === wantDismissed).map((i) => ({ ...i, dismissal_reason: wantDismissed ? 'fixed' : null })) })
+    }
+    if (method === 'POST' && path.endsWith('/restore')) {
+      restored.push(path.split('/')[2])
+      return new Response(null, { status: 204 })
+    }
     if (method === 'POST' && path.endsWith('/dismiss')) {
       const id = path.split('/')[2]
       dismissed.push({ id, body: JSON.parse(String(init?.body)) })
@@ -34,7 +43,7 @@ function stubApi(items: ReturnType<typeof row>[]) {
     if (method === 'GET' && path === '/quality') return json({ state: 'not_measured', eval_command: 'x' })
     throw new Error(`unstubbed request: ${method} ${url}`)
   })
-  return dismissed
+  return Object.assign(dismissed, { restored })
 }
 
 beforeEach(() => window.history.replaceState(null, '', '/app/unanswered'))
@@ -51,7 +60,7 @@ test('a refused question is dismissed in one click and leaves the list', async (
 
   await user.click(await screen.findByRole('button', { name: 'Dismiss: Refund window?' }))
 
-  expect(dismissed).toEqual([{ id: 'uq_1', body: {} }])
+  expect([...dismissed]).toEqual([{ id: 'uq_1', body: {} }])
   await vi.waitFor(() => expect(screen.queryByText('Refund window?')).toBeNull())
 })
 
@@ -68,13 +77,13 @@ test('a Marked wrong question asks for a reason, with focus on the first choice,
   for (const name of ['Fixed', 'Not a real problem', 'Other']) expect(screen.getByRole('radio', { name })).toBeTruthy()
 
   await user.click(screen.getByRole('button', { name: 'Dismiss question' }))
-  expect(dismissed).toEqual([]) // a reason is required
+  expect([...dismissed]).toEqual([]) // a reason is required
 
   await user.click(screen.getByRole('radio', { name: 'Not a real problem' }))
   await user.type(screen.getByRole('textbox', { name: 'Note (optional)' }), 'duplicate of another')
   await user.click(screen.getByRole('button', { name: 'Dismiss question' }))
 
-  expect(dismissed).toEqual([{ id: 'uq_2', body: { reason: 'not_a_problem', note: 'duplicate of another' } }])
+  expect([...dismissed]).toEqual([{ id: 'uq_2', body: { reason: 'not_a_problem', note: 'duplicate of another' } }])
   await vi.waitFor(() => expect(screen.queryByText('Pets allowed?')).toBeNull())
 })
 
@@ -89,5 +98,24 @@ test('cancelling the reason form returns focus to the Dismiss button', async () 
 
   expect(screen.queryByRole('form', { name: 'Why dismiss: Pets allowed?' })).toBeNull()
   expect(document.activeElement).toBe(dismiss)
-  expect(dismissed).toEqual([])
+  expect([...dismissed]).toEqual([])
+})
+
+test('the sidebar count drops on dismiss and returns on restore, and Restore brings the row back', async () => {
+  stubApi([row('uq_1', 'Refund window?', 'not_in_documents'), row('uq_2', 'Pets allowed?', 'not_in_documents')])
+  const user = userEvent.setup()
+  render(<App />)
+  expect((await screen.findAllByRole('link', { name: 'Unanswered (2)' })).length).toBeGreaterThan(0)
+
+  await user.click(screen.getByRole('button', { name: 'Dismiss: Refund window?' }))
+  expect((await screen.findAllByRole('link', { name: 'Unanswered (1)' })).length).toBeGreaterThan(0)
+
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Show' }), 'dismissed')
+  expect(await screen.findByText('Dismissed: fixed')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Restore: Refund window?' }))
+
+  expect((await screen.findAllByRole('link', { name: 'Unanswered (2)' })).length).toBeGreaterThan(0)
+  await vi.waitFor(() => expect(screen.queryByText('Refund window?')).toBeNull()) // gone from the dismissed list
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Show' }), 'open')
+  expect(await screen.findByText('Refund window?')).toBeTruthy()
 })

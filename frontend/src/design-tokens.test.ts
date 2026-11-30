@@ -92,6 +92,17 @@ describe('design tokens', () => {
     for (const c of colours) expect(PAIRS, `text-${c} is not measured`).toContainEqual([`--${c}`, '--background'])
   })
 
+  it('measures every text colour the Unanswered page uses, and the pairs its buttons use', () => {
+    const source = readFileSync(fileURLToPath(new URL('./unanswered/UnansweredPage.tsx', import.meta.url)), 'utf-8')
+    const colours = [...source.matchAll(/\btext-([a-z-]+)\b/g)].map((m) => m[1]).filter((c) => !/^(xs|sm|base|lg|xl|\[.*|\d+xl)$/.test(c))
+
+    expect(colours.length).toBeGreaterThan(0)
+    for (const c of colours) expect(PAIRS, `text-${c} is not measured`).toContainEqual([`--${c}`, '--background'])
+    // Dismiss question (default), Dismiss and Restore (outline), Cancel (ghost, hover)
+    for (const pair of [['--primary-foreground', '--primary'], ['--foreground', '--background'], ['--foreground', '--muted']])
+      expect(PAIRS).toContainEqual(pair)
+  })
+
   it.each([
     ['light', light],
     ['dark', dark],

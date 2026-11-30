@@ -24,7 +24,7 @@ type Props = {
   onNewChat: () => void
   chats?: ChatsProps
   unansweredCount: number
-  onAnswer?: () => void // after every chat answer, so the count can refresh
+  onAnswer?: () => void // after every chat answer, dismiss or restore, so the count can refresh
   documents: ReturnType<typeof useDocuments>
   quality: ReturnType<typeof useQuality>
   chatModel?: string | null
@@ -116,7 +116,7 @@ export function AppShell({
         )}
         {page === 'unanswered' && (
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <UnansweredPage />
+            <UnansweredPage onChanged={onAnswer} />
           </div>
         )}
       </div>

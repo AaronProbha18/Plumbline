@@ -16,8 +16,9 @@ const item = (over: Partial<UnansweredItem> = {}): UnansweredItem => ({
   feedback_reason: null,
   ...over,
 })
-const view = (items: UnansweredItem[], extra: { message?: string; days?: 7 | 30 | 90 | null } = {}) =>
-  renderToStaticMarkup(<UnansweredView items={items} message={extra.message ?? ''} days={extra.days ?? 30} onDays={() => {}} onDismiss={() => {}} />)
+const noop = { onDismiss: () => {}, onDismissed: () => {}, onRestore: () => {} }
+const view = (items: UnansweredItem[], extra: { message?: string; days?: 7 | 30 | 90 | null; dismissed?: boolean } = {}) =>
+  renderToStaticMarkup(<UnansweredView items={items} message={extra.message ?? ''} days={extra.days ?? 30} onDays={() => {}} {...noop} dismissed={extra.dismissed ?? false} />)
 
 function find(node: ReactNode, match: (el: ReactElement<Record<string, any>>) => boolean): ReactElement<Record<string, any>> | null {
   if (!node || typeof node !== 'object') return null
@@ -58,7 +59,7 @@ describe('UnansweredView', () => {
   it('handles a plain click as navigation and leaves modified clicks alone', () => {
     const pushState = vi.fn()
     vi.stubGlobal('window', { history: { pushState }, location: { pathname: '/' }, addEventListener() {}, removeEventListener() {} })
-    const tree = UnansweredView({ items: [item()], message: '', days: 30, onDays: () => {}, onDismiss: () => {} })
+    const tree = UnansweredView({ items: [item()], message: '', days: 30, onDays: () => {}, ...noop, dismissed: false })
     const link = find(tree, (el) => el.type === 'a')!
     const event = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, preventDefault: vi.fn() }
     link.props.onClick({ ...event, ctrlKey: true })
@@ -76,7 +77,7 @@ describe('UnansweredView', () => {
 
   it('maps the select to a range', () => {
     const onDays = vi.fn()
-    const tree = UnansweredView({ items: [], message: '', days: 30, onDays, onDismiss: () => {} })
+    const tree = UnansweredView({ items: [], message: '', days: 30, onDays, ...noop, dismissed: false })
     const select = find(tree, (el) => el.type === 'select')!
     for (const [value, days] of [['7', 7], ['90', 90], ['null', null]] as const) {
       select.props.onChange({ target: { value } })
@@ -88,6 +89,33 @@ describe('UnansweredView', () => {
     const html = view([item(), item({ id: 'uq_2', question: 'Pets?', reason: 'marked_wrong' })])
     expect(html).toContain('aria-label="Dismiss: What is the refund window?"')
     expect(html).toContain('aria-label="Dismiss: Pets?"')
+  })
+
+  it('lists dismissed rows with their reason and a Restore button, without Dismiss', () => {
+    const html = view([item({ dismissal_reason: 'not_a_problem' }), item({ id: 'uq_2', question: 'Pets?' })], { dismissed: true })
+    expect(html).toContain('Dismissed: not a real problem')
+    expect(html).toContain('Dismissed<')
+    expect(html).toContain('aria-label="Restore: What is the refund window?"')
+    expect(html).not.toContain('aria-label="Dismiss:')
+    expect(html).not.toContain('Add a document')
+    expect(html).toMatch(/<option value="dismissed" selected="">Dismissed/)
+  })
+
+  it('has its own empty state for dismissed', () => {
+    expect(view([], { dismissed: true })).toContain('No dismissed questions.')
+  })
+
+  it('maps the Show select and calls Restore with the id', () => {
+    const onDismissed = vi.fn()
+    const onRestore = vi.fn()
+    const tree = UnansweredView({ items: [item()], message: '', days: 30, onDays: () => {}, ...noop, onDismissed, onRestore, dismissed: true })
+    const show = find(tree, (el) => el.type === 'select' && el.props.value === 'dismissed')!
+    show.props.onChange({ target: { value: 'open' } })
+    expect(onDismissed).toHaveBeenLastCalledWith(false)
+    show.props.onChange({ target: { value: 'dismissed' } })
+    expect(onDismissed).toHaveBeenLastCalledWith(true)
+    find(tree, (el) => el.props['aria-label'] === 'Restore: What is the refund window?')!.props.onClick()
+    expect(onRestore).toHaveBeenCalledWith('uq_1')
   })
 
   it('shows the empty state only when there are no rows', () => {

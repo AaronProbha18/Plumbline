@@ -28,6 +28,12 @@ function reasonText(item: UnansweredItem): string {
   return label ? `Marked wrong: ${label.toLowerCase()}` : 'Marked wrong'
 }
 
+/** "Dismissed: fixed", or "Dismissed" when no reason was given. */
+function dismissedText(item: UnansweredItem): string {
+  const label = DISMISS_REASONS.find((r) => r.value === item.dismissal_reason)?.label
+  return label ? `Dismissed: ${label.toLowerCase()}` : 'Dismissed'
+}
+
 /** Dismiss for one row. A Marked wrong row first asks why (a reason is required), a refused one dismisses at once. */
 function DismissControl({ item, onDismiss }: { item: UnansweredItem; onDismiss: (id: string, body: DismissBody) => void }) {
   const [asking, setAsking] = useState(false)
@@ -114,9 +120,12 @@ type ViewProps = {
   days: Range
   onDays: (days: Range) => void
   onDismiss: (id: string, body: DismissBody) => void
+  dismissed: boolean
+  onDismissed: (dismissed: boolean) => void
+  onRestore: (id: string) => void
 }
 
-export function UnansweredView({ items, message, days, onDays, onDismiss }: ViewProps) {
+export function UnansweredView({ items, message, days, onDays, onDismiss, dismissed, onDismissed, onRestore }: ViewProps) {
   return (
     <div className="flex min-h-full flex-col">
       <header className="flex flex-wrap items-center gap-4 border-b border-border px-4 pt-7 pb-5 md:px-10">
@@ -140,6 +149,17 @@ export function UnansweredView({ items, message, days, onDays, onDismiss }: View
             ))}
           </select>
         </label>
+        <label>
+          <span className="sr-only">Show</span>
+          <select
+            value={dismissed ? 'dismissed' : 'open'}
+            onChange={(e) => onDismissed(e.target.value === 'dismissed')}
+            className="min-h-10 rounded-lg border border-border bg-background px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <option value="open">Open questions</option>
+            <option value="dismissed">Dismissed</option>
+          </select>
+        </label>
       </header>
       <div className="flex flex-col gap-4 px-4 pt-6 pb-10 md:px-10">
         <p role="status" aria-live="polite" className="min-h-5 text-sm text-destructive">
@@ -147,7 +167,9 @@ export function UnansweredView({ items, message, days, onDays, onDismiss }: View
         </p>
         {items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Nothing here yet. Questions Plumbline can't answer, and answers marked wrong, will appear here.
+            {dismissed
+              ? 'No dismissed questions.'
+              : "Nothing here yet. Questions Plumbline can't answer, and answers marked wrong, will appear here."}
           </p>
         ) : (
           <ul className="divide-y divide-border rounded-xl border border-border">
@@ -159,25 +181,33 @@ export function UnansweredView({ items, message, days, onDays, onDismiss }: View
                     {`Asked ${item.count} ${item.count === 1 ? 'time' : 'times'}`} · last{' '}
                     {new Date(item.last_asked_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}
                     <span className="inline-flex items-center rounded-full bg-muted px-2 py-[3px] text-xs font-semibold text-foreground">
-                      {reasonText(item)}
+                      {dismissed ? dismissedText(item) : reasonText(item)}
                     </span>
                   </p>
                 </div>
-                <a
-                  href="/app/documents"
-                  aria-label={`Add a document for: ${item.question}`}
-                  onClick={(e) => {
-                    if (isPlainClick(e)) {
-                      e.preventDefault()
-                      navigate('/app/documents')
-                    }
-                  }}
-                  className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  <UploadIcon aria-hidden="true" className="size-3.5 shrink-0" />
-                  Add a document
-                </a>
-                <DismissControl item={item} onDismiss={onDismiss} />
+                {dismissed ? (
+                  <Button type="button" variant="outline" aria-label={`Restore: ${item.question}`} onClick={() => onRestore(item.id)} className="min-h-9 px-3">
+                    Restore
+                  </Button>
+                ) : (
+                  <>
+                    <a
+                      href="/app/documents"
+                      aria-label={`Add a document for: ${item.question}`}
+                      onClick={(e) => {
+                        if (isPlainClick(e)) {
+                          e.preventDefault()
+                          navigate('/app/documents')
+                        }
+                      }}
+                      className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      <UploadIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                      Add a document
+                    </a>
+                    <DismissControl item={item} onDismiss={onDismiss} />
+                  </>
+                )}
               </li>
             ))}
           </ul>
@@ -190,10 +220,28 @@ export function UnansweredView({ items, message, days, onDays, onDismiss }: View
   )
 }
 
-/** Unanswered page: refused and wrong-marked questions for a range, default Last 30 days. */
+/** Unanswered page: refused and wrong-marked questions for a range, default Last 30 days; `onChanged` fires after a dismiss or restore. */
 // ponytail: no loaded flag, so the empty state flashes before the first response; add `loaded` like useDocuments if it matters
-export function UnansweredPage() {
+export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
   const [days, setDays] = useState<Range>(30)
-  const { items, message, dismiss } = useUnanswered(days)
-  return <UnansweredView items={items} message={message} days={days} onDays={setDays} onDismiss={dismiss} />
+  const [dismissed, setDismissed] = useState(false)
+  const { items, message, dismiss, restore } = useUnanswered(days, dismissed)
+  return (
+    <UnansweredView
+      items={items}
+      message={message}
+      days={days}
+      onDays={setDays}
+      onDismiss={async (...args) => {
+        await dismiss(...args)
+        onChanged?.()
+      }}
+      dismissed={dismissed}
+      onDismissed={setDismissed}
+      onRestore={async (id) => {
+        await restore(id)
+        onChanged?.()
+      }}
+    />
+  )
 }
