@@ -17,4 +17,4 @@
 
 ## 4. Docs
 
-- [ ] 4.1 `docs/architecture/overview.md`: replace "the Unanswered list has no table of its own" with the new table, and record the key and the dismissal note under OQ-ANSWERS-001.
+- [x] 4.1 `docs/architecture/overview.md`: replace "the Unanswered list has no table of its own" with the new table, and record the key and the dismissal note under OQ-ANSWERS-001.
