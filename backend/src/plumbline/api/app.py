@@ -332,9 +332,8 @@ def recheck_unanswered(
     retriever: Annotated[object, Depends(get_retriever)],
     llm: Annotated[object, Depends(get_llm)],
 ) -> dict:
-    threshold = _threshold()
     try:
-        result = unanswered.recheck(conn, unanswered_id, retriever, llm, threshold)
+        result = unanswered.recheck(conn, unanswered_id, retriever, llm, _threshold())
     except Exception:
         log.exception("re-check failed")
         raise HTTPException(503, "Re-check failed") from None
