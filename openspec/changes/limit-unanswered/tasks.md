@@ -10,3 +10,4 @@
 ## 3. Docs
 
 - [x] 3.1 `docs/architecture/overview.md`: the `GET /unanswered` steps state the 100-item limit and that the sidebar count comes from `counts.open`.
+- [x] 3.2 `docs/guides/backend-development-guide.md`: the §2.1 `GET /unanswered` row states the 100-item limit.

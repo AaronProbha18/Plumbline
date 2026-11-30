@@ -161,8 +161,8 @@ A conversation is a title plus the `answers` rows that point at it, in
    current tab has more.
 5. The sidebar's Unanswered count is `counts.open` from the same call with
    `days=30`, so it is the true number past the 100-item limit, refreshed
-   after every chat answer, dismiss and restore; a refusal in the chat links to the page, also when
-   the question is dismissed.
+   after every chat answer, dismiss and restore; a refusal in the chat links
+   to the page, also when the question is dismissed.
 
 ### Dismiss and restore: `POST /unanswered/{id}/dismiss`, `/restore`
 
