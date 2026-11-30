@@ -6,7 +6,7 @@
 
 - [x] 2.1 `unanswered/api.ts` and `useUnanswered` carry `counts`, `dismissed_at` and `count_since_dismissed`, with tests; the sidebar count is unchanged.
 - [x] 2.2 The Open and Dismissed tabs show their counts for the selected range. Tests, including accessible names that include the count.
-- [ ] 2.3 Dismissed rows show "dismissed <date>" and "<n> since dismissed" only when n > 0. Tests for both cases.
+- [x] 2.3 Dismissed rows show "dismissed <date>" and "<n> since dismissed" only when n > 0. Tests for both cases.
 
 ## 3. Docs
 

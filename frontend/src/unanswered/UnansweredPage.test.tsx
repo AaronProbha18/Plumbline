@@ -112,6 +112,19 @@ describe('UnansweredView', () => {
     }
   })
 
+  it('shows the dismissal date and the asks since on a dismissed row', () => {
+    const when = new Date('2026-11-22T10:00:00Z')
+    const html = view([item({ dismissed_at: when.toISOString(), count_since_dismissed: 2 })], { dismissed: true })
+    expect(html).toContain(`dismissed ${when.toLocaleDateString(undefined, { dateStyle: 'medium' })}`)
+    expect(html).toContain('2 since dismissed')
+  })
+
+  it('shows no "since dismissed" text when it was not asked again', () => {
+    const html = view([item({ dismissed_at: '2026-11-22T10:00:00Z', count_since_dismissed: 0 })], { dismissed: true })
+    expect(html).toContain('dismissed ')
+    expect(html).not.toContain('since dismissed')
+  })
+
   it('has its own empty state for dismissed', () => {
     expect(view([], { dismissed: true })).toContain('No dismissed questions.')
   })

@@ -206,6 +206,8 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
                   <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
                     {`Asked ${item.count} ${item.count === 1 ? 'time' : 'times'}`} · last{' '}
                     {new Date(item.last_asked_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}
+                    {dismissed && item.dismissed_at && ` · dismissed ${new Date(item.dismissed_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}`}
+                    {dismissed && item.count_since_dismissed > 0 && ` · ${item.count_since_dismissed} since dismissed`}
                     <span className={CHIP}>{reasonText(item)}</span>
                     {dismissed && dismissedReason(item) && <span className={CHIP}>{dismissedReason(item)}</span>}
                   </p>
