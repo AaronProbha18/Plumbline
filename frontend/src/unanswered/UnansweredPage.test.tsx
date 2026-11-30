@@ -38,6 +38,18 @@ function find(node: ReactNode, match: (el: ReactElement<Record<string, any>>) =>
 }
 
 describe('UnansweredView', () => {
+  it('says how many exist when the tab has more groups than are listed', () => {
+    const many = Array.from({ length: 100 }, (_, i) => item({ id: `uq_${i}`, question: `Q${i}?` }))
+    const html = renderToStaticMarkup(
+      <UnansweredView items={many} counts={{ open: 250, dismissed: 0 }} message="" days={30} onDays={() => {}} {...noop} dismissed={false} />,
+    )
+    expect(html).toContain('Showing the 100 most recent of 250')
+  })
+
+  it('says nothing about a limit when every group is listed', () => {
+    expect(view([item(), item({ id: 'uq_2' })])).not.toContain('Showing the')
+  })
+
   it('shows the question, count, date and reason of a row', () => {
     const html = view([item(), item({ question: 'Pets?', count: 1 })])
     expect(html).toContain('What is the refund window?')

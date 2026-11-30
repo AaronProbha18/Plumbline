@@ -3,6 +3,7 @@ import pytest
 
 from plumbline.feedback import FeedbackRequest, record_answer, save_feedback
 from plumbline.unanswered import (
+    LIMIT,
     DismissRequest,
     ReasonRequired,
     dismiss,
@@ -47,6 +48,24 @@ def _add(conn, question, *, abstained=True, rating=None, reason=None, age_days=0
 
 def test_empty(conn):
     assert groups(conn, 30) == []
+
+
+def test_items_are_capped_at_the_limit_newest_first(conn):
+    for i in range(LIMIT + 1):
+        _add(conn, f"Q{i}?", age_days=i)
+    out = list_groups(conn, None)
+    assert len(out["items"]) == LIMIT
+    assert out["items"][0]["question"] == "Q0?"
+    assert f"Q{LIMIT}?" not in [g["question"] for g in out["items"]]
+    assert out["counts"] == {"open": LIMIT + 1, "dismissed": 0}
+
+
+def test_fewer_than_the_limit_are_unchanged(conn):
+    for i in range(3):
+        _add(conn, f"Q{i}?", age_days=i)
+    out = list_groups(conn, None)
+    assert len(out["items"]) == 3
+    assert out["counts"] == {"open": 3, "dismissed": 0}
 
 
 def test_case_and_spacing_group_into_one(conn):

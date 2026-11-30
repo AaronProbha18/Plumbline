@@ -12,7 +12,7 @@ const sse = (...events: [string, unknown][]) =>
 const routes: Record<string, () => Response> = {
   'GET /documents': () => json([{ document_id: 'doc_1', title: 'Sample Policy', connector: 'upload', created_at: '2026-01-01T00:00:00Z' }]),
   'GET /conversations': () => json([]),
-  'GET /unanswered': () => json({ items: [] }),
+  'GET /unanswered': () => json({ items: [], counts: { open: 0, dismissed: 0 } }),
   'GET /quality': () => json({ state: 'not_measured', eval_command: 'x' }),
   'POST /chat': () => sse(['delta', { text: 'Stubbed answer.' }], ['done', { answer_id: 'ans_1' }]),
 }
