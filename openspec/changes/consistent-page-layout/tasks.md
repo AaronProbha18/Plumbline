@@ -4,7 +4,7 @@
 
 ## 2. Pages
 
-- [ ] 2.1 Documents uses `PageHeader` with "N documents. Plumbline answers only from these." and `PageBody`; content keeps `max-w-[44rem]`, left-aligned. Existing upload, search, filter and delete tests still pass; add a test that the page renders through `PageHeader` with exactly one `h1`.
+- [x] 2.1 Documents uses `PageHeader` with "N documents. Plumbline answers only from these." and `PageBody`; content keeps `max-w-[44rem]`, left-aligned. Existing upload, search, filter and delete tests still pass; add a test that the page renders through `PageHeader` with exactly one `h1`.
 - [ ] 2.2 Connectors uses `PageHeader` (its existing description) and `PageBody`; content keeps `max-w-6xl`, left-aligned. Existing tests still pass; add a test that the page renders through `PageHeader` with exactly one `h1`.
 - [ ] 2.3 Check all three pages below 768 px and at 1440 px: same title position, size and weight, 16 px / 40 px side padding, visible focus rings, 4.5:1 text contrast in light and dark. Record the result in `verification.md`.
 
