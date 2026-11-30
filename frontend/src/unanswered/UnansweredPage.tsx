@@ -1,4 +1,5 @@
-import { UploadIcon } from 'lucide-react'
+import { Dialog } from '@base-ui/react/dialog'
+import { Undo2Icon, UploadIcon, XIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { REASONS } from '../feedback/reasons'
@@ -6,10 +7,10 @@ import { isPlainClick, navigate } from '../shell/route'
 import type { DismissalReason, Range, UnansweredItem } from './api'
 import { useUnanswered } from './useUnanswered'
 
-const DISMISS_REASONS: { value: DismissalReason; label: string }[] = [
-  { value: 'fixed', label: 'Fixed' },
-  { value: 'not_a_problem', label: 'Not a real problem' },
-  { value: 'other', label: 'Other' },
+const DISMISS_REASONS: { value: DismissalReason; label: string; hint: string }[] = [
+  { value: 'fixed', label: 'Fixed', hint: 'The answer is right now, for example after a document change.' },
+  { value: 'not_a_problem', label: 'Not a real problem', hint: 'The answer was fine, or the feedback was a mistake.' },
+  { value: 'other', label: 'Other', hint: 'Say why in the note.' },
 ]
 
 type DismissBody = { reason?: DismissalReason; note?: string }
@@ -21,6 +22,9 @@ const RANGES: { days: Range; label: string }[] = [
   { days: null, label: 'All time' },
 ]
 
+const CHIP = 'inline-flex items-center rounded-full bg-muted px-2 py-[3px] text-xs font-semibold text-foreground'
+const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+
 /** The reason as text: "Not in your documents", or "Marked wrong: wrong source". */
 function reasonText(item: UnansweredItem): string {
   if (item.reason === 'not_in_documents') return 'Not in your documents'
@@ -28,88 +32,98 @@ function reasonText(item: UnansweredItem): string {
   return label ? `Marked wrong: ${label.toLowerCase()}` : 'Marked wrong'
 }
 
-/** "Dismissed: fixed", or "Dismissed" when no reason was given. */
-function dismissedText(item: UnansweredItem): string {
+/** "Reason: Fixed" for a dismissed row, or null when no reason was given. */
+function dismissedReason(item: UnansweredItem): string | null {
   const label = DISMISS_REASONS.find((r) => r.value === item.dismissal_reason)?.label
-  return label ? `Dismissed: ${label.toLowerCase()}` : 'Dismissed'
+  return label ? `Reason: ${label}` : null
 }
 
-/** Dismiss for one row. A Marked wrong row first asks why (a reason is required), a refused one dismisses at once. */
-function DismissControl({ item, onDismiss }: { item: UnansweredItem; onDismiss: (id: string, body: DismissBody) => void }) {
+/** Dismiss for one row. A Marked wrong row first asks why in a dialog (a reason is required), a refused one dismisses at once. */
+function DismissControl({ item, onDismiss }: { item: UnansweredItem; onDismiss: (item: UnansweredItem, body: DismissBody) => void }) {
   const [asking, setAsking] = useState(false)
-  const button = useRef<HTMLButtonElement>(null)
   const firstReason = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    if (asking) firstReason.current?.focus()
-  }, [asking])
+  const ask = item.reason === 'marked_wrong'
 
   return (
     <>
       <Button
-        ref={button}
         type="button"
         variant="outline"
         aria-label={`Dismiss: ${item.question}`}
-        aria-expanded={item.reason === 'marked_wrong' ? asking : undefined}
-        onClick={() => (item.reason === 'marked_wrong' ? setAsking(true) : onDismiss(item.id, {}))}
+        aria-haspopup={ask ? 'dialog' : undefined}
+        onClick={() => (ask ? setAsking(true) : onDismiss(item, {}))}
         className="min-h-9 px-3"
       >
+        <XIcon aria-hidden="true" className="size-3.5 shrink-0" />
         Dismiss
       </Button>
-      {asking && (
-        <form
-          aria-label={`Why dismiss: ${item.question}`}
-          className="flex basis-full flex-col gap-3 rounded-lg border border-border p-3 text-sm"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const data = new FormData(e.currentTarget)
-            const note = String(data.get('note') ?? '').trim()
-            onDismiss(item.id, { reason: data.get('reason') as DismissalReason, ...(note && { note }) })
-          }}
-        >
-          <fieldset className="flex flex-col gap-1">
-            <legend className="mb-1 font-medium text-foreground">Why dismiss this?</legend>
-            {DISMISS_REASONS.map((r, i) => (
-              <label key={r.value} className="flex items-center gap-2">
-                <input
-                  ref={i === 0 ? firstReason : undefined}
-                  type="radio"
-                  name="reason"
-                  value={r.value}
-                  required
-                  className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                />
-                {r.label}
-              </label>
-            ))}
-          </fieldset>
-          <label className="flex flex-col gap-1">
-            Note (optional)
-            <textarea
-              name="note"
-              maxLength={500}
-              rows={2}
-              className="rounded-md border border-border bg-background p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            />
-          </label>
-          <div className="flex gap-2">
-            <Button type="submit" size="sm">
-              Dismiss question
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => {
+      <Dialog.Root open={asking} onOpenChange={setAsking}>
+        <Dialog.Portal>
+          <Dialog.Backdrop className="fixed inset-0 bg-foreground/40" />
+          <Dialog.Popup
+            initialFocus={firstReason}
+            className="fixed left-1/2 top-1/2 flex max-h-[calc(100vh-2rem)] w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-2xl border border-border bg-background p-6 text-foreground shadow-lg"
+          >
+            <form
+              aria-label={`Why dismiss: ${item.question}`}
+              className="flex flex-col gap-4"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const data = new FormData(e.currentTarget)
+                const note = String(data.get('note') ?? '').trim()
                 setAsking(false)
-                button.current?.focus()
+                onDismiss(item, { reason: data.get('reason') as DismissalReason, ...(note && { note }) })
               }}
             >
-              Cancel
-            </Button>
-          </div>
-        </form>
-      )}
+              <div>
+                <Dialog.Title className="text-lg font-semibold">Why dismiss this?</Dialog.Title>
+                <Dialog.Description className="mt-1.5 text-sm leading-normal text-muted-foreground">
+                  "{item.question}" was marked wrong. A reason helps tell real quality problems from noise.
+                </Dialog.Description>
+              </div>
+              <fieldset className="flex flex-col gap-2">
+                <legend className="sr-only">Reason</legend>
+                {DISMISS_REASONS.map((r, i) => (
+                  <label
+                    key={r.value}
+                    className="flex cursor-pointer items-start gap-2.5 rounded-[10px] border border-border px-3 py-2.5 has-checked:border-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
+                  >
+                    <input
+                      ref={i === 0 ? firstReason : undefined}
+                      type="radio"
+                      name="reason"
+                      value={r.value}
+                      defaultChecked={i === 0}
+                      required
+                      className="mt-0.5 size-4 accent-primary"
+                    />
+                    <span>
+                      <span className="block text-sm font-semibold">{r.label}</span>
+                      <span className="block text-[13px] text-muted-foreground">{r.hint}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+              <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                <span>
+                  Note <span className="font-normal text-muted-foreground">(optional)</span>
+                </span>
+                <textarea
+                  name="note"
+                  maxLength={500}
+                  rows={3}
+                  placeholder="For example: returns policy updated on 28 Nov"
+                  className={`resize-y rounded-lg border border-border bg-background px-3 py-2.5 text-sm font-normal placeholder:text-muted-foreground ${FOCUS}`}
+                />
+              </label>
+              <div className="flex justify-end gap-2">
+                <Dialog.Close render={<Button type="button" variant="outline" />}>Cancel</Dialog.Close>
+                <Button type="submit">Dismiss question</Button>
+              </div>
+            </form>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
     </>
   )
 }
@@ -119,13 +133,15 @@ type ViewProps = {
   message: string
   days: Range
   onDays: (days: Range) => void
-  onDismiss: (id: string, body: DismissBody) => void
+  onDismiss: (item: UnansweredItem, body: DismissBody) => void
   dismissed: boolean
   onDismissed: (dismissed: boolean) => void
   onRestore: (id: string) => void
+  /** The question just dismissed, offered back with Undo. */
+  undo?: { id: string; question: string } | null
 }
 
-export function UnansweredView({ items, message, days, onDays, onDismiss, dismissed, onDismissed, onRestore }: ViewProps) {
+export function UnansweredView({ items, message, days, onDays, onDismiss, dismissed, onDismissed, onRestore, undo }: ViewProps) {
   return (
     <div className="flex min-h-full flex-col">
       <header className="flex flex-wrap items-center gap-4 border-b border-border px-4 pt-7 pb-5 md:px-10">
@@ -135,33 +151,42 @@ export function UnansweredView({ items, message, days, onDays, onDismiss, dismis
             Questions Plumbline couldn't answer, and answers people marked wrong. Each one points to a document you may be missing.
           </p>
         </div>
-        <label>
-          <span className="sr-only">Date range</span>
-          <select
-            value={String(days)}
-            onChange={(e) => onDays(e.target.value === 'null' ? null : (Number(e.target.value) as Range))}
-            className="min-h-10 rounded-lg border border-border bg-background px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {RANGES.map((r) => (
-              <option key={String(r.days)} value={String(r.days)}>
-                {r.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="sr-only">Show</span>
-          <select
-            value={dismissed ? 'dismissed' : 'open'}
-            onChange={(e) => onDismissed(e.target.value === 'dismissed')}
-            className="min-h-10 rounded-lg border border-border bg-background px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <option value="open">Open questions</option>
-            <option value="dismissed">Dismissed</option>
-          </select>
-        </label>
       </header>
       <div className="flex flex-col gap-4 px-4 pt-6 pb-10 md:px-10">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <nav aria-label="Filter questions" className="inline-flex gap-0.5 rounded-lg bg-muted p-[3px]">
+            {[
+              { value: false, label: 'Open' },
+              { value: true, label: 'Dismissed' },
+            ].map((tab) => (
+              <button
+                key={tab.label}
+                type="button"
+                aria-pressed={dismissed === tab.value}
+                onClick={() => onDismissed(tab.value)}
+                className={`inline-flex min-h-9 items-center rounded-md px-3.5 text-sm text-foreground ${FOCUS} ${
+                  dismissed === tab.value ? 'bg-background font-semibold shadow-sm' : 'font-medium'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
+          <label>
+            <span className="sr-only">Date range</span>
+            <select
+              value={String(days)}
+              onChange={(e) => onDays(e.target.value === 'null' ? null : (Number(e.target.value) as Range))}
+              className={`min-h-9 rounded-lg border border-border bg-background px-3 text-sm font-medium ${FOCUS}`}
+            >
+              {RANGES.map((r) => (
+                <option key={String(r.days)} value={String(r.days)}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <p role="status" aria-live="polite" className="min-h-5 text-sm text-destructive">
           {message}
         </p>
@@ -180,13 +205,13 @@ export function UnansweredView({ items, message, days, onDays, onDismiss, dismis
                   <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
                     {`Asked ${item.count} ${item.count === 1 ? 'time' : 'times'}`} · last{' '}
                     {new Date(item.last_asked_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}
-                    <span className="inline-flex items-center rounded-full bg-muted px-2 py-[3px] text-xs font-semibold text-foreground">
-                      {dismissed ? dismissedText(item) : reasonText(item)}
-                    </span>
+                    <span className={CHIP}>{reasonText(item)}</span>
+                    {dismissed && dismissedReason(item) && <span className={CHIP}>{dismissedReason(item)}</span>}
                   </p>
                 </div>
                 {dismissed ? (
                   <Button type="button" variant="outline" aria-label={`Restore: ${item.question}`} onClick={() => onRestore(item.id)} className="min-h-9 px-3">
+                    <Undo2Icon aria-hidden="true" className="size-3.5 shrink-0" />
                     Restore
                   </Button>
                 ) : (
@@ -200,7 +225,7 @@ export function UnansweredView({ items, message, days, onDays, onDismiss, dismis
                           navigate('/app/documents')
                         }
                       }}
-                      className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className={`inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium hover:bg-muted ${FOCUS}`}
                     >
                       <UploadIcon aria-hidden="true" className="size-3.5 shrink-0" />
                       Add a document
@@ -212,8 +237,23 @@ export function UnansweredView({ items, message, days, onDays, onDismiss, dismis
             ))}
           </ul>
         )}
+        {undo && (
+          <div role="status" className="flex items-center gap-3 self-start rounded-[10px] bg-foreground py-2.5 pr-3 pl-4 text-sm text-background">
+            Dismissed "{undo.question}"
+            <button
+              type="button"
+              onClick={() => onRestore(undo.id)}
+              className={`inline-flex min-h-8 items-center gap-1.5 rounded-md bg-background/15 px-2.5 text-[13px] font-semibold ${FOCUS}`}
+            >
+              <Undo2Icon aria-hidden="true" className="size-3.5 shrink-0" />
+              Undo
+            </button>
+          </div>
+        )}
         <p className="text-[13px] text-muted-foreground">
-          Questions are grouped when they match after ignoring case and spacing. Nothing here leaves your machine.
+          {dismissed
+            ? 'Dismissed questions stay hidden from the list and the sidebar count. Restoring one brings it back with its full count.'
+            : 'Dismissing hides a question but keeps its answers and feedback. If it is asked again, it stays dismissed and its count still goes up.'}
         </p>
       </div>
     </div>
@@ -225,21 +265,35 @@ export function UnansweredView({ items, message, days, onDays, onDismiss, dismis
 export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
   const [days, setDays] = useState<Range>(30)
   const [dismissed, setDismissed] = useState(false)
+  const [undo, setUndo] = useState<{ id: string; question: string } | null>(null)
   const { items, message, dismiss, restore } = useUnanswered(days, dismissed)
+  useEffect(() => {
+    if (!undo) return
+    const timer = setTimeout(() => setUndo(null), 8000)
+    return () => clearTimeout(timer)
+  }, [undo])
   return (
     <UnansweredView
       items={items}
       message={message}
       days={days}
       onDays={setDays}
-      onDismiss={async (...args) => {
-        if (await dismiss(...args)) onChanged?.()
+      onDismiss={async (item, body) => {
+        if (await dismiss(item.id, body)) {
+          setUndo({ id: item.id, question: item.question })
+          onChanged?.()
+        }
       }}
       dismissed={dismissed}
-      onDismissed={setDismissed}
+      onDismissed={(next) => {
+        setUndo(null)
+        setDismissed(next)
+      }}
       onRestore={async (id) => {
+        setUndo(null)
         if (await restore(id)) onChanged?.()
       }}
+      undo={undo}
     />
   )
 }

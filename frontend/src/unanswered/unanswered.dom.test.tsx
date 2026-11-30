@@ -76,13 +76,11 @@ test('a Marked wrong question asks for a reason, with focus on the first choice,
 
   const form = screen.getByRole('form', { name: 'Why dismiss: Pets allowed?' })
   expect(form).toBeTruthy()
-  expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Fixed' }))
-  for (const name of ['Fixed', 'Not a real problem', 'Other']) expect(screen.getByRole('radio', { name })).toBeTruthy()
+  expect(document.activeElement).toBe(screen.getByRole('radio', { name: /^Fixed/ }))
+  expect((screen.getByRole('radio', { name: /^Fixed/ }) as HTMLInputElement).checked).toBe(true) // Fixed is preselected
+  for (const name of [/^Fixed/, /^Not a real problem/, /^Other/]) expect(screen.getByRole('radio', { name })).toBeTruthy()
 
-  await user.click(screen.getByRole('button', { name: 'Dismiss question' }))
-  expect([...dismissed]).toEqual([]) // a reason is required
-
-  await user.click(screen.getByRole('radio', { name: 'Not a real problem' }))
+  await user.click(screen.getByRole('radio', { name: /^Not a real problem/ }))
   await user.type(screen.getByRole('textbox', { name: 'Note (optional)' }), 'duplicate of another')
   await user.click(screen.getByRole('button', { name: 'Dismiss question' }))
 
@@ -113,13 +111,13 @@ test('the sidebar count drops on dismiss and returns on restore, and Restore bri
   await user.click(screen.getByRole('button', { name: 'Dismiss: Refund window?' }))
   expect((await screen.findAllByRole('link', { name: 'Unanswered (1)' })).length).toBeGreaterThan(0)
 
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Show' }), 'dismissed')
-  expect(await screen.findByText('Dismissed: fixed')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Dismissed' }))
+  expect(await screen.findByText('Reason: Fixed')).toBeTruthy()
   await user.click(screen.getByRole('button', { name: 'Restore: Refund window?' }))
 
   expect((await screen.findAllByRole('link', { name: 'Unanswered (2)' })).length).toBeGreaterThan(0)
   await vi.waitFor(() => expect(screen.queryByText('Refund window?')).toBeNull()) // gone from the dismissed list
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Show' }), 'open')
+  await user.click(screen.getByRole('button', { name: 'Open' }))
   expect(await screen.findByText('Refund window?')).toBeTruthy()
 })
 
@@ -135,4 +133,16 @@ test('a failed dismiss shows an error and does not refresh the lists or the side
   expect(await screen.findByText("Couldn't update that question. Try again.")).toBeTruthy()
   expect(api.lists.n).toBe(before)
   expect(screen.getByText('Refund window?')).toBeTruthy()
+})
+
+test('Undo after a dismiss restores the question', async () => {
+  const api = stubApi([row('uq_1', 'Refund window?', 'not_in_documents')])
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(await screen.findByRole('button', { name: 'Dismiss: Refund window?' }))
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+
+  expect(api.restored).toEqual(['uq_1'])
+  expect(await screen.findByText('Refund window?')).toBeTruthy()
 })

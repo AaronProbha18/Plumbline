@@ -93,26 +93,25 @@ describe('UnansweredView', () => {
 
   it('lists dismissed rows with their reason and a Restore button, without Dismiss', () => {
     const html = view([item({ dismissal_reason: 'not_a_problem' }), item({ id: 'uq_2', question: 'Pets?' })], { dismissed: true })
-    expect(html).toContain('Dismissed: not a real problem')
+    expect(html).toContain('Reason: Not a real problem')
     expect(html).toContain('Dismissed<')
     expect(html).toContain('aria-label="Restore: What is the refund window?"')
     expect(html).not.toContain('aria-label="Dismiss:')
     expect(html).not.toContain('Add a document')
-    expect(html).toMatch(/<option value="dismissed" selected="">Dismissed/)
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Dismissed/)
   })
 
   it('has its own empty state for dismissed', () => {
     expect(view([], { dismissed: true })).toContain('No dismissed questions.')
   })
 
-  it('maps the Show select and calls Restore with the id', () => {
+  it('maps the Open and Dismissed buttons and calls Restore with the id', () => {
     const onDismissed = vi.fn()
     const onRestore = vi.fn()
     const tree = UnansweredView({ items: [item()], message: '', days: 30, onDays: () => {}, ...noop, onDismissed, onRestore, dismissed: true })
-    const show = find(tree, (el) => el.type === 'select' && el.props.value === 'dismissed')!
-    show.props.onChange({ target: { value: 'open' } })
+    find(tree, (el) => el.type === 'button' && el.props.children === 'Open')!.props.onClick()
     expect(onDismissed).toHaveBeenLastCalledWith(false)
-    show.props.onChange({ target: { value: 'dismissed' } })
+    find(tree, (el) => el.type === 'button' && el.props.children === 'Dismissed')!.props.onClick()
     expect(onDismissed).toHaveBeenLastCalledWith(true)
     find(tree, (el) => el.props['aria-label'] === 'Restore: What is the refund window?')!.props.onClick()
     expect(onRestore).toHaveBeenCalledWith('uq_1')
