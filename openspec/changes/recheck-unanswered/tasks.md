@@ -1,6 +1,6 @@
 ## 1. Storage
 
-- [ ] 1.1 Alembic revision `0005` adds `resolved_at`, `resolved_document_id` (FK `documents`, `ON DELETE SET NULL`), `resolved_document_title` and `last_rechecked_at` to `unanswered_questions`; update `datamodel/models/plumbline/domains/rag/tables/unanswered_questions.yaml` in the same task (ADR 0004). Test upgrade and downgrade.
+- [x] 1.1 Alembic revision `0005` adds `resolved_at`, `resolved_document_id` (FK `documents`, `ON DELETE SET NULL`), `resolved_document_title` and `last_rechecked_at` to `unanswered_questions`; update `datamodel/models/plumbline/domains/rag/tables/unanswered_questions.yaml` in the same task (ADR 0004). Test upgrade and downgrade.
 
 ## 2. API
 
