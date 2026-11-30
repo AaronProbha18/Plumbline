@@ -30,7 +30,7 @@ def ensure_row(conn: psycopg.Connection, answer_public_id: str) -> None:
     )
 
 
-_QUERY = f"""
+_GROUPS = f"""
 WITH ev AS (
   SELECT a.id, {_KEY} AS key, a.question, a.created_at, a.abstained, f.reason
   FROM answers a LEFT JOIN feedback f ON f.answer_id = a.id
@@ -42,23 +42,44 @@ WITH ev AS (
   FROM ev ORDER BY key, created_at DESC, id DESC
 ), agg AS (
   SELECT key, count(*) AS n, max(created_at) AS last_at FROM ev GROUP BY key
+), grp AS (
+  SELECT uq.public_id, l.key, l.question, agg.n, agg.last_at,
+         CASE WHEN l.abstained THEN 'not_in_documents' ELSE 'marked_wrong' END AS why,
+         CASE WHEN l.abstained THEN NULL ELSE l.reason END AS fb_reason,
+         uq.dismissal_reason, uq.dismissed_at,
+         (SELECT count(*) FROM ev WHERE ev.key = l.key
+            AND ev.created_at > uq.dismissed_at) AS since
+  FROM latest l JOIN agg USING (key) JOIN unanswered_questions uq USING (key)
 )
-SELECT uq.public_id, l.question, agg.n, agg.last_at,
-       CASE WHEN l.abstained THEN 'not_in_documents' ELSE 'marked_wrong' END,
-       CASE WHEN l.abstained THEN NULL ELSE l.reason END,
-       uq.dismissal_reason
-FROM latest l JOIN agg USING (key) JOIN unanswered_questions uq USING (key)
-WHERE (uq.dismissed_at IS NOT NULL) = %(dismissed)s
-ORDER BY agg.last_at DESC, l.key
 """
+
+_QUERY = (
+    _GROUPS
+    + """
+SELECT public_id, question, n, last_at, why, fb_reason, dismissal_reason,
+       dismissed_at, since
+FROM grp WHERE (dismissed_at IS NOT NULL) = %(dismissed)s
+ORDER BY last_at DESC, key
+"""
+)
+
+_COUNTS = (
+    _GROUPS
+    + """
+SELECT count(*) FILTER (WHERE dismissed_at IS NULL),
+       count(*) FILTER (WHERE dismissed_at IS NOT NULL)
+FROM grp
+"""
+)
 
 
 def list_groups(
     conn: psycopg.Connection, days: int | None, dismissed: bool = False
-) -> list[dict]:
-    """Groups, newest last_asked_at first; `days` None means all time.
+) -> dict:
+    """`{"items", "counts"}`: groups newest last_asked_at first, and the open and
+    dismissed group counts for the range. `days` None means all time.
 
-    Only dismissed groups when `dismissed`, otherwise only the others.
+    Items are only the dismissed groups when `dismissed`, otherwise only the others.
     """
     # ponytail: unbounded; add a LIMIT when the list gets long
     keys = (
@@ -69,9 +90,16 @@ def list_groups(
         "reason",
         "feedback_reason",
         "dismissal_reason",
+        "dismissed_at",
+        "count_since_dismissed",
     )
-    rows = conn.execute(_QUERY, {"days": days, "dismissed": dismissed}).fetchall()
-    return [dict(zip(keys, row)) for row in rows]
+    params = {"days": days, "dismissed": dismissed}
+    rows = conn.execute(_QUERY, params).fetchall()
+    open_, closed = conn.execute(_COUNTS, params).fetchone()
+    return {
+        "items": [dict(zip(keys, row)) for row in rows],
+        "counts": {"open": open_, "dismissed": closed},
+    }
 
 
 def dismiss(conn: psycopg.Connection, public_id: str, req: DismissRequest) -> bool:

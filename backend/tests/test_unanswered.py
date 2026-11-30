@@ -20,6 +20,10 @@ def conn(migrate, database_url):
         yield c
 
 
+def groups(conn, days, dismissed=False):
+    return list_groups(conn, days, dismissed)["items"]
+
+
 def _add(conn, question, *, abstained=True, rating=None, reason=None, age_days=0):
     pid = record_answer(
         conn,
@@ -42,14 +46,14 @@ def _add(conn, question, *, abstained=True, rating=None, reason=None, age_days=0
 
 
 def test_empty(conn):
-    assert list_groups(conn, 30) == []
+    assert groups(conn, 30) == []
 
 
 def test_case_and_spacing_group_into_one(conn):
     _add(conn, "What is the refund window?", age_days=3)
     _add(conn, "  what is  the REFUND window? ", age_days=2)
     _add(conn, "What is the refund window?", age_days=1)
-    (g,) = list_groups(conn, 30)
+    (g,) = groups(conn, 30)
     assert g["count"] == 3
     assert g["question"] == "What is the refund window?"
     assert g["reason"] == "not_in_documents"
@@ -63,19 +67,22 @@ def test_case_and_spacing_group_into_one(conn):
         "reason",
         "feedback_reason",
         "dismissal_reason",
+        "dismissed_at",
+        "count_since_dismissed",
     }
+    assert (g["dismissed_at"], g["count_since_dismissed"]) == (None, 0)
 
 
 def test_marked_wrong_carries_the_reason(conn):
     _add(conn, "Q?", abstained=False, rating="down", reason="wrong_source")
-    (g,) = list_groups(conn, None)
+    (g,) = groups(conn, None)
     assert (g["reason"], g["feedback_reason"]) == ("marked_wrong", "wrong_source")
 
 
 def test_unrated_and_thumbs_up_answers_are_not_listed(conn):
     _add(conn, "A?", abstained=False)
     _add(conn, "B?", abstained=False, rating="up")
-    assert list_groups(conn, None) == []
+    assert groups(conn, None) == []
 
 
 def test_latest_event_reason_wins(conn):
@@ -83,7 +90,7 @@ def test_latest_event_reason_wins(conn):
     _add(conn, "Q?", abstained=False, rating="down", reason="wrong", age_days=1)
     _add(conn, "R?", abstained=False, rating="down", reason="wrong", age_days=5)
     _add(conn, "R?", age_days=1)
-    by_q = {g["question"]: g for g in list_groups(conn, 30)}
+    by_q = {g["question"]: g for g in groups(conn, 30)}
     assert by_q["Q?"]["reason"] == "marked_wrong"
     assert by_q["Q?"]["count"] == 2
     assert by_q["R?"]["reason"] == "not_in_documents"
@@ -93,11 +100,9 @@ def test_range_filters_events_before_counting(conn):
     _add(conn, "Old?", age_days=40)
     _add(conn, "Mixed?", age_days=40)
     _add(conn, "Mixed?", age_days=1)
-    assert [(g["question"], g["count"]) for g in list_groups(conn, 30)] == [
-        ("Mixed?", 1)
-    ]
-    assert len(list_groups(conn, 90)) == 2
-    assert len(list_groups(conn, None)) == 2
+    assert [(g["question"], g["count"]) for g in groups(conn, 30)] == [("Mixed?", 1)]
+    assert len(groups(conn, 90)) == 2
+    assert len(groups(conn, None)) == 2
 
 
 def _dismiss(conn, key):
@@ -113,11 +118,9 @@ def test_dismissed_filter_splits_the_list(conn):
     _add(conn, "Hidden?")
     _dismiss(conn, "hidden?")
 
-    assert [g["question"] for g in list_groups(conn, None)] == ["Open?"]
-    assert [g["question"] for g in list_groups(conn, None, dismissed=False)] == [
-        "Open?"
-    ]
-    (g,) = list_groups(conn, None, dismissed=True)
+    assert [g["question"] for g in groups(conn, None)] == ["Open?"]
+    assert [g["question"] for g in groups(conn, None, dismissed=False)] == ["Open?"]
+    (g,) = groups(conn, None, dismissed=True)
     assert (g["question"], g["dismissal_reason"]) == ("Hidden?", "fixed")
 
 
@@ -130,8 +133,8 @@ def _uid(conn, key):
 def test_dismiss_refused_needs_no_reason(conn):
     _add(conn, "Q?")
     assert dismiss(conn, _uid(conn, "q?"), DismissRequest())
-    assert list_groups(conn, None) == []
-    (g,) = list_groups(conn, None, dismissed=True)
+    assert groups(conn, None) == []
+    (g,) = groups(conn, None, dismissed=True)
     assert g["dismissal_reason"] is None
 
 
@@ -140,7 +143,7 @@ def test_dismiss_marked_wrong_requires_reason_and_stores_it(conn):
     uid = _uid(conn, "q?")
     with pytest.raises(ReasonRequired):
         dismiss(conn, uid, DismissRequest(note="only a note"))
-    assert len(list_groups(conn, None)) == 1
+    assert len(groups(conn, None)) == 1
 
     assert dismiss(conn, uid, DismissRequest(reason="fixed", note="docs updated"))
     assert conn.execute(
@@ -167,8 +170,8 @@ def test_dismiss_leaves_answers_and_feedback_and_later_refusal_stays_hidden(conn
 
     _add(conn, " Q? ")  # refused again, spacing differs
 
-    assert list_groups(conn, None) == []
-    (g,) = list_groups(conn, None, dismissed=True)
+    assert groups(conn, None) == []
+    (g,) = groups(conn, None, dismissed=True)
     assert g["count"] == 2
 
 
@@ -186,9 +189,9 @@ def test_restore_returns_the_group_with_its_full_count(conn):
 
     assert restore(conn, uid)
 
-    (g,) = list_groups(conn, None)
+    (g,) = groups(conn, None)
     assert (g["count"], g["dismissal_reason"]) == (2, None)
-    assert list_groups(conn, None, dismissed=True) == []
+    assert groups(conn, None, dismissed=True) == []
 
 
 def test_restore_unknown_id(conn):
@@ -222,3 +225,52 @@ def test_row_only_for_refused_or_thumbs_down(conn):
 def test_unknown_answer_feedback_makes_no_row(conn):
     assert not save_feedback(conn, FeedbackRequest(answer_id="ans_nope", rating="down"))
     assert _keys(conn) == []
+
+
+def test_counts_cover_both_states_whichever_is_listed(conn):
+    _add(conn, "Open?")
+    _add(conn, "Hidden?")
+    _add(conn, "Hidden 2?")
+    _dismiss(conn, "hidden?")
+    _dismiss(conn, "hidden 2?")
+    for dismissed in (False, True):
+        assert list_groups(conn, None, dismissed)["counts"] == {
+            "open": 1,
+            "dismissed": 2,
+        }
+    assert list_groups(conn, None)["counts"] == {"open": 1, "dismissed": 2}
+
+
+def test_counts_follow_the_range_and_are_zero_when_empty(conn):
+    assert list_groups(conn, 30)["counts"] == {"open": 0, "dismissed": 0}
+    _add(conn, "Old?", age_days=40)
+    _add(conn, "Old hidden?", age_days=40)
+    _dismiss(conn, "old hidden?")
+    assert list_groups(conn, 30)["counts"] == {"open": 0, "dismissed": 0}
+    assert list_groups(conn, 90, True)["counts"] == {"open": 1, "dismissed": 1}
+
+
+def test_count_since_dismissed_counts_only_later_asks(conn):
+    _add(conn, "Q?", age_days=5)
+    _add(conn, "Q?", age_days=4)
+    conn.execute(
+        "UPDATE unanswered_questions SET dismissed_at = now() - interval '3 days'"
+    )
+    (g,) = groups(conn, None, True)
+    assert (g["count"], g["count_since_dismissed"]) == (2, 0)
+    assert g["dismissed_at"] is not None
+
+    _add(conn, "Q?", age_days=1)
+    _add(conn, "Q?", age_days=0)
+    (g,) = groups(conn, None, True)
+    assert (g["count"], g["count_since_dismissed"]) == (4, 2)
+
+
+def test_count_since_dismissed_is_in_range_only(conn):
+    _add(conn, "Q?", age_days=40)
+    conn.execute(
+        "UPDATE unanswered_questions SET dismissed_at = now() - interval '50 days'"
+    )
+    (g,) = groups(conn, None, True)
+    assert g["count_since_dismissed"] == 1
+    assert groups(conn, 30, True) == []

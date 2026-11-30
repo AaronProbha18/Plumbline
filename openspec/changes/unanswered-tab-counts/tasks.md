@@ -1,6 +1,6 @@
 ## 1. API
 
-- [ ] 1.1 `list_groups` and `GET /unanswered` return `counts: {open, dismissed}` for the `days` range, and per group `dismissed_at` and `count_since_dismissed`. Tests: counts match under both `dismissed` values and follow `days`; an ask after dismissal is counted, one before is not; open groups have null/0; no internal ids, scores or answer text in the response.
+- [x] 1.1 `list_groups` and `GET /unanswered` return `counts: {open, dismissed}` for the `days` range, and per group `dismissed_at` and `count_since_dismissed`. Tests: counts match under both `dismissed` values and follow `days`; an ask after dismissal is counted, one before is not; open groups have null/0; no internal ids, scores or answer text in the response.
 
 ## 2. Frontend
 

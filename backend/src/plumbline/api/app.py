@@ -296,7 +296,7 @@ def list_unanswered(
 ) -> dict:
     if days not in (None, 7, 30, 90):
         raise HTTPException(422, "days must be 7, 30 or 90")
-    return {"items": unanswered.list_groups(conn, days, dismissed)}
+    return unanswered.list_groups(conn, days, dismissed)
 
 
 @app.post("/unanswered/{unanswered_id}/dismiss", status_code=204)
