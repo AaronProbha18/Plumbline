@@ -155,10 +155,13 @@ A conversation is a title plus the `answers` rows that point at it, in
    it (0 when open). There are no scores, internal ids or answer text.
 4. The response is `{items, counts}`. `counts` is `{open, dismissed}`, the
    number of groups in each state for the same `days`, whichever `dismissed`
-   value was asked for; the Open and Dismissed tabs show them.
-5. The sidebar's Unanswered count is the number of `items` from the same call
-   with `days=30` that are not dismissed, refreshed after every chat answer,
-   dismiss and restore; a refusal in the chat links to the page, also when
+   value was asked for; the Open and Dismissed tabs show them. `items` holds
+   at most 100 groups, the newest by last asked date, while `counts` stays the
+   full total; the page says "Showing the 100 most recent of N" when the
+   current tab has more.
+5. The sidebar's Unanswered count is `counts.open` from the same call with
+   `days=30`, so it is the true number past the 100-item limit, refreshed
+   after every chat answer, dismiss and restore; a refusal in the chat links to the page, also when
    the question is dismissed.
 
 ### Dismiss and restore: `POST /unanswered/{id}/dismiss`, `/restore`
