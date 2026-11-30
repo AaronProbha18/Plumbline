@@ -122,7 +122,7 @@ describe('Sidebar', () => {
     const html = render('chat', true)
     const button = html.match(/<button[^>]*aria-label="Expand sidebar"[^>]*>/)?.[0] ?? ''
 
-    expect(html).toContain('<img src="/favicon.svg" alt="" class="size-5 shrink-0"')
+    expect(html).toContain('<img src="/favicon.svg" alt="" class="size-7 shrink-0"')
     expect(button).toContain('opacity-0')
     expect(button).toContain('group-hover/head:opacity-100')
     expect(button).toContain('group-has-[:focus-visible]/head:opacity-100') // keyboard focus reveals it; mouse focus after a click must not
