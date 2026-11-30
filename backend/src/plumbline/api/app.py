@@ -321,6 +321,24 @@ def restore_unanswered(unanswered_id: str, conn: Conn) -> Response:
     return Response(status_code=204)
 
 
+@app.post("/unanswered/{unanswered_id}/recheck")
+def recheck_unanswered(
+    unanswered_id: str,
+    conn: Conn,
+    retriever: Annotated[object, Depends(get_retriever)],
+    llm: Annotated[object, Depends(get_llm)],
+) -> dict:
+    threshold = float(os.environ.get("PLUMBLINE_ABSTAIN_THRESHOLD", DEFAULT_THRESHOLD))
+    try:
+        result = unanswered.recheck(conn, unanswered_id, retriever, llm, threshold)
+    except Exception:
+        log.exception("re-check failed")
+        raise HTTPException(503, "Re-check failed") from None
+    if result is None:
+        raise HTTPException(404, "Not found")
+    return result
+
+
 @app.get("/conversations/{conversation_id}")
 def get_conversation(conversation_id: str, conn: Conn) -> dict:
     conversation = conversations.get(conn, conversation_id)

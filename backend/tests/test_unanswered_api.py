@@ -2,7 +2,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from plumbline.api.app import app, get_conn
+from plumbline.api.app import app, get_conn, get_llm, get_retriever
 from plumbline.feedback import FeedbackRequest, record_answer, save_feedback
 
 pytestmark = pytest.mark.db
@@ -177,3 +177,119 @@ def test_restore_unknown_id_is_404(client):
 
     assert r.status_code == 404
     assert r.json() == {"detail": "Not found"}
+
+
+class _Graph:
+    def __init__(self, result=None, fail=False):
+        self.result, self.fail, self.questions = result, fail, []
+
+    def __call__(self, retriever, llm, threshold):
+        return self
+
+    def invoke(self, state):
+        self.questions.append(state["question"])
+        if self.fail:
+            raise RuntimeError("model down SECRET")
+        return self.result
+
+
+_REFUSED = {"answer": "no", "citations": [], "abstained": True}
+
+
+def _cited(db):
+    db.execute(
+        "INSERT INTO documents (public_id, content_hash, title, filename, connector)"
+        " VALUES ('doc_L', repeat('a', 64), 'Leave policy', 'f.pdf', 'pdf')"
+    )
+    cit = {"document_id": "doc_L", "title": "Leave policy", "locator": "p. 1"}
+    return {"answer": "x", "citations": [cit], "abstained": False}
+
+
+@pytest.fixture
+def recheck(client, db, monkeypatch):
+    app.dependency_overrides[get_retriever] = lambda: None
+    app.dependency_overrides[get_llm] = lambda: None
+
+    def run(graph, uid):
+        monkeypatch.setattr("plumbline.unanswered.build_graph", graph)
+        return client.post(f"/unanswered/{uid}/recheck")
+
+    return run
+
+
+def _tallies(db):
+    return [
+        db.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+        for t in ("answers", "conversations", "feedback")
+    ]
+
+
+def test_recheck_cited_answer_resolves_and_hides(client, db, recheck):
+    _add(db, "Refused?", abstained=True)
+    uid = _uid(db, "refused?")
+    before = _tallies(db)
+    graph = _Graph(_cited(db))
+
+    r = recheck(graph, uid)
+
+    assert r.status_code == 200
+    assert r.json() == {"resolved": True, "document_title": "Leave policy"}
+    assert graph.questions == ["Refused?"]
+    assert _tallies(db) == before
+    assert client.get("/unanswered").json()["counts"] == {"open": 0, "dismissed": 0}
+    row = db.execute(
+        "SELECT resolved_at IS NOT NULL, resolved_document_title,"
+        " resolved_document_id = (SELECT id FROM documents),"
+        " last_rechecked_at IS NOT NULL FROM unanswered_questions"
+    ).fetchone()
+    assert row == (True, "Leave policy", True, True)
+
+
+def test_recheck_refusal_keeps_the_row_and_clears_the_mark(client, db, recheck):
+    _add(db, "Refused?", abstained=True, age_days=1)
+    db.execute(
+        "INSERT INTO documents (public_id, content_hash, title, filename, connector)"
+        " VALUES ('doc_L', repeat('a', 64), 't', 'f.pdf', 'pdf')"
+    )
+    uid = _uid(db, "refused?")
+    assert client.get("/unanswered").json()["items"][0]["may_be_answered"] is True
+    before = _tallies(db)
+
+    r = recheck(_Graph(_REFUSED), uid)
+
+    assert r.json() == {"resolved": False}
+    assert _tallies(db) == before
+    (item,) = client.get("/unanswered").json()["items"]
+    assert (item["count"], item["may_be_answered"]) == (1, False)
+    assert (
+        db.execute("SELECT resolved_at FROM unanswered_questions").fetchone()[0] is None
+    )
+
+
+def test_recheck_unknown_or_dismissed_is_404(client, db, recheck):
+    _add(db, "Refused?", abstained=True)
+    uid = _uid(db, "refused?")
+    client.post(f"/unanswered/{uid}/dismiss")
+    graph = _Graph(_REFUSED)
+
+    assert recheck(graph, "uq_nope").status_code == 404
+    r = recheck(graph, uid)
+
+    assert (r.status_code, r.json()) == (404, {"detail": "Not found"})
+    assert graph.questions == []
+
+
+def test_recheck_pipeline_failure_is_503_and_writes_nothing(client, db, recheck):
+    _add(db, "Refused?", abstained=True)
+    uid = _uid(db, "refused?")
+    before = _tallies(db)
+
+    r = recheck(_Graph(fail=True), uid)
+
+    assert (r.status_code, r.json()) == (503, {"detail": "Re-check failed"})
+    assert "SECRET" not in r.text
+    assert _tallies(db) == before
+    row = db.execute(
+        "SELECT resolved_at, last_rechecked_at FROM unanswered_questions"
+    ).fetchone()
+    assert row == (None, None)

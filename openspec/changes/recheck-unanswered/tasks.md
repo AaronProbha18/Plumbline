@@ -5,7 +5,7 @@
 ## 2. API
 
 - [x] 2.1 `list_groups` adds `may_be_answered` and hides resolved groups unless they have an event newer than `resolved_at`. Tests: an upload marks rows and removes none; a re-check after the upload clears the mark; a resolved group stays hidden after its document is deleted and returns after a new failed ask.
-- [ ] 2.2 `unanswered.recheck` and `POST /unanswered/{id}/recheck`: invoke `build_graph` without the recorder; resolve with the first citation on a cited answer, stamp `last_rechecked_at` on a refusal; 404 unknown or dismissed, 503 on pipeline failure with nothing written. Tests with a stub graph: answers, conversations and counts unchanged in every case.
+- [x] 2.2 `unanswered.recheck` and `POST /unanswered/{id}/recheck`: invoke `build_graph` without the recorder; resolve with the first citation on a cited answer, stamp `last_rechecked_at` on a refusal; 404 unknown or dismissed, 503 on pipeline failure with nothing written. Tests with a stub graph: answers, conversations and counts unchanged in every case.
 
 ## 3. Frontend
 
