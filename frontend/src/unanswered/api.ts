@@ -11,6 +11,8 @@ export type UnansweredItem = {
   dismissed_at: string | null
   /** In-range asks after `dismissed_at`; 0 on open items. */
   count_since_dismissed: number
+  /** A document was added after the last event and the last re-check. */
+  may_be_answered: boolean
 }
 
 /** The number of groups in each tab for the requested range. */
@@ -34,7 +36,7 @@ export async function listUnanswered(days: Range, dismissed = false): Promise<Un
   return response.json()
 }
 
-const path = (id: string, action: 'dismiss' | 'restore') => `/unanswered/${encodeURIComponent(id)}/${action}`
+const path = (id: string, action: 'dismiss' | 'restore' | 'recheck') => `/unanswered/${encodeURIComponent(id)}/${action}`
 
 /** POST /unanswered/{id}/dismiss. A Marked wrong group needs a `reason`. Throws on anything but 204. */
 export async function dismissUnanswered(id: string, body: { reason?: DismissalReason; note?: string } = {}): Promise<void> {
@@ -50,4 +52,14 @@ export async function dismissUnanswered(id: string, body: { reason?: DismissalRe
 export async function restoreUnanswered(id: string): Promise<void> {
   const response = await fetch(path(id, 'restore'), { method: 'POST' })
   if (response.status !== 204) throw new Error(`restore unanswered failed (${response.status})`)
+}
+
+/** The outcome of a re-check: resolved with the first cited document's title, or still unanswered. */
+export type RecheckResult = { resolved: boolean; document_title?: string }
+
+/** POST /unanswered/{id}/recheck. Throws on anything but 200 (404 unknown or dismissed, 503 model failure). */
+export async function recheckUnanswered(id: string): Promise<RecheckResult> {
+  const response = await fetch(path(id, 'recheck'), { method: 'POST' })
+  if (!response.ok) throw new Error(`recheck unanswered failed (${response.status})`)
+  return response.json()
 }

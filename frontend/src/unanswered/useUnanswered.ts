@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { dismissUnanswered, listUnanswered, restoreUnanswered, type Range, type UnansweredCounts, type UnansweredItem } from './api'
+import { dismissUnanswered, listUnanswered, recheckUnanswered, restoreUnanswered, type RecheckResult, type Range, type UnansweredCounts, type UnansweredItem } from './api'
 
 const NO_COUNTS: UnansweredCounts = { open: 0, dismissed: 0 }
 
@@ -22,6 +22,15 @@ export async function changeUnanswered(call: () => Promise<void>): Promise<strin
     return ''
   } catch {
     return "Couldn't update that question. Try again."
+  }
+}
+
+/** A re-check as data: the result, or null when it failed (the row shows the error). */
+export async function runRecheck(id: string): Promise<RecheckResult | null> {
+  try {
+    return await recheckUnanswered(id)
+  } catch {
+    return null
   }
 }
 
@@ -60,5 +69,15 @@ export function useUnanswered(days: Range, dismissed = false) {
   const dismiss = useCallback((...args: Parameters<typeof dismissUnanswered>) => change(() => dismissUnanswered(...args)), [change])
   const restore = useCallback((id: string) => change(() => restoreUnanswered(id)), [change])
 
-  return { items, counts, message, refresh, dismiss, restore }
+  /** Re-check one group, then reload the list (a resolved row leaves, a refused one loses its mark). Null on failure. */
+  const recheck = useCallback(
+    async (id: string) => {
+      const result = await runRecheck(id)
+      if (result) refresh()
+      return result
+    },
+    [refresh],
+  )
+
+  return { items, counts, message, refresh, dismiss, restore, recheck }
 }

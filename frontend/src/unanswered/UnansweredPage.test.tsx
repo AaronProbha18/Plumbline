@@ -16,6 +16,7 @@ const item = (over: Partial<UnansweredItem> = {}): UnansweredItem => ({
   feedback_reason: null,
   dismissed_at: null,
   count_since_dismissed: 0,
+  may_be_answered: false,
   ...over,
 })
 const counts = { open: 2, dismissed: 1 }

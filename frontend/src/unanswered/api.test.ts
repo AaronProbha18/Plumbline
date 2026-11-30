@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { dismissUnanswered, listUnanswered, restoreUnanswered } from './api'
+import { dismissUnanswered, listUnanswered, recheckUnanswered, restoreUnanswered } from './api'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -36,6 +36,7 @@ describe('listUnanswered', () => {
       dismissal_reason: 'fixed',
       dismissed_at: '2026-01-02T00:00:00Z',
       count_since_dismissed: 1,
+      may_be_answered: false,
       question: 'Q?',
       count: 2,
       last_asked_at: '2026-01-03',
@@ -80,5 +81,18 @@ describe('restoreUnanswered', () => {
   it('throws on 404', async () => {
     stubFetch(404)
     await expect(restoreUnanswered('uq_1')).rejects.toThrow()
+  })
+})
+
+describe('recheckUnanswered', () => {
+  it('posts to the recheck path and returns the result', async () => {
+    const fetchMock = stubFetch(200, { resolved: true, document_title: 'Leave policy' })
+    expect(await recheckUnanswered('uq_1')).toEqual({ resolved: true, document_title: 'Leave policy' })
+    expect(fetchMock).toHaveBeenCalledWith('/unanswered/uq_1/recheck', { method: 'POST' })
+  })
+
+  it.each([404, 503])('throws on %i', async (status) => {
+    stubFetch(status)
+    await expect(recheckUnanswered('uq_1')).rejects.toThrow()
   })
 })

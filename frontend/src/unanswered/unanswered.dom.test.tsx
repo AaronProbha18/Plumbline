@@ -16,6 +16,7 @@ const row = (id: string, question: string, reason: 'not_in_documents' | 'marked_
   dismissal_reason: null,
   dismissed_at: null,
   count_since_dismissed: 0,
+  may_be_answered: false,
 })
 
 // A stateful stub of the unanswered API; an unknown request throws so a missed endpoint fails the test.

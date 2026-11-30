@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { changeUnanswered, loadUnanswered, useUnanswered } from './useUnanswered'
+import { changeUnanswered, loadUnanswered, runRecheck, useUnanswered } from './useUnanswered'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -39,9 +39,20 @@ describe('changeUnanswered', () => {
 describe('useUnanswered', () => {
   it('starts empty and exposes refresh on the first render', () => {
     function Probe() {
-      const { items, counts, refresh, dismiss, restore } = useUnanswered(30)
-      return <span>{`${items.length}:${counts.open}:${counts.dismissed}:${typeof refresh}:${typeof dismiss}:${typeof restore}`}</span>
+      const { items, counts, refresh, dismiss, restore, recheck } = useUnanswered(30)
+      return <span>{`${items.length}:${counts.open}:${counts.dismissed}:${typeof refresh}:${typeof dismiss}:${typeof restore}:${typeof recheck}`}</span>
     }
-    expect(renderToStaticMarkup(<Probe />)).toBe('<span>0:0:0:function:function:function</span>')
+    expect(renderToStaticMarkup(<Probe />)).toBe('<span>0:0:0:function:function:function:function</span>')
+  })
+})
+
+describe('runRecheck', () => {
+  it('returns the result on 200 and null on a failure', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ resolved: false }), { status: 200 })))
+    expect(await runRecheck('uq_1')).toEqual({ resolved: false })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 503 })))
+    expect(await runRecheck('uq_1')).toBeNull()
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+    expect(await runRecheck('uq_1')).toBeNull()
   })
 })
