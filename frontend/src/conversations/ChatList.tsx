@@ -59,7 +59,7 @@ export function ChatRowView({
             ref={(el) => el?.focus()}
             onFocus={(e) => e.currentTarget.select()}
             onKeyDown={(e) => e.key === 'Escape' && onCancel()}
-            className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring"
           />
           <Button type="submit" variant="ghost" size="icon-sm" aria-label="Save title">
             <CheckIcon aria-hidden="true" />
@@ -98,7 +98,7 @@ export function ChatRowView({
           }
           onNavigate?.()
         }}
-        className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-muted aria-[current=page]:font-medium"
+        className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring aria-[current=page]:bg-muted aria-[current=page]:font-medium"
       >
         <MessageCircleIcon aria-hidden="true" className="size-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{chat.title}</span>

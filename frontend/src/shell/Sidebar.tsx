@@ -15,7 +15,7 @@ import { DOCS_URL } from '@/lib/docsSite'
 import { isPlainClick, navigate, type Page } from './route'
 
 const item =
-  'flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50'
+  'flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring'
 
 type Props = {
   page: Page
