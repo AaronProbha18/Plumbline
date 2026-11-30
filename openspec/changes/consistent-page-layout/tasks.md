@@ -10,4 +10,4 @@
 
 ## 3. Guide
 
-- [ ] 3.1 `docs/guides/frontend-development-guide.md` §6: one line saying content pages use `PageHeader` and `PageBody`; the chat and first-run screens do not.
+- [x] 3.1 `docs/guides/frontend-development-guide.md` §6: one line saying content pages use `PageHeader` and `PageBody`; the chat and first-run screens do not.

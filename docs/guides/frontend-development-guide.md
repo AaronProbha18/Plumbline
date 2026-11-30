@@ -283,6 +283,7 @@ for an empty list, so abstentions show no sources without a special case:
   components use `bg-background`, `text-muted-foreground`, `border-border`,
   and never raw colours or palette classes like `amber-500`. There are no
   colour literals outside the two token blocks.
+- **Content pages share one layout.** Documents, Connectors and Unanswered use `PageHeader` and `PageBody` (`shell/PageHeader.tsx`); the chat and first-run screens do not.
 - **Dark mode follows the OS.** There is no `@custom-variant dark` line, so
   Tailwind's `dark:` variant is `prefers-color-scheme`. Don't add a `.dark`
   class toggle without an ADR.
