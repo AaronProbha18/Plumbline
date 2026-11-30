@@ -5,7 +5,7 @@
 ## 2. Frontend
 
 - [x] 2.1 `App.tsx` passes `unanswered.counts.open` as the sidebar count. Test that the count is the true number when `items` is shorter than `counts.open`.
-- [ ] 2.2 The Unanswered page shows "Showing the 100 most recent of N" when the current tab's count exceeds the items listed, and nothing otherwise. Tests for both cases.
+- [x] 2.2 The Unanswered page shows "Showing the 100 most recent of N" when the current tab's count exceeds the items listed, and nothing otherwise. Tests for both cases.
 
 ## 3. Docs
 
