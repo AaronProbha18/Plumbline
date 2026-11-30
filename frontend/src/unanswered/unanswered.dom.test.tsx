@@ -20,9 +20,11 @@ const row = (id: string, question: string, reason: 'not_in_documents' | 'marked_
 })
 
 // A stateful stub of the unanswered API; an unknown request throws so a missed endpoint fails the test.
-function stubApi(items: ReturnType<typeof row>[], failDismiss = false) {
+function stubApi(items: ReturnType<typeof row>[], failDismiss = false, recheck: 'resolved' | 'still' | 'error' = 'still') {
   const dismissed: { id: string; body: unknown }[] = []
   const restored: string[] = []
+  const resolved: string[] = []
+  const rechecked: string[] = []
   const lists = { n: 0 } // GET /unanswered calls, so a refresh can be seen
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }) // jsdom has none
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -33,10 +35,21 @@ function stubApi(items: ReturnType<typeof row>[], failDismiss = false) {
       const wantDismissed = new URL(url, 'http://x').searchParams.get('dismissed') === 'true'
       const isDismissed = (id: string) => dismissed.some((d) => d.id === id) && !restored.includes(id)
       const nDismissed = items.filter((i) => isDismissed(i.id)).length
+      items = items.filter((i) => !resolved.includes(i.id))
       return json({
         items: items.filter((i) => isDismissed(i.id) === wantDismissed).map((i) => ({ ...i, dismissal_reason: wantDismissed ? 'fixed' : null })),
         counts: { open: items.length - nDismissed, dismissed: nDismissed },
       })
+    }
+    if (method === 'POST' && path.endsWith('/recheck')) {
+      const id = path.split('/')[2]
+      rechecked.push(id)
+      if (recheck === 'error') return new Response(null, { status: 503 })
+      if (recheck === 'resolved') {
+        resolved.push(id)
+        return json({ resolved: true, document_title: 'Leave policy' })
+      }
+      return json({ resolved: false })
     }
     if (method === 'POST' && path.endsWith('/restore')) {
       restored.push(path.split('/')[2])
@@ -53,7 +66,7 @@ function stubApi(items: ReturnType<typeof row>[], failDismiss = false) {
     if (method === 'GET' && path === '/quality') return json({ state: 'not_measured', eval_command: 'x' })
     throw new Error(`unstubbed request: ${method} ${url}`)
   })
-  return Object.assign(dismissed, { restored, lists })
+  return Object.assign(dismissed, { restored, lists, rechecked })
 }
 
 beforeEach(() => window.history.replaceState(null, '', '/app/unanswered'))
@@ -187,4 +200,51 @@ test('the Open and Dismissed tabs show their counts, which follow a dismiss', as
 
   expect(await screen.findByRole('button', { name: 'Open 1' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Dismissed 1' })).toBeTruthy()
+})
+
+test('Re-check on a row now answered removes it and says which document answered', async () => {
+  const api = stubApi([row('uq_1', 'Refund window?', 'not_in_documents')], false, 'resolved')
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(await screen.findByRole('button', { name: 'Re-check: Refund window?' }))
+
+  expect(api.rechecked).toEqual(['uq_1'])
+  await vi.waitFor(() => expect(screen.queryByText('Refund window?', { selector: 'p' })).toBeNull())
+  expect(screen.getByText('Now answered: "Refund window?" (Leave policy)')).toBeTruthy()
+})
+
+test('Re-check on a row still not answered keeps it and the mark clears', async () => {
+  const marked = { ...row('uq_1', 'Refund window?', 'not_in_documents'), may_be_answered: true }
+  const user = userEvent.setup()
+  const api = stubApi([marked])
+  render(<App />)
+  expect(await screen.findByText('May be answered now')).toBeTruthy()
+  // after the re-check the backend no longer marks the row
+  const fetchWas = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const res = await fetchWas(url, init)
+    if (init?.method === 'POST') marked.may_be_answered = false
+    return res
+  })
+
+  await user.click(screen.getByRole('button', { name: 'Re-check: Refund window?' }))
+
+  expect(await screen.findByText('Still not answered')).toBeTruthy()
+  await vi.waitFor(() => expect(screen.queryByText('May be answered now')).toBeNull())
+  expect(screen.getByText('Refund window?')).toBeTruthy()
+  expect(api.rechecked).toEqual(['uq_1'])
+})
+
+test('a failed Re-check shows an error on its row and keeps the focusable button', async () => {
+  stubApi([row('uq_1', 'Refund window?', 'not_in_documents')], false, 'error')
+  const user = userEvent.setup()
+  render(<App />)
+  const button = await screen.findByRole('button', { name: 'Re-check: Refund window?' })
+
+  await user.click(button)
+
+  expect(await screen.findByText('Re-check failed. Try again.')).toBeTruthy()
+  expect((button as HTMLButtonElement).disabled).toBe(false)
+  expect(screen.getByText('Refund window?')).toBeTruthy()
 })
