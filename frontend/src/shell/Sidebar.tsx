@@ -72,7 +72,7 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
     <TooltipProvider delay={200}>
       <nav
         aria-label="Main"
-        className={`flex h-full flex-col border-r border-border bg-muted/40 ${collapsed ? 'w-14 gap-6 p-2' : 'w-66 gap-5 px-3 py-3.5'}`}
+        className={`flex h-full flex-col border-r border-border bg-background ${collapsed ? 'w-14 gap-6 p-2' : 'w-66 gap-5 px-3 py-3.5'}`}
       >
         {/* Collapsed: the expand button sits over the logo and shows on hover or focus. It stays
             focusable (opacity, not display), so keyboard users reach it. */}
@@ -128,8 +128,8 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
               <span className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Model
                 {/* Configured, not probed: /health reports the id, not whether the model answers. */}
-                <span className="flex items-center gap-1.5 normal-case tracking-normal text-emerald-700 dark:text-emerald-400">
-                  <span aria-hidden="true" className="size-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+                <span className="flex items-center gap-1.5 normal-case tracking-normal text-success">
+                  <span aria-hidden="true" className="size-2 rounded-full bg-success" />
                   Configured
                 </span>
               </span>

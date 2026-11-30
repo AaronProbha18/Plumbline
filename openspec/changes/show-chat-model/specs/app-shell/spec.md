@@ -2,7 +2,7 @@
 
 ### Requirement: Running chat model in the sidebar footer
 
-`GET /health` SHALL return `chat_model`: the backend's configured chat model id, or `null` when none is configured. The sidebar footer SHALL show that id when it is present. When it is `null`, or `/health` fails, the footer SHALL show nothing in its place and no error.
+`GET /health` SHALL return `chat_model`: the backend's configured chat model id, or `null` when none is configured. The sidebar footer SHALL show that id when it is present. The footer SHALL present it as a card above the Docs link, labelled Model with a Configured status that means only that a model id is set, not that the model answers. When it is `null`, or `/health` fails, the footer SHALL show nothing in its place and no error.
 
 #### Scenario: Footer shows the configured model
 

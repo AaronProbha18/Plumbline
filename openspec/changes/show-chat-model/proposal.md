@@ -8,6 +8,7 @@ The sidebar footer from #33 was meant to name the running chat model, but no API
 
 - `GET /health` adds `chat_model`: the configured `PLUMBLINE_LLM` value, or `null` when unset or empty.
 - The sidebar footer fetches `/health` once on load and shows the model id; it shows nothing in its place when the value is null or the request fails.
+- The sidebar takes the look of the App Shell design's Sidebar component (restyle only: no new items, routes or status fields), and the model sits in a card marked Configured.
 
 ## Non-Goals
 
