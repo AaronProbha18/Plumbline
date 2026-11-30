@@ -1,6 +1,6 @@
 ## Checks Run
 
-All run in this session on branch `feat/60-dismiss-unanswered` at the head of the branch (frontend, openspec and datamodel checks re-run after the last spec edit), except where marked.
+All run in this session on branch `feat/60-dismiss-unanswered` at the head of the branch (frontend lint, tsc and tests and `openspec validate dismiss-unanswered` re-run after the last spec edit; backend and datamodel have no changes since their runs above), except where marked.
 
 | Command | Result |
 | --- | --- |
