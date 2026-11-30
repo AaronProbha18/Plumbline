@@ -83,3 +83,32 @@ def test_range_filters_events_before_counting(conn):
     ]
     assert len(list_groups(conn, 90)) == 2
     assert len(list_groups(conn, None)) == 2
+
+
+def _keys(conn):
+    return [r[0] for r in conn.execute("SELECT key FROM unanswered_questions")]
+
+
+def test_repeated_question_makes_one_row(conn):
+    _add(conn, "Refund policy?")
+    _add(conn, "  REFUND   policy? ")
+    pid = _add(conn, "refund policy?", abstained=False)
+    save_feedback(conn, FeedbackRequest(answer_id=pid, rating="down"))
+
+    assert _keys(conn) == ["refund policy?"]
+    (public_id,) = conn.execute("SELECT public_id FROM unanswered_questions").fetchone()
+    assert public_id.startswith("uq_")
+
+
+def test_row_only_for_refused_or_thumbs_down(conn):
+    _add(conn, "Answered?", abstained=False)
+    up = _add(conn, "Liked?", abstained=False)
+    save_feedback(conn, FeedbackRequest(answer_id=up, rating="up"))
+    _add(conn, "Wrong?", abstained=False, rating="down")
+
+    assert _keys(conn) == ["wrong?"]
+
+
+def test_unknown_answer_feedback_makes_no_row(conn):
+    assert not save_feedback(conn, FeedbackRequest(answer_id="ans_nope", rating="down"))
+    assert _keys(conn) == []

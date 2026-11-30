@@ -1,28 +1,25 @@
 ## Task
-1.1 Alembic revision `0004` creates `unanswered_questions` and backfills one row per normalised refused or thumbs-down question; add `datamodel/models/plumbline/domains/rag/tables/unanswered_questions.yaml` in the same task (ADR 0004). Test upgrade, backfill and downgrade.
+1.2 `record_answer` (when abstained) and `save_feedback` (when the rating is down) upsert the question's row in the same transaction, using the shared key expression. Test that a question repeated with different case and spacing makes one row.
 
 ## Scope
-- Revision 0004 with the design.md DDL; backfill from answers/feedback using a copy of the `_KEY` expression; `uq_` ULID ids generated in Python inside the migration (copy of `new_public_id`; migrations must not import app code). Resolves the design's UNVERIFIED note: same format is only practical by copying the Python generator.
-- Datamodel YAML. Guides read: backend guide s7-8, datamodel README drift section.
+- `unanswered.ensure_row(conn, answer_public_id)` reuses `_KEY`; called from both writers inside `conn.transaction()`. Guide read: backend guide s1, s8.
 
 ## Not in scope
-- record_answer/save_feedback upserts (1.2), list/API changes.
+- list/API changes (2.x); no change to the up-rating path (a row stays once created).
 
 ## Files
 | File | Change |
 | --- | --- |
-| backend/migrations/versions/0004_unanswered_questions.py | new |
-| datamodel/models/plumbline/domains/rag/tables/unanswered_questions.yaml | new |
-| backend/tests/test_migrations.py | upgrade, backfill, downgrade tests |
+| backend/src/plumbline/unanswered.py | add `ensure_row` |
+| backend/src/plumbline/feedback.py | call it in both writers, wrapped in a transaction |
+| backend/tests/test_unanswered.py | row tests |
 
 ## Tests
-- Checks reject bad reason / long note; unique key.
-- Backfill at 0003 -> 0004: refused and thumbs-down questions differing in case/spacing give one row each; answered and thumbs-up excluded; ids start `uq_`.
-- Downgrade to 0003 drops the table, re-upgrade works; base-downgrade test includes the table.
+- Case/spacing variants of refused + thumbs-down make one `uq_` row.
+- Answered and thumbs-up make none; unknown answer makes none.
 
 ## Checks to run
-- `uv run ruff check . && uv run ruff format --check .` and `uv run pytest tests/test_migrations.py` (backend)
-- datamodel validate, ddl, drift against alembic head
+- `uv run ruff check . && uv run ruff format --check .`; `uv run python -m pytest` (backend)
 
 ## Risks / Questions
 - none

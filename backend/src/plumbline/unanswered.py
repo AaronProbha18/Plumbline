@@ -2,7 +2,20 @@
 
 import psycopg
 
+from plumbline.ingestion import new_public_id
+
 _KEY = r"lower(regexp_replace(btrim(a.question), '\s+', ' ', 'g'))"
+
+
+def ensure_row(conn: psycopg.Connection, answer_public_id: str) -> None:
+    """Make sure the answer's question has an `unanswered_questions` row."""
+    conn.execute(
+        "INSERT INTO unanswered_questions (public_id, key)"
+        f" SELECT %s, {_KEY} FROM answers a WHERE a.public_id = %s"
+        " ON CONFLICT (key) DO NOTHING",
+        (new_public_id("uq"), answer_public_id),
+    )
+
 
 _QUERY = f"""
 WITH ev AS (

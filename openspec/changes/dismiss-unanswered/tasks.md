@@ -1,7 +1,7 @@
 ## 1. Storage
 
 - [x] 1.1 Alembic revision `0004` creates `unanswered_questions` and backfills one row per normalised refused or thumbs-down question; add `datamodel/models/plumbline/domains/rag/tables/unanswered_questions.yaml` in the same task (ADR 0004). Test upgrade, backfill and downgrade.
-- [ ] 1.2 `record_answer` (when abstained) and `save_feedback` (when the rating is down) upsert the question's row in the same transaction, using the shared key expression. Test that a question repeated with different case and spacing makes one row.
+- [x] 1.2 `record_answer` (when abstained) and `save_feedback` (when the rating is down) upsert the question's row in the same transaction, using the shared key expression. Test that a question repeated with different case and spacing makes one row.
 
 ## 2. API
 
