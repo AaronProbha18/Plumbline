@@ -15,4 +15,4 @@
 
 ## 4. Docs
 
-- [ ] 4.1 `docs/architecture/overview.md`: the new columns and the recheck route; a guide note that a re-check holds the local model, so chat waits behind it.
+- [x] 4.1 `docs/architecture/overview.md`: the new columns and the recheck route; a guide note that a re-check holds the local model, so chat waits behind it.

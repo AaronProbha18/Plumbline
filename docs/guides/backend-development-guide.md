@@ -85,6 +85,7 @@ code marks this with a `ponytail:` comment.
 | 204 | (also) `POST /unanswered/{id}/dismiss` hid the group; answers and feedback are unchanged |
 | 204 | (also) `POST /unanswered/{id}/restore` showed it again with its full count; 404 "Not found" for an unknown id |
 | 404 | (also) `POST /unanswered/{id}/dismiss` for an unknown id; the message is always "Not found" |
+| 200 | (also) `POST /unanswered/{id}/recheck`: `{resolved, document_title?}`; it records no answer, conversation or turn. 404 "Not found" for an unknown or dismissed id, 503 "Re-check failed" when the pipeline fails (nothing written). A re-check holds the local model for its whole run, so chat requests wait behind it |
 | 422 | (also) `POST /unanswered/{id}/dismiss` on a Marked wrong group without a `reason` of `fixed`, `not_a_problem` or `other`, or with a `note` over 500 characters |
 | 200 | `GET /quality` always; no usable summary is `state: "not_measured"`, never an error |
 | 200 | (also) `GET /connectors` always; a connector that failed to load or declares another contract version is not listed |
