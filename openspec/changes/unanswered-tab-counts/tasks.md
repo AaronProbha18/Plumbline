@@ -10,4 +10,4 @@
 
 ## 3. Docs
 
-- [ ] 3.1 `docs/architecture/overview.md`: the `GET /unanswered` steps list `counts`, `dismissed_at` and `count_since_dismissed`.
+- [x] 3.1 `docs/architecture/overview.md`: the `GET /unanswered` steps list `counts`, `dismissed_at` and `count_since_dismissed`.
