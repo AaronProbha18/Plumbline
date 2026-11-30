@@ -31,6 +31,15 @@ describe('DocumentsPage', () => {
   const render = (documents: DocumentSummary[]) =>
     renderToStaticMarkup(<DocumentsPage documents={documents} message="" refresh={() => {}} remove={noop} />)
 
+  it('renders through PageHeader with one h1 and the count description', () => {
+    const html = render([alpha, beta])
+
+    expect(html.match(/<h1/g)).toHaveLength(1)
+    expect(html).toContain('border-b')
+    expect(html).toContain('2 documents. Plumbline answers only from these.')
+    expect(render([alpha])).toContain('1 document. Plumbline')
+  })
+
   it('lists documents newest first with type and delete buttons', () => {
     const html = render([alpha, beta])
 

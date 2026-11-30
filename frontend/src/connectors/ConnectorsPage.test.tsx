@@ -60,6 +60,13 @@ describe('ConnectorsView', () => {
     expect(html.indexOf('DOCX')).toBeLessThan(html.indexOf('PDF'))
   })
 
+  it('renders through PageHeader with exactly one h1', () => {
+    const html = view()
+
+    expect(html.match(/<h1/g)).toHaveLength(1)
+    expect(html).toContain('border-b')
+  })
+
   it('has the title, intro and the 0.80 explainer with its link, in every state', () => {
     for (const html of [view(), view({ connectors: null }), view({ connectorsMessage: "Couldn't load connectors. Try again." })]) {
       expect(html).toContain('>Connectors and quality</h1>')
