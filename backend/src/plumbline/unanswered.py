@@ -17,6 +17,8 @@ class DismissRequest(BaseModel):
     note: str | None = Field(default=None, max_length=500)
 
 
+LIMIT = 100
+
 _KEY = r"lower(regexp_replace(btrim(a.question), '\s+', ' ', 'g'))"
 
 
@@ -63,9 +65,11 @@ def list_groups(
     """`{"items", "counts"}`: groups newest last_asked_at first, and the open and
     dismissed group counts for the range. `days` None means all time.
 
-    Items are only the dismissed groups when `dismissed`, otherwise only the others.
+    Items are only the dismissed groups when `dismissed`, otherwise only the others,
+    at most `LIMIT` of them; `counts` are the full totals.
     """
-    # ponytail: unbounded; add a LIMIT when the list gets long
+    # ponytail: the query still reads every group in the range; move to SQL LIMIT
+    # plus a separate count query if that gets slow
     keys = (
         "id",
         "question",
@@ -83,7 +87,7 @@ def list_groups(
     shown = [r for r in rows if (r["dismissed_at"] is not None) == dismissed]
     n_dismissed = sum(r["dismissed_at"] is not None for r in rows)
     return {
-        "items": shown,
+        "items": shown[:LIMIT],
         "counts": {"open": len(rows) - n_dismissed, "dismissed": n_dismissed},
     }
 

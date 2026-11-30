@@ -1,6 +1,6 @@
 ## 1. API
 
-- [ ] 1.1 `list_groups` caps `items` at `LIMIT = 100` (newest first) while `counts` stays the full total; replace the `ponytail:` comment with the remaining ceiling. Tests: 101 groups return 100 items, the newest, with `counts.open == 101`; fewer than 100 are unchanged.
+- [x] 1.1 `list_groups` caps `items` at `LIMIT = 100` (newest first) while `counts` stays the full total; replace the `ponytail:` comment with the remaining ceiling. Tests: 101 groups return 100 items, the newest, with `counts.open == 101`; fewer than 100 are unchanged.
 
 ## 2. Frontend
 
