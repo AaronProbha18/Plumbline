@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { listUnanswered } from './api'
+import { dismissUnanswered, listUnanswered, restoreUnanswered } from './api'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -22,8 +22,16 @@ describe('listUnanswered', () => {
     expect(fetchMock).toHaveBeenCalledWith(`/unanswered?days=${days}`)
   })
 
+  it('asks for dismissed groups, with or without a range', async () => {
+    const fetchMock = stubFetch(200, { items: [] })
+    await listUnanswered(null, true)
+    await listUnanswered(30, true)
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/unanswered?dismissed=true')
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/unanswered?days=30&dismissed=true')
+  })
+
   it('returns the items', async () => {
-    const item = { question: 'Q?', count: 2, last_asked_at: '2026-01-01', reason: 'marked_wrong', feedback_reason: 'wrong' }
+    const item = { id: 'uq_1', dismissal_reason: null, question: 'Q?', count: 2, last_asked_at: '2026-01-01', reason: 'marked_wrong', feedback_reason: 'wrong' }
     stubFetch(200, { items: [item] })
     expect(await listUnanswered(30)).toEqual([item])
   })
@@ -31,5 +39,35 @@ describe('listUnanswered', () => {
   it('throws on a 500', async () => {
     stubFetch(500)
     await expect(listUnanswered(30)).rejects.toThrow()
+  })
+})
+
+describe('dismissUnanswered', () => {
+  it('posts the reason and note as JSON', async () => {
+    const fetchMock = stubFetch(204)
+    await dismissUnanswered('uq_1', { reason: 'fixed', note: 'docs updated' })
+    expect(fetchMock).toHaveBeenCalledWith('/unanswered/uq_1/dismiss', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason: 'fixed', note: 'docs updated' }),
+    })
+  })
+
+  it.each([404, 422, 500])('throws on %i', async (status) => {
+    stubFetch(status)
+    await expect(dismissUnanswered('uq_1')).rejects.toThrow()
+  })
+})
+
+describe('restoreUnanswered', () => {
+  it('posts to the restore path', async () => {
+    const fetchMock = stubFetch(204)
+    await restoreUnanswered('uq_1')
+    expect(fetchMock).toHaveBeenCalledWith('/unanswered/uq_1/restore', { method: 'POST' })
+  })
+
+  it('throws on 404', async () => {
+    stubFetch(404)
+    await expect(restoreUnanswered('uq_1')).rejects.toThrow()
   })
 })

@@ -1,25 +1,25 @@
 ## Task
-2.3 `POST /unanswered/{id}/restore` clears the dismissal and returns 404 for an unknown id. Test that the group returns with its full count.
+3.1 `unanswered/api.ts` and `useUnanswered` carry `id`, the `dismissed` filter, and `dismiss` / `restore` calls, with tests.
 
 ## Scope
-- `unanswered.restore` clears dismissed_at, reason, note; route 204 / 404 "Not found". Guides read: backend guide s2, s8; status table updated.
+- api.ts: `id`, `dismissal_reason` on the item type; `listUnanswered(days, dismissed)`; `dismissUnanswered`, `restoreUnanswered` (throw on non-204, generic handling by the caller, guide s3.2).
+- Hook: `useUnanswered(days, dismissed)` returns `dismiss`/`restore`, which call the API, show a generic message on failure and refresh on success. Guide read: frontend guide s3, s7.
 
 ## Not in scope
-- frontend (3.x).
+- UI controls (3.2, 3.3), sidebar count refresh (3.3); no vite proxy change needed (`/unanswered` prefix covers sub-paths).
 
 ## Files
 | File | Change |
 | --- | --- |
-| backend/src/plumbline/unanswered.py | restore |
-| backend/src/plumbline/api/app.py | restore route |
-| backend/tests/test_unanswered.py, test_unanswered_api.py | tests |
-| docs/guides/backend-development-guide.md | status row |
+| frontend/src/unanswered/api.ts, useUnanswered.ts | as above |
+| frontend/src/unanswered/api.test.ts, useUnanswered.test.tsx | tests |
+| frontend/src/unanswered/UnansweredPage.test.tsx | item factory gets the new fields |
 
 ## Tests
-- Restore returns group with full count (including asks while dismissed); unknown id 404.
+- URLs for each filter combination; dismiss body and path; non-204 throws; generic message helper; hook exposes the new members.
 
 ## Checks to run
-- ruff check/format; full pytest
+- `npm run lint && npm run build`; `npm test`
 
 ## Risks / Questions
 - none

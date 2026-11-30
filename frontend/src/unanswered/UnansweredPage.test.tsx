@@ -7,6 +7,8 @@ import { UnansweredView } from './UnansweredPage'
 afterEach(() => vi.unstubAllGlobals())
 
 const item = (over: Partial<UnansweredItem> = {}): UnansweredItem => ({
+  id: 'uq_1',
+  dismissal_reason: null,
   question: 'What is the refund window?',
   count: 3,
   last_asked_at: '2026-11-20T10:00:00Z',

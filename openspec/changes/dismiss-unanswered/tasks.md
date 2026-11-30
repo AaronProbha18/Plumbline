@@ -11,7 +11,7 @@
 
 ## 3. Frontend
 
-- [ ] 3.1 `unanswered/api.ts` and `useUnanswered` carry `id`, the `dismissed` filter, and `dismiss` / `restore` calls, with tests.
+- [x] 3.1 `unanswered/api.ts` and `useUnanswered` carry `id`, the `dismissed` filter, and `dismiss` / `restore` calls, with tests.
 - [ ] 3.2 Dismiss action per row; "Marked wrong" rows ask for a reason (Fixed, Not a real problem, Other) with an optional note before dismissing. Tests for both row kinds, accessible names and focus.
 - [ ] 3.3 Dismissed filter listing dismissed rows with a Restore action; the sidebar count refreshes after dismiss and restore. Tests, including 4.5:1 text contrast for the new controls.
 
