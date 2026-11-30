@@ -17,14 +17,16 @@ const row = (id: string, question: string, reason: 'not_in_documents' | 'marked_
 })
 
 // A stateful stub of the unanswered API; an unknown request throws so a missed endpoint fails the test.
-function stubApi(items: ReturnType<typeof row>[]) {
+function stubApi(items: ReturnType<typeof row>[], failDismiss = false) {
   const dismissed: { id: string; body: unknown }[] = []
   const restored: string[] = []
+  const lists = { n: 0 } // GET /unanswered calls, so a refresh can be seen
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }) // jsdom has none
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const path = new URL(url, 'http://x').pathname
     if (method === 'GET' && path === '/unanswered') {
+      lists.n++
       const wantDismissed = new URL(url, 'http://x').searchParams.get('dismissed') === 'true'
       const isDismissed = (id: string) => dismissed.some((d) => d.id === id) && !restored.includes(id)
       return json({ items: items.filter((i) => isDismissed(i.id) === wantDismissed).map((i) => ({ ...i, dismissal_reason: wantDismissed ? 'fixed' : null })) })
@@ -34,6 +36,7 @@ function stubApi(items: ReturnType<typeof row>[]) {
       return new Response(null, { status: 204 })
     }
     if (method === 'POST' && path.endsWith('/dismiss')) {
+      if (failDismiss) return new Response(null, { status: 500 })
       const id = path.split('/')[2]
       dismissed.push({ id, body: JSON.parse(String(init?.body)) })
       return new Response(null, { status: 204 })
@@ -43,7 +46,7 @@ function stubApi(items: ReturnType<typeof row>[]) {
     if (method === 'GET' && path === '/quality') return json({ state: 'not_measured', eval_command: 'x' })
     throw new Error(`unstubbed request: ${method} ${url}`)
   })
-  return Object.assign(dismissed, { restored })
+  return Object.assign(dismissed, { restored, lists })
 }
 
 beforeEach(() => window.history.replaceState(null, '', '/app/unanswered'))
@@ -118,4 +121,18 @@ test('the sidebar count drops on dismiss and returns on restore, and Restore bri
   await vi.waitFor(() => expect(screen.queryByText('Refund window?')).toBeNull()) // gone from the dismissed list
   await user.selectOptions(screen.getByRole('combobox', { name: 'Show' }), 'open')
   expect(await screen.findByText('Refund window?')).toBeTruthy()
+})
+
+test('a failed dismiss shows an error and does not refresh the lists or the sidebar count', async () => {
+  const api = stubApi([row('uq_1', 'Refund window?', 'not_in_documents')], true)
+  const user = userEvent.setup()
+  render(<App />)
+  expect((await screen.findAllByRole('link', { name: 'Unanswered (1)' })).length).toBeGreaterThan(0)
+  const before = api.lists.n
+
+  await user.click(screen.getByRole('button', { name: 'Dismiss: Refund window?' }))
+
+  expect(await screen.findByText("Couldn't update that question. Try again.")).toBeTruthy()
+  expect(api.lists.n).toBe(before)
+  expect(screen.getByText('Refund window?')).toBeTruthy()
 })

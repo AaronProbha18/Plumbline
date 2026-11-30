@@ -1,6 +1,6 @@
 ## Checks Run
 
-All run in this session from the repo on branch `feat/60-dismiss-unanswered` at 7f179aa, except where marked.
+All run in this session on branch `feat/60-dismiss-unanswered`, except where marked. Backend and datamodel checks ran before the last two commits, which change no backend or datamodel file. Frontend checks were re-run after the sidebar-count fix and the failure-path test.
 
 | Command | Result |
 | --- | --- |
@@ -9,7 +9,7 @@ All run in this session from the repo on branch `feat/60-dismiss-unanswered` at 
 | `uv run python -m pytest -q` (backend/; `uv run pytest` hit a uv trampoline error on this machine, so the module form was used) | 292 passed, 1 skipped |
 | `npm run lint` (frontend/) | oxlint clean |
 | `npm run build` (frontend/) | built, chunk-size advisory only |
-| `npm test` (frontend/) | 346 passed (45 files) |
+| `npm test` (frontend/) | 347 passed (45 files); run from `D:\` (a lower-case drive letter makes vitest fail to find its suite) |
 | `PYTHONPATH=tools uv run --active python tools/validate.py --model models/plumbline` (datamodel/; `make` is not installed) | 1 domains, 6 tables, 0 errors |
 | `uv run python -m pytest -q -rs` (datamodel/) | 46 passed, 4 skipped (Postgres/psql-gated drift and DDL tests) |
 | `openspec validate dismiss-unanswered` | valid |
