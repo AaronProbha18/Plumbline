@@ -52,7 +52,7 @@ function DismissControl({ item, onDismiss }: { item: UnansweredItem; onDismiss: 
         aria-label={`Dismiss: ${item.question}`}
         aria-haspopup={ask ? 'dialog' : undefined}
         onClick={() => (ask ? setAsking(true) : onDismiss(item, {}))}
-        className="min-h-9 px-3"
+        className="min-h-9 px-3 hover:border-destructive hover:bg-destructive/10"
       >
         <XIcon aria-hidden="true" className="size-3.5 shrink-0" />
         Dismiss
@@ -210,7 +210,7 @@ export function UnansweredView({ items, message, days, onDays, onDismiss, dismis
                   </p>
                 </div>
                 {dismissed ? (
-                  <Button type="button" variant="outline" aria-label={`Restore: ${item.question}`} onClick={() => onRestore(item.id)} className="min-h-9 px-3">
+                  <Button type="button" variant="outline" aria-label={`Restore: ${item.question}`} onClick={() => onRestore(item.id)} className="min-h-9 px-3 hover:border-success hover:bg-success/10">
                     <Undo2Icon aria-hidden="true" className="size-3.5 shrink-0" />
                     Restore
                   </Button>
