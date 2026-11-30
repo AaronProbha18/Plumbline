@@ -1,22 +1,21 @@
 ## Task
-2.2 Connectors uses `PageHeader` (its existing description) and `PageBody`; content keeps `max-w-6xl`, left-aligned. Existing tests still pass; add a test that the page renders through `PageHeader` with exactly one `h1`.
+2.3 Check all three pages below 768 px and at 1440 px: same title position, size and weight, 16 px / 40 px side padding, visible focus rings, 4.5:1 text contrast in light and dark. Record the result in `verification.md`.
 
 ## Scope
-- ConnectorsView wraps content in PageHeader + PageBody + inner `max-w-6xl space-y-6` div (no mx-auto).
+- Code inspection of the three pages' classes, the design-tokens contrast test, and a browser check if tooling exists. Write verification.md.
 ## Not in scope
-- Docs guide, verification.
+- Code changes (any defect found is reported, not fixed here).
 
 ## Files
 | File | Change |
 | --- | --- |
-| frontend/src/connectors/ConnectorsPage.tsx | use PageHeader/PageBody |
-| frontend/src/connectors/ConnectorsPage.test.tsx | add PageHeader test |
+| openspec/changes/consistent-page-layout/verification.md | new |
 
 ## Tests
-- One h1 and border-b via the static view.
+- Existing design-tokens test (contrast); no new tests.
 
 ## Checks to run
-- cd frontend: npm run lint && npm run build; npm test from D:\ path
+- grep of classes; npm test from D:\ path
 
 ## Risks / Questions
-- none
+- No browser tooling in this session: visual checks cannot be verified.
