@@ -7,8 +7,8 @@ import { filterDocuments, uploadAndRefresh } from './pageLogic'
 
 afterEach(() => vi.unstubAllGlobals())
 
-const alpha: DocumentSummary = { document_id: 'doc_1', title: 'Alpha', connector: 'pdf', created_at: '2026-01-02T00:00:00Z' }
-const beta: DocumentSummary = { document_id: 'doc_2', title: 'Beta', connector: 'docx', created_at: '2026-01-01T00:00:00Z' }
+const alpha: DocumentSummary = { document_id: 'doc_1', title: 'Alpha', connector: 'pdf', created_at: '2026-01-02T00:00:00Z', collections: [] }
+const beta: DocumentSummary = { document_id: 'doc_2', title: 'Beta', connector: 'docx', created_at: '2026-01-01T00:00:00Z', collections: [] }
 const noop = async () => {}
 
 describe('filterDocuments', () => {

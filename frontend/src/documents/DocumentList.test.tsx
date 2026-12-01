@@ -4,8 +4,8 @@ import type { DocumentSummary } from './api'
 import { DocumentList } from './DocumentList'
 
 const docs: DocumentSummary[] = [
-  { document_id: 'doc_B', title: 'Handbook', connector: 'docx', created_at: '2026-11-02T10:00:00Z' },
-  { document_id: 'doc_A', title: 'Returns', connector: 'pdf', created_at: '2026-11-01T10:00:00Z' },
+  { document_id: 'doc_B', title: 'Handbook', connector: 'docx', created_at: '2026-11-02T10:00:00Z', collections: [] },
+  { document_id: 'doc_A', title: 'Returns', connector: 'pdf', created_at: '2026-11-01T10:00:00Z', collections: [] },
 ]
 
 const render = (documents: DocumentSummary[]) =>

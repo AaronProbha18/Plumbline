@@ -6,7 +6,7 @@ import type { Target } from './chatTarget'
 import type { Page } from './route'
 import { AppShell } from './AppShell'
 
-const doc = { document_id: 'doc_1', title: 'a.md', connector: 'markdown', created_at: '2026-01-01' }
+const doc = { document_id: 'doc_1', title: 'a.md', connector: 'markdown', created_at: '2026-01-01', collections: [] }
 const documents = { documents: [doc], loaded: true, message: '', refresh: () => {}, remove: async () => {} }
 const render = (
   page: Page,
