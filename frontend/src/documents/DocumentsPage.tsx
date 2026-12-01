@@ -106,17 +106,27 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
           />
         </div>
         <div className="min-w-0 max-w-[44rem] flex-1">
-          <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
-            Upload a PDF or Word document{' '}
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".pdf,.docx"
-              onChange={onUpload}
-              disabled={busy}
-              className="rounded-md text-sm text-muted-foreground file:me-3 file:rounded-md file:border file:border-border file:bg-background file:px-3 file:py-1 file:text-sm file:font-medium file:text-foreground hover:file:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
-            />
-          </label>
+          <div className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-border bg-muted/40 px-4 py-6 text-center">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-muted-foreground">
+              <path d="M12 16V4M6 10l6-6 6 6M5 20h14" />
+            </svg>
+            <label className="flex flex-col items-center gap-1 text-sm font-semibold">
+              Upload a PDF or Word document{' '}
+              <input
+                ref={fileInput}
+                aria-label="Upload a PDF or Word document"
+                type="file"
+                accept=".pdf,.docx"
+                onChange={onUpload}
+                disabled={busy}
+                className="peer sr-only focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              />
+              <span className="mt-1 inline-flex min-h-9 cursor-pointer items-center rounded-md border border-border bg-background px-3 text-sm font-medium hover:bg-muted peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-default peer-disabled:opacity-50">
+                Browse files
+              </span>
+            </label>
+            <p className="text-sm text-muted-foreground">PDF or DOCX. Plumbline answers only from indexed documents.</p>
+          </div>
           <p
             role="status"
             aria-live="polite"

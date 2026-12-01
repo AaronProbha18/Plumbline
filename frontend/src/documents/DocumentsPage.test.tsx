@@ -90,13 +90,14 @@ describe('DocumentsPage', () => {
     const input = render([alpha]).match(/<input\b[^>]*type="file"[^>]*>/)![0]
 
     expect(input).toContain('focus-visible:outline-2')
+    expect(render([alpha])).toContain('peer-focus-visible:outline-2') // the visible Browse files button shows the focus
     expect(input).not.toMatch(/tabindex="-1"|aria-disabled|\sdisabled=/)
   })
 
   it('names every control and has a status region', () => {
     const html = render([alpha])
 
-    expect(html).toMatch(/<label[^>]*>Upload a PDF or Word document\s*<input type="file" accept="\.pdf,\.docx"/)
+    expect(html).toMatch(/<label[^>]*>Upload a PDF or Word document\s*<input[^>]*aria-label="Upload a PDF or Word document"[^>]*type="file" accept="\.pdf,\.docx"/)
     expect(html).toMatch(/Search\s*<input[^>]*type="search"/)
     expect(html).toMatch(/Type\s*<select/)
     expect(html).toContain('role="status"')
