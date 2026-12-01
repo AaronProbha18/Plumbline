@@ -73,3 +73,50 @@ def delete(conn: psycopg.Connection, public_id: str) -> bool:
     """Delete the collection; its documents stay."""
     cur = conn.execute("DELETE FROM collections WHERE public_id = %s", (public_id,))
     return cur.rowcount == 1
+
+
+def add_document(conn: psycopg.Connection, public_id: str, document_id: str) -> bool:
+    """Put the document in the collection (idempotent); False if either is unknown."""
+    cur = conn.execute(
+        "INSERT INTO document_collections (document_id, collection_id)"
+        " SELECT d.id, c.id FROM documents d, collections c"
+        " WHERE d.public_id = %s AND c.public_id = %s"
+        " ON CONFLICT DO NOTHING",
+        (document_id, public_id),
+    )
+    return cur.rowcount == 1 or _both_exist(conn, public_id, document_id)
+
+
+def remove_document(conn: psycopg.Connection, public_id: str, document_id: str) -> bool:
+    """Take the document out of the collection (idempotent); False if either is unknown."""
+    conn.execute(
+        "DELETE FROM document_collections dc USING documents d, collections c"
+        " WHERE dc.document_id = d.id AND dc.collection_id = c.id"
+        " AND d.public_id = %s AND c.public_id = %s",
+        (document_id, public_id),
+    )
+    return _both_exist(conn, public_id, document_id)
+
+
+def _both_exist(conn: psycopg.Connection, public_id: str, document_id: str) -> bool:
+    return (
+        conn.execute(
+            "SELECT (SELECT count(*) FROM collections WHERE public_id = %s)"
+            " + (SELECT count(*) FROM documents WHERE public_id = %s)",
+            (public_id, document_id),
+        ).fetchone()[0]
+        == 2
+    )
+
+
+def of_documents(conn: psycopg.Connection) -> dict[str, list[dict]]:
+    """Each document's collections, by document public id, ordered by name."""
+    out: dict[str, list[dict]] = {}
+    for doc, col, name in conn.execute(
+        "SELECT d.public_id, c.public_id, c.name FROM document_collections dc"
+        " JOIN documents d ON d.id = dc.document_id"
+        " JOIN collections c ON c.id = dc.collection_id"
+        " ORDER BY lower(c.name), c.id"
+    ).fetchall():
+        out.setdefault(doc, []).append({"id": col, "name": name})
+    return out

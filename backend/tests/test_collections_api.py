@@ -121,3 +121,61 @@ def test_delete_removes_the_collection_but_not_its_documents(client, db):
     assert client.get("/collections").json() == []
     assert db.execute("SELECT count(*) FROM documents").fetchone() == (1,)
     assert client.delete(f"/collections/{cid}").status_code == 404
+
+
+def _upload_ids(db):
+    ids = []
+    for h in "ab":
+        db.execute(
+            "INSERT INTO documents (public_id, content_hash, title, filename,"
+            " connector) VALUES (%s, repeat(%s, 64), %s, 'f.pdf', 'pdf')",
+            (f"doc_{h}", h, f"T{h}"),
+        )
+        ids.append(f"doc_{h}")
+    return ids
+
+
+def test_membership_is_idempotent_and_shows_on_documents(client, db):
+    doc, other = _upload_ids(db)
+    hr = _create(client, "HR Policies")
+    onboarding = _create(client, "Onboarding")
+
+    for _ in range(2):
+        assert client.put(f"/collections/{hr}/documents/{doc}").status_code == 204
+    assert client.put(f"/collections/{onboarding}/documents/{doc}").status_code == 204
+
+    listed = {
+        d["document_id"]: d["collections"] for d in client.get("/documents").json()
+    }
+    assert [c["name"] for c in listed[doc]] == ["HR Policies", "Onboarding"]
+    assert listed[other] == []
+    counts = {c["name"]: c["document_count"] for c in client.get("/collections").json()}
+    assert counts == {"HR Policies": 1, "Onboarding": 1}
+
+    for _ in range(2):
+        assert client.delete(f"/collections/{hr}/documents/{doc}").status_code == 204
+    after = {
+        d["document_id"]: d["collections"] for d in client.get("/documents").json()
+    }
+    assert after[doc] == [{"id": onboarding, "name": "Onboarding"}]
+
+
+def test_membership_404_for_either_unknown_id(client, db):
+    (doc, _) = _upload_ids(db)
+    cid = _create(client, "HR")
+
+    for method in (client.put, client.delete):
+        assert method(f"/collections/col_nope/documents/{doc}").status_code == 404
+        assert method(f"/collections/{cid}/documents/doc_nope").status_code == 404
+
+
+def test_counts_drop_when_a_document_is_deleted(client, db):
+    doc, other = _upload_ids(db)
+    cid = _create(client, "HR")
+    client.put(f"/collections/{cid}/documents/{doc}")
+    client.put(f"/collections/{cid}/documents/{other}")
+    assert client.get("/collections").json()[0]["document_count"] == 2
+
+    assert client.delete(f"/documents/{doc}").status_code == 204
+
+    assert client.get("/collections").json()[0]["document_count"] == 1

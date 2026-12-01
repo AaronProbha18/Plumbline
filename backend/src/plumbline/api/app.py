@@ -203,8 +203,15 @@ def list_documents(conn: Conn) -> list[dict]:
         "SELECT public_id, title, connector, created_at FROM documents"
         " ORDER BY created_at DESC, id DESC"
     ).fetchall()
+    member_of = collections.of_documents(conn)
     return [
-        {"document_id": r[0], "title": r[1], "connector": r[2], "created_at": r[3]}
+        {
+            "document_id": r[0],
+            "title": r[1],
+            "connector": r[2],
+            "created_at": r[3],
+            "collections": member_of.get(r[0], []),
+        }
         for r in rows
     ]
 
@@ -332,6 +339,22 @@ def rename_collection(
 def delete_collection(collection_id: str, conn: Conn) -> Response:
     if not collections.delete(conn, collection_id):
         raise HTTPException(404, "Collection not found")
+    return Response(status_code=204)
+
+
+@app.put("/collections/{collection_id}/documents/{document_id}", status_code=204)
+def add_to_collection(collection_id: str, document_id: str, conn: Conn) -> Response:
+    if not collections.add_document(conn, collection_id, document_id):
+        raise HTTPException(404, "Not found")
+    return Response(status_code=204)
+
+
+@app.delete("/collections/{collection_id}/documents/{document_id}", status_code=204)
+def remove_from_collection(
+    collection_id: str, document_id: str, conn: Conn
+) -> Response:
+    if not collections.remove_document(conn, collection_id, document_id):
+        raise HTTPException(404, "Not found")
     return Response(status_code=204)
 
 

@@ -6,7 +6,7 @@
 ## 2. API
 
 - [x] 2.1 `collections.py` and `GET`/`POST`/`PATCH`/`DELETE /collections`: counts, name trimming and length (422), duplicate ignoring case (409), unknown id (404). Tests for each.
-- [ ] 2.2 `PUT`/`DELETE /collections/{id}/documents/{document_id}` (idempotent, 404 for either unknown id) and `collections` on each `GET /documents` item. Tests, including counts after a document delete.
+- [x] 2.2 `PUT`/`DELETE /collections/{id}/documents/{document_id}` (idempotent, 404 for either unknown id) and `collections` on each `GET /documents` item. Tests, including counts after a document delete.
 - [ ] 2.3 `POST /documents` optional `collection_id`: 404 before ingestion when unknown; the new or already-indexed document joins it. Tests for created and duplicate uploads; samples stay Unsorted.
 
 ## 3. Frontend
