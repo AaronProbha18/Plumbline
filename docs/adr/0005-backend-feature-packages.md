@@ -12,7 +12,7 @@ The backend is a flat package of about 28 modules. As features land, the
 same strains repeat:
 
 - `api/app.py` holds every route, the model caches and the SSE helpers, so
-  every feature edits one file.
+  each new feature adds routes to the same file.
 - `new_public_id` lives in `ingestion.py` and is imported by unrelated
   features, and features call each other's internals, so the dependency
   graph has no direction.
@@ -82,7 +82,7 @@ introduces.
 ## Alternatives
 
 - Keep the flat layout: merge conflicts and an undirected dependency graph
-  grow with every feature.
+  grow with each new feature.
 - Merge `chat` and `conversations` into one package: simpler now, but
   `chat` becomes the largest package. Kept separate: chat runs a turn,
   conversations stores and lists them.
