@@ -104,3 +104,18 @@ test('the panel buttons are reachable by keyboard', async () => {
   expect(hr.getAttribute('aria-current')).toBe('true')
   expect(screen.getByText('No documents match.')).toBeTruthy()
 })
+
+test('the type filter shows counts, marks the pressed button and filters the list', async () => {
+  stubApi([doc('doc_1', 'Sample Policy'), { ...doc('doc_2', 'Old Notes'), connector: 'docx' }])
+  const user = userEvent.setup()
+  render(<App />)
+  const group = await screen.findByRole('group', { name: 'Filter by type' })
+  expect(within(group).getByRole('button', { name: 'All 2' }).getAttribute('aria-pressed')).toBe('true')
+
+  await user.click(within(group).getByRole('button', { name: 'Word 1' }))
+
+  expect(within(group).getByRole('button', { name: 'Word 1' }).getAttribute('aria-pressed')).toBe('true')
+  expect(within(group).getByRole('button', { name: 'All 2' }).getAttribute('aria-pressed')).toBe('false')
+  expect(screen.getByText('Old Notes')).toBeTruthy()
+  expect(screen.queryByText('Sample Policy')).toBeNull()
+})

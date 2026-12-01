@@ -13,6 +13,11 @@ import { DocumentList } from './DocumentList'
 import { type TypeFilter, description, filterBySelection, filterDocuments, uploadAndRefresh } from './pageLogic'
 
 const FAILED: UploadOutcome['kind'][] = ['unsupported', 'unreadable', 'error']
+const TYPES: [TypeFilter, string][] = [
+  ['all', 'All'],
+  ['pdf', 'PDF'],
+  ['docx', 'Word'],
+]
 const field =
   'rounded-md border border-border bg-background px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
@@ -135,19 +140,31 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
             {busy ? 'Uploading…' : (outcome?.message ?? '')}
           </p>
 
-          <div className="my-4 flex flex-wrap gap-4">
-            <label className="flex items-center gap-2 text-sm font-medium">
-              Search
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} className={field} />
+          <div className="my-4 flex flex-wrap items-center gap-3">
+            <label className="relative flex min-w-56 flex-1 items-center">
+              <span className="sr-only">Search</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="pointer-events-none absolute start-3 text-muted-foreground">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.5-3.5" />
+              </svg>
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search documents" className={`${field} w-full ps-9`} />
             </label>
-            <label className="flex items-center gap-2 text-sm font-medium">
-              Type
-              <select value={type} onChange={(e) => setType(e.target.value as TypeFilter)} className={field}>
-                <option value="all">All</option>
-                <option value="pdf">PDF</option>
-                <option value="docx">Word</option>
-              </select>
-            </label>
+            <div role="group" aria-label="Filter by type" className="inline-flex rounded-lg border border-border p-0.5">
+              {TYPES.map(([value, name]) => {
+                const count = value === 'all' ? documents.length : documents.filter((d) => d.connector === value).length
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={type === value}
+                    onClick={() => setType(value)}
+                    className={`min-h-8 rounded-md px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${type === value ? 'bg-muted font-semibold text-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                  >
+                    {name} {count}
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
           {documents.length > 0 && shown.length === 0 ? (

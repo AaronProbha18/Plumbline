@@ -98,8 +98,9 @@ describe('DocumentsPage', () => {
     const html = render([alpha])
 
     expect(html).toMatch(/<label[^>]*>Upload a PDF or Word document\s*<input[^>]*aria-label="Upload a PDF or Word document"[^>]*type="file" accept="\.pdf,\.docx"/)
-    expect(html).toMatch(/Search\s*<input[^>]*type="search"/)
-    expect(html).toMatch(/Type\s*<select/)
+    expect(html).toMatch(/Search<\/span>[\s\S]*<input[^>]*type="search"/)
+    expect(html).toContain('role="group" aria-label="Filter by type"')
+    expect(html).toMatch(/aria-pressed="true"[^>]*>All(<!-- --> )? ?(<!-- -->)?1</)
     expect(html).toContain('role="status"')
     expect(html).toContain('aria-live="polite"')
   })
