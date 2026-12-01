@@ -72,6 +72,18 @@ describe('design tokens', () => {
     expect(stray).toEqual([])
   })
 
+  it('measures every text colour the collections panel, chips and menus use', () => {
+    const files = ['collections/CollectionsPanel.tsx', 'collections/CollectionActions.tsx', 'collections/NewCollectionDialog.tsx', 'collections/RowMenu.tsx', 'documents/DocumentList.tsx']
+    const colours = new Set(
+      files.flatMap((f) => [...readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf-8').matchAll(/\btext-([a-z-]+)\b/g)].map((m) => m[1])),
+    )
+    for (const c of [...colours].filter((c) => !/^(xs|sm|base|lg|xl|start|\d+xl)$/.test(c)))
+      expect(PAIRS.map(([t]) => t), `text-${c} is not measured`).toContain(`--${c}`)
+    // active panel item and chips (foreground or muted-foreground on muted), menu item hover, menu, errors
+    for (const pair of [['--foreground', '--muted'], ['--muted-foreground', '--muted'], ['--accent-foreground', '--accent'], ['--popover-foreground', '--popover'], ['--destructive', '--background']])
+      expect(PAIRS).toContainEqual(pair)
+  })
+
   it.each([
     ['light', light],
     ['dark', dark],
