@@ -21,6 +21,9 @@ class DismissRequest(BaseModel):
 LIMIT = 100
 
 _KEY = r"lower(regexp_replace(btrim(a.question), '\s+', ' ', 'g'))"
+# A refusal inside a scope says nothing about missing documents; a thumbs-down still counts.
+_REFUSED = "(a.abstained AND a.scope IS NULL)"
+_EVENT = f"({_REFUSED} OR f.rating = 'down')"
 
 
 def ensure_row(conn: psycopg.Connection, answer_public_id: str) -> None:
@@ -35,9 +38,9 @@ def ensure_row(conn: psycopg.Connection, answer_public_id: str) -> None:
 
 _QUERY = f"""
 WITH ev AS (
-  SELECT a.id, {_KEY} AS key, a.question, a.created_at, a.abstained, f.reason
+  SELECT a.id, {_KEY} AS key, a.question, a.created_at, {_REFUSED} AS abstained, f.reason
   FROM answers a LEFT JOIN feedback f ON f.answer_id = a.id
-  WHERE (a.abstained OR f.rating = 'down')
+  WHERE {_EVENT}
     AND (%(days)s::int IS NULL
          OR a.created_at >= now() - make_interval(days => %(days)s::int))
 ), latest AS (
@@ -106,8 +109,8 @@ def dismiss(conn: psycopg.Connection, public_id: str, req: DismissRequest) -> bo
         return False
     (abstained,) = conn.execute(
         f"""
-        SELECT a.abstained FROM answers a LEFT JOIN feedback f ON f.answer_id = a.id
-        WHERE {_KEY} = %s AND (a.abstained OR f.rating = 'down')
+        SELECT {_REFUSED} FROM answers a LEFT JOIN feedback f ON f.answer_id = a.id
+        WHERE {_KEY} = %s AND {_EVENT}
         ORDER BY a.created_at DESC, a.id DESC LIMIT 1
         """,
         row,
@@ -153,7 +156,7 @@ def recheck(
     latest = conn.execute(
         f"""
         SELECT a.question FROM answers a LEFT JOIN feedback f ON f.answer_id = a.id
-        WHERE {_KEY} = %s AND (a.abstained OR f.rating = 'down')
+        WHERE {_KEY} = %s AND {_EVENT}
         ORDER BY a.created_at DESC, a.id DESC LIMIT 1
         """,
         row,
