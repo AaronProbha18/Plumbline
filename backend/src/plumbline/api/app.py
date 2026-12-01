@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Annotated
 
 import psycopg
-from fastapi import Depends, FastAPI, HTTPException, Response, UploadFile
+from fastapi import Depends, FastAPI, Form, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
@@ -162,7 +162,10 @@ def upload_document(
     conn: Conn,
     connectors: Annotated[dict[str, FileConnector], Depends(get_connectors)],
     embeddings: Annotated[object, Depends(get_embeddings)],
+    collection_id: Annotated[str | None, Form()] = None,
 ) -> dict:
+    if collection_id and not collections.exists(conn, collection_id):
+        raise HTTPException(404, "Collection not found")
     try:
         result = ingest(
             conn, file.file.read(), file.filename or "", connectors, embeddings
@@ -171,6 +174,8 @@ def upload_document(
         raise HTTPException(415, str(exc)) from exc
     except ParseError as exc:
         raise HTTPException(422, str(exc)) from exc
+    if collection_id:
+        collections.add_document(conn, collection_id, result.document_id)
     if not result.created:
         response.status_code = 200
     return asdict(result)

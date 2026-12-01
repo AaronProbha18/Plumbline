@@ -75,6 +75,15 @@ def delete(conn: psycopg.Connection, public_id: str) -> bool:
     return cur.rowcount == 1
 
 
+def exists(conn: psycopg.Connection, public_id: str) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM collections WHERE public_id = %s", (public_id,)
+        ).fetchone()
+        is not None
+    )
+
+
 def add_document(conn: psycopg.Connection, public_id: str, document_id: str) -> bool:
     """Put the document in the collection (idempotent); False if either is unknown."""
     cur = conn.execute(

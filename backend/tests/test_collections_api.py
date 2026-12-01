@@ -1,10 +1,17 @@
+from pathlib import Path
+
 import psycopg
 import pytest
+from fake_embeddings import FakeEmbeddings
 from fastapi.testclient import TestClient
 
-from plumbline.api.app import app, get_conn
+from plumbline.api.app import app, get_conn, get_embeddings
 
 pytestmark = pytest.mark.db
+
+PDF = (
+    Path(__file__).parents[2] / "evals/connectors/pdf/corpus/returns-policy.pdf"
+).read_bytes()
 
 
 @pytest.fixture
@@ -21,6 +28,7 @@ def client(db, database_url):
             yield c
 
     app.dependency_overrides[get_conn] = conn
+    app.dependency_overrides[get_embeddings] = FakeEmbeddings
     yield TestClient(app, raise_server_exceptions=False)
     app.dependency_overrides.clear()
 
@@ -179,3 +187,53 @@ def test_counts_drop_when_a_document_is_deleted(client, db):
     assert client.delete(f"/documents/{doc}").status_code == 204
 
     assert client.get("/collections").json()[0]["document_count"] == 1
+
+
+def test_upload_into_a_collection_joins_it(client):
+    cid = _create(client, "HR")
+
+    r = client.post(
+        "/documents",
+        files={"file": ("a.pdf", PDF)},
+        data={"collection_id": cid},
+    )
+
+    assert r.status_code == 201
+    docs = client.get("/documents").json()
+    assert docs[0]["collections"] == [{"id": cid, "name": "HR"}]
+    assert client.get("/collections").json()[0]["document_count"] == 1
+
+
+def test_duplicate_upload_adds_the_existing_document(client):
+    first = client.post("/documents", files={"file": ("a.pdf", PDF)}).json()
+    cid = _create(client, "HR")
+
+    r = client.post(
+        "/documents",
+        files={"file": ("again.pdf", PDF)},
+        data={"collection_id": cid},
+    )
+
+    assert r.status_code == 200 and r.json()["document_id"] == first["document_id"]
+    assert client.get("/collections").json()[0]["document_count"] == 1
+
+
+def test_unknown_collection_is_404_before_ingestion(client, db):
+    r = client.post(
+        "/documents",
+        files={"file": ("a.pdf", PDF)},
+        data={"collection_id": "col_nope"},
+    )
+
+    assert r.status_code == 404
+    assert db.execute("SELECT count(*) FROM documents").fetchone() == (0,)
+
+
+def test_samples_stay_unsorted(client, tmp_path, monkeypatch):
+    _create(client, "HR")
+    (tmp_path / "returns-policy.pdf").write_bytes(PDF)
+    monkeypatch.setenv("PLUMBLINE_SAMPLES_DIR", str(tmp_path))
+
+    assert client.post("/documents/samples").status_code == 200
+
+    assert [d["collections"] for d in client.get("/documents").json()] == [[]]
