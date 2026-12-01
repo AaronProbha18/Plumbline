@@ -26,7 +26,7 @@ skill orchestrates; the work happens in `rag-plan`, `rag-execute`,
      None, plus a "chore" triage comment on the issue, means the chore
      path (below). Anything else: stop and ask.
    - Sync and branch: `git fetch origin`, then
-     `git switch -c <feat|fix|chore>/<N>-<slug> origin/main`, with the type
+     `git switch -c <feat|fix|chore|refactor>/<N>-<slug> origin/main`, with the type
      from the issue's `type:*` label. If the branch exists (locally or on
      `origin`, as triage leaves it), switch to it and continue where the
      tasks left off. One branch per issue: never a second one.

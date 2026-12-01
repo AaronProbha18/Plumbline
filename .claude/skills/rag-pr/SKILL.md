@@ -28,7 +28,7 @@ closes it and says how each acceptance criterion was met.
      or "not covered" and why.
    - Tick only checklist items that are actually true; leave the rest
      unticked with a note.
-   - Title: `<type>: <issue title> (#<N>)`.
+   - Title: `<type>: <issue title> (#<N>)` (`<type>` is feat, fix, chore, docs or refactor).
 3. **Show** the title and body to the user and wait for approval or edits.
 4. **Create or update** on approval:
    `git push -u origin HEAD`. If triage already opened a draft PR from this
