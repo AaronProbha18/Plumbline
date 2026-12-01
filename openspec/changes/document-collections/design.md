@@ -56,16 +56,19 @@ CREATE TABLE collections (
 CREATE UNIQUE INDEX collections_name_lower ON collections (lower(name));
 
 CREATE TABLE document_collections (
+  id            bigserial PRIMARY KEY,
   document_id   bigint NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
   collection_id bigint NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
-  PRIMARY KEY (document_id, collection_id)
+  UNIQUE (document_id, collection_id)
 );
 CREATE INDEX document_collections_collection ON document_collections (collection_id);
 ```
+
+The datamodel toolkit gains expression-index support (task 1.1); the mirror declares `collections_name_lower` through it.
 
 Migration `0006`; mirrored in `datamodel/models/plumbline/domains/rag/tables/` (ADR 0004).
 
 ## Risks / Open Questions
 
 - Collection names are free text typed by people; classify them with OQ-ANSWERS-001's free-text question. No separate rule.
-- UNVERIFIED - confirm by reading `datamodel/models/plumbline` existing tables: whether the mirror format supports a composite primary key without a `public_id` (the join table has none). If not, add a surrogate `id`.
+- Resolved: the mirror has no composite primary key, so the join table uses a surrogate `id` plus a unique pair. The mirror cannot express `lower(name)`, so task 1.1 extends it.

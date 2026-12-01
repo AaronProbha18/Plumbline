@@ -1,6 +1,7 @@
 ## 1. Storage
 
-- [ ] 1.1 Alembic revision `0006` creates `collections` and `document_collections`; add both tables to `datamodel/models/plumbline/domains/rag/tables/` in the same task (ADR 0004). Test upgrade, downgrade, the case-insensitive unique name, and both cascades.
+- [ ] 1.1 Datamodel toolkit: add an optional expression to `Index` in `datamodel/tools/schema.py`; `validate.py` accepts it and `ddl.py` emits a safe index name and `(<expr>)` (`drift.py` already compares `pg_get_indexdef`). Add a datamodel test for validate plus DDL of a `lower(name)` unique index.
+- [ ] 1.2 Alembic revision `0006` creates `collections` and `document_collections` (surrogate `id` plus a unique pair); add both tables to `datamodel/models/plumbline/domains/rag/tables/` in the same task (ADR 0004). Test upgrade, downgrade, the case-insensitive unique name, and both cascades.
 
 ## 2. API
 
