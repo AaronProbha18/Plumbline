@@ -3,6 +3,7 @@ import { AssistantRuntimeProvider, AuiConfig, Suggestions, useLocalRuntime } fro
 import { Thread } from '@/components/assistant-ui/elements/thread.aui'
 import type { Turn } from '@/conversations/api'
 import { createChatAdapter, type Scope } from './adapter'
+import { ScopeContext } from './scopeContext'
 import { turnsToMessages } from './restore'
 
 // Welcome-screen suggestions: generic, so they fit any uploaded documents.
@@ -45,7 +46,9 @@ export function ChatPane({ samples = false, conversationId, turns, scope = null,
   const runtime = useLocalRuntime(adapter, { initialMessages })
   return (
     <AssistantRuntimeProvider runtime={runtime} config={samples ? sampleConfig : config}>
-      <Thread />
+      <ScopeContext.Provider value={scope}>
+        <Thread />
+      </ScopeContext.Provider>
     </AssistantRuntimeProvider>
   )
 }

@@ -31,6 +31,7 @@ import type { FC } from "react";
 import { type Citation } from "@/chat/adapter";
 import { AddedToUnanswered } from "@/chat/AddedToUnanswered";
 import { Citations } from "@/chat/Citations";
+import { ScopeChip } from "@/chat/ScopeChip";
 import { FeedbackControls } from "@/feedback/FeedbackControls";
 
 const isNewChatView = (s: AssistantState) => s.thread.messages.length === 0;
@@ -165,6 +166,7 @@ const Composer: FC = () => {
         data-slot="aui_composer-shell"
         className="border-foreground/10 focus-within:border-foreground/25 flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color]"
       >
+        <ScopeChip />
         <ComposerPrimitive.Input
           placeholder="Ask a question about your documents"
           className="aui-composer-input caret-primary placeholder:text-muted-foreground max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-1 text-base leading-6 outline-none"

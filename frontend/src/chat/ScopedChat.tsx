@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import type { ConversationDetail } from '../conversations/api'
+import { useCollections } from '../collections/useCollections'
 import { ChatHeader } from './ChatHeader'
 import { ChatPane } from './ChatPane'
+import { ScopeMenu } from './ScopeMenu'
 
 type Props = {
   title: string
@@ -15,10 +17,13 @@ type Props = {
 
 /** Header plus chat, owning the chat's scope. Remounted (new `key`) for each chat, so a chat starts with its own scope. */
 export function ScopedChat({ title, documentCount, samples, saved, onConversation, onAnswer }: Props) {
-  const [scope] = useState(saved?.scope ?? null)
+  const [scope, setScope] = useState(saved?.scope ?? null)
+  const { collections } = useCollections()
   return (
     <div className="flex h-full flex-col">
-      <ChatHeader title={title} documentCount={documentCount} />
+      <ChatHeader title={title} documentCount={documentCount} scope={scope}>
+        <ScopeMenu collections={collections} scope={scope} onChange={setScope} />
+      </ChatHeader>
       <div className="min-h-0 flex-1">
         <ChatPane
           samples={samples}

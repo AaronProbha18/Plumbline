@@ -19,7 +19,7 @@
 ## 4. Frontend
 
 - [x] 4.1 Scope state in the chat: sent with each request, restored from a reopened conversation, `scope_empty` handled in `sse.ts` and the adapter. Tests.
-- [ ] 4.2 Scope dropdown in the chat header (All documents / Selected collections with checkboxes) and the composer chip. Tests, including keyboard open/close and announced choices.
+- [x] 4.2 Scope dropdown in the chat header (All documents / Selected collections with checkboxes) and the composer chip. Tests, including keyboard open/close and announced choices.
 - [ ] 4.3 "Searched: <names>" under scoped answers, and "Search all documents instead" on scoped refusals and the empty-scope message, re-asking as a new turn with All documents. Tests that the chat's scope is unchanged afterwards.
 
 ## 5. Eval and docs

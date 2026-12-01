@@ -15,6 +15,13 @@ describe('ChatHeader', () => {
     expect(render('t', 0)).toContain('Searching all 0 documents')
   })
 
+  it('names the scope instead of all documents', () => {
+    const html = renderToStaticMarkup(<ChatHeader title="t" documentCount={3} scope={[{ id: 'col_1', name: 'HR Policies' }]} />)
+
+    expect(html).toContain('Searching HR Policies')
+    expect(html).not.toContain('Searching all')
+  })
+
   it('escapes the title', () => {
     const html = render('<script>x</script>', 1)
 

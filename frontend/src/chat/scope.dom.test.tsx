@@ -19,6 +19,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const chatCalls = (m: ReturnType<typeof vi.fn>) => m.mock.calls.filter((c: any) => c[0] === '/chat') as any[]
+
 async function ask(detail?: ConversationDetail) {
   // jsdom has no ResizeObserver, which the thread viewport needs.
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
@@ -28,8 +30,8 @@ async function ask(detail?: ConversationDetail) {
   render(<ScopedChat title="t" documentCount={2} samples={false} saved={detail} onConversation={() => {}} />)
   await user.type(await screen.findByLabelText('Ask a question about your documents'), 'Leave policy?')
   await user.click(screen.getByRole('button', { name: 'Send message' }))
-  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
-  return JSON.parse((fetchMock.mock.calls[0] as any)[1].body)
+  await vi.waitFor(() => expect(chatCalls(fetchMock)).toHaveLength(1))
+  return JSON.parse(chatCalls(fetchMock)[0][1].body)
 }
 
 test('a reopened chat sends the scope it was saved with', async () => {
@@ -57,11 +59,11 @@ test('a new scope is sent from the next question on', async () => {
   }
 
   await ask('one?')
-  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+  await vi.waitFor(() => expect(chatCalls(fetchMock)).toHaveLength(1))
   rerender(pane([{ id: 'col_hr', name: 'HR' }]))
   await ask('two?')
-  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+  await vi.waitFor(() => expect(chatCalls(fetchMock)).toHaveLength(2))
 
-  const scopes = fetchMock.mock.calls.map((c: any) => JSON.parse(c[1].body).scope)
+  const scopes = chatCalls(fetchMock).map((c) => JSON.parse(c[1].body).scope)
   expect(scopes).toEqual([undefined, ['col_hr']])
 })
