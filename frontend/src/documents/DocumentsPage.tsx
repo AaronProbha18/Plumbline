@@ -2,10 +2,12 @@ import { AlertDialog } from '@base-ui/react/alert-dialog'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PageBody, PageHeader } from '../shell/PageHeader'
+import { CollectionsPanel, type Selection } from '../collections/CollectionsPanel'
+import { useCollections } from '../collections/useCollections'
 import type { UploadOutcome } from '../upload/api'
 import type { DocumentSummary } from './api'
 import { DocumentList } from './DocumentList'
-import { type TypeFilter, filterDocuments, uploadAndRefresh } from './pageLogic'
+import { type TypeFilter, filterBySelection, filterDocuments, uploadAndRefresh } from './pageLogic'
 
 const FAILED: UploadOutcome['kind'][] = ['unsupported', 'unreadable', 'error']
 const field =
@@ -18,13 +20,17 @@ type Props = {
   remove: (document: DocumentSummary) => Promise<void>
 }
 
-/** Documents page: upload, search by title, filter by type, list with delete + confirm. */
+/** Documents page: collections panel, upload, search by title, filter by type, list with delete + confirm. */
 export function DocumentsPage({ documents, message, refresh, remove }: Props) {
   const [query, setQuery] = useState('')
   const [type, setType] = useState<TypeFilter>('all')
   const [busy, setBusy] = useState(false)
   const [outcome, setOutcome] = useState<UploadOutcome | null>(null)
   const [pending, setPending] = useState<DocumentSummary | null>(null)
+  const { collections, message: collectionsMessage } = useCollections()
+  const [chosen, setChosen] = useState<Selection>('all')
+  // A collection that no longer exists falls back to everything.
+  const selected = collections.some((c) => c.id === chosen) || chosen === 'unsorted' ? chosen : 'all'
 
   async function onUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget
@@ -43,7 +49,7 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
     void remove(target)
   }
 
-  const shown = filterDocuments(documents, query, type)
+  const shown = filterDocuments(filterBySelection(documents, selected), query, type)
   const failed = !busy && outcome !== null && FAILED.includes(outcome.kind)
 
   return (
@@ -52,8 +58,15 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
         title="Documents"
         description={`${documents.length} ${documents.length === 1 ? 'document' : 'documents'}. Plumbline answers only from these.`}
       />
-      <PageBody>
-        <div className="max-w-[44rem]">
+      <PageBody className="flex flex-col gap-6 md:flex-row">
+        <CollectionsPanel
+          collections={collections}
+          total={documents.length}
+          unsorted={documents.filter((d) => d.collections.length === 0).length}
+          selected={selected}
+          onSelect={setChosen}
+        />
+        <div className="min-w-0 max-w-[44rem] flex-1">
           <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
             Upload a PDF or Word document{' '}
             <input
@@ -93,7 +106,7 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
             <DocumentList documents={shown} onDelete={setPending} />
           )}
           <p role="status" aria-live="polite" className="mt-2 min-h-5 text-sm text-destructive">
-            {message}
+            {message || collectionsMessage}
           </p>
 
           <AlertDialog.Root open={pending !== null} onOpenChange={(next) => !next && setPending(null)}>

@@ -1,4 +1,5 @@
 import { type UploadOutcome, uploadDocument } from '../upload/api'
+import type { Selection } from '../collections/CollectionsPanel'
 import type { DocumentSummary } from './api'
 
 export type TypeFilter = 'all' | 'pdf' | 'docx'
@@ -9,6 +10,13 @@ export function filterDocuments(documents: DocumentSummary[], query: string, typ
   return documents.filter(
     (d) => d.title.toLowerCase().includes(q) && (type === 'all' || d.connector === type),
   )
+}
+
+/** The documents in the selected collection, those in none for "unsorted", or all of them. */
+export function filterBySelection(documents: DocumentSummary[], selected: Selection): DocumentSummary[] {
+  if (selected === 'all') return documents
+  if (selected === 'unsorted') return documents.filter((d) => d.collections.length === 0)
+  return documents.filter((d) => d.collections.some((c) => c.id === selected))
 }
 
 /** Documents per connector name. */

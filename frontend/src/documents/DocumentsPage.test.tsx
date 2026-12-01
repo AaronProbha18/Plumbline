@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { UploadOutcome } from '../upload/api'
 import type { DocumentSummary } from './api'
 import { DocumentsPage } from './DocumentsPage'
-import { filterDocuments, uploadAndRefresh } from './pageLogic'
+import { filterBySelection, filterDocuments, uploadAndRefresh } from './pageLogic'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -27,6 +27,24 @@ describe('filterDocuments', () => {
   })
 })
 
+describe('filterBySelection', () => {
+  const hr = { id: 'col_hr', name: 'HR' }
+  const filed = { ...alpha, collections: [hr] }
+
+  it('returns everything for all', () => {
+    expect(filterBySelection([filed, beta], 'all')).toEqual([filed, beta])
+  })
+
+  it('returns only the documents in the collection', () => {
+    expect(filterBySelection([filed, beta], 'col_hr')).toEqual([filed])
+    expect(filterBySelection([filed, beta], 'col_other')).toEqual([])
+  })
+
+  it('returns only documents in no collection for unsorted', () => {
+    expect(filterBySelection([filed, beta], 'unsorted')).toEqual([beta])
+  })
+})
+
 describe('DocumentsPage', () => {
   const render = (documents: DocumentSummary[]) =>
     renderToStaticMarkup(<DocumentsPage documents={documents} message="" refresh={() => {}} remove={noop} />)
@@ -38,6 +56,15 @@ describe('DocumentsPage', () => {
     expect(html).toContain('border-b')
     expect(html).toContain('2 documents. Plumbline answers only from these.')
     expect(render([alpha])).toContain('1 document. Plumbline')
+  })
+
+  it('renders the collections panel with All documents and Unsorted', () => {
+    const html = render([alpha, beta])
+
+    expect(html).toContain('aria-label="Collections"')
+    expect(html).toMatch(/aria-current="true"[^>]*>.*All documents.*<span>2<\/span>/)
+    expect(html).toContain('Unsorted')
+    expect(html).toContain('Showing All documents')
   })
 
   it('lists documents newest first with type and delete buttons', () => {
