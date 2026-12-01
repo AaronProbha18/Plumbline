@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
-from plumbline import conversations, models, unanswered
+from plumbline import collections, conversations, models, unanswered
 from plumbline.config import check_legacy_env
 from plumbline.connectors import FileConnector, ParseError
 from plumbline.connectors.registry import load_connectors
@@ -292,6 +292,47 @@ class RenameRequest(BaseModel):
 @app.get("/conversations")
 def list_conversations(conn: Conn) -> list[dict]:
     return conversations.list_all(conn)
+
+
+class CollectionRequest(BaseModel):
+    name: str
+
+
+@app.get("/collections")
+def list_collections(conn: Conn) -> list[dict]:
+    return collections.list_all(conn)
+
+
+@app.post("/collections", status_code=201)
+def create_collection(request: CollectionRequest, conn: Conn) -> dict:
+    try:
+        return collections.create(conn, request.name)
+    except collections.InvalidName as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except collections.DuplicateName:
+        raise HTTPException(409, "A collection with this name exists") from None
+
+
+@app.patch("/collections/{collection_id}")
+def rename_collection(
+    collection_id: str, request: CollectionRequest, conn: Conn
+) -> dict:
+    try:
+        renamed = collections.rename(conn, collection_id, request.name)
+    except collections.InvalidName as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except collections.DuplicateName:
+        raise HTTPException(409, "A collection with this name exists") from None
+    if renamed is None:
+        raise HTTPException(404, "Collection not found")
+    return renamed
+
+
+@app.delete("/collections/{collection_id}", status_code=204)
+def delete_collection(collection_id: str, conn: Conn) -> Response:
+    if not collections.delete(conn, collection_id):
+        raise HTTPException(404, "Collection not found")
+    return Response(status_code=204)
 
 
 @app.get("/unanswered")
