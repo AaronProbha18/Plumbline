@@ -10,6 +10,7 @@ import type { Saved } from '../conversations/useConversation'
 import { UnansweredPage } from '../unanswered/UnansweredPage'
 import type { useQuality } from '../quality/useQuality'
 import type { Target } from './chatTarget'
+import type { ModelStatus } from './health'
 import type { Page } from './route'
 import { Sidebar } from './Sidebar'
 import { SidebarDrawer } from './SidebarDrawer'
@@ -28,6 +29,8 @@ type Props = {
   documents: ReturnType<typeof useDocuments>
   quality: ReturnType<typeof useQuality>
   chatModel?: string | null
+  modelStatus?: ModelStatus
+  onChatError?: () => void // a chat answer ended in an error event
 }
 
 /** Sidebar plus one page. The chat stays mounted (hidden) while Documents shows, so it survives navigation. */
@@ -45,6 +48,8 @@ export function AppShell({
   documents,
   quality,
   chatModel,
+  modelStatus,
+  onChatError,
 }: Props) {
   const count = documents.documents.length
   const [samples, setSamples] = useState(false)
@@ -66,11 +71,12 @@ export function AppShell({
           onNewChat={onNewChat}
           chats={chats}
           chatModel={chatModel}
+          modelStatus={modelStatus}
         />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="border-b border-border p-1 md:hidden">
-          <SidebarDrawer page={page} documentCount={count} unansweredCount={unansweredCount} onNewChat={onNewChat} chats={chats} chatModel={chatModel} />
+          <SidebarDrawer page={page} documentCount={count} unansweredCount={unansweredCount} onNewChat={onNewChat} chats={chats} chatModel={chatModel} modelStatus={modelStatus} />
         </div>
         {documents.loaded && (
           <div hidden={page !== 'chat' || firstRun} className="min-h-0 flex-1">
@@ -88,6 +94,7 @@ export function AppShell({
                     turns={saved.status === 'found' ? saved.conversation.turns : undefined}
                     onConversation={onConversation}
                     onAnswer={onAnswer}
+                    onError={onChatError}
                   />
                 </div>
               </div>

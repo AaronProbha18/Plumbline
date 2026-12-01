@@ -33,11 +33,12 @@ type ChatPaneProps = {
   onConversation?: (id: string) => void
   /** Called after every answer or refusal, once it is recorded. Captured on mount. */
   onAnswer?: () => void
+  onError?: () => void // the answer ended in an error event
 }
 
 /** The chat. The runtime lives here, so remounting it (a new `key`) starts an empty thread. */
-export function ChatPane({ samples = false, conversationId, turns, onConversation, onAnswer }: ChatPaneProps) {
-  const [adapter] = useState(() => createChatAdapter({ id: conversationId, onId: onConversation, onAnswer }))
+export function ChatPane({ samples = false, conversationId, turns, onConversation, onAnswer, onError }: ChatPaneProps) {
+  const [adapter] = useState(() => createChatAdapter({ id: conversationId, onId: onConversation, onAnswer, onError }))
   const initialMessages = useMemo(() => (turns ? turnsToMessages(turns) : undefined), [turns])
   const runtime = useLocalRuntime(adapter, { initialMessages })
   return (
