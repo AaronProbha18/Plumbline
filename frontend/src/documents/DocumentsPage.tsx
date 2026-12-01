@@ -7,7 +7,7 @@ import { CollectionActions } from '../collections/CollectionActions'
 import { CollectionsPanel, type Selection } from '../collections/CollectionsPanel'
 import { NewCollectionDialog } from '../collections/NewCollectionDialog'
 import { useCollections } from '../collections/useCollections'
-import type { UploadOutcome } from '../upload/api'
+import { type UploadOutcome, uploadDocument } from '../upload/api'
 import type { DocumentSummary } from './api'
 import { DocumentList } from './DocumentList'
 import { type TypeFilter, filterBySelection, filterDocuments, uploadAndRefresh } from './pageLogic'
@@ -42,7 +42,8 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
     const file = input.files?.[0]
     if (!file) return
     setBusy(true)
-    setOutcome(await uploadAndRefresh(file, refresh))
+    const inCollection = selected === 'all' || selected === 'unsorted' ? undefined : selected
+    setOutcome(await uploadAndRefresh(file, reloadBoth, uploadDocument, inCollection))
     setBusy(false)
     input.value = '' // allow re-uploading the same file
   }

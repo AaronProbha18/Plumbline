@@ -138,3 +138,59 @@ test('Rename and Delete are offered only for a real collection', async () => {
   expect(screen.queryByRole('button', { name: /^Rename/ })).toBeNull()
   expect(screen.queryByRole('button', { name: /^Delete HR/ })).toBeNull()
 })
+
+test('an upload with a collection selected sends collection_id and refreshes the list and counts', async () => {
+  const collections = [{ ...hr }]
+  const bodies: FormData[] = []
+  const docs = [leave]
+  stubApi(collections)
+  const inner = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const path = new URL(url, 'http://x').pathname
+    if ((init?.method ?? 'GET') === 'POST' && path === '/documents') {
+      bodies.push(init!.body as FormData)
+      collections[0].document_count = 2
+      docs.push({ ...leave, document_id: 'doc_2', title: 'Uploaded Guide' })
+      return json({ title: 'Uploaded Guide', chunks: 3 }, 201)
+    }
+    if ((init?.method ?? 'GET') === 'GET' && path === '/documents') return json(docs)
+    return inner(url, init)
+  })
+  const user = userEvent.setup()
+  render(<App />)
+  const panel = await screen.findByRole('navigation', { name: 'Collections' })
+  await user.click(within(panel).getByRole('button', { name: 'HR Policies, 1 document' }))
+
+  await user.upload(
+    screen.getByLabelText('Upload a PDF or Word document'),
+    new File(['%PDF-1.4 synthetic'], 'guide.pdf', { type: 'application/pdf' }),
+  )
+
+  expect(await screen.findByText('Uploaded Guide')).toBeTruthy()
+  expect(bodies[0].get('collection_id')).toBe('col_hr')
+  expect(await within(panel).findByRole('button', { name: 'HR Policies, 2 documents' })).toBeTruthy()
+})
+
+test('an upload with All documents selected sends no collection_id', async () => {
+  const bodies: FormData[] = []
+  stubApi([{ ...hr }])
+  const inner = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if ((init?.method ?? 'GET') === 'POST' && new URL(url, 'http://x').pathname === '/documents') {
+      bodies.push(init!.body as FormData)
+      return json({ title: 'X', chunks: 1 }, 201)
+    }
+    return inner(url, init)
+  })
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByRole('navigation', { name: 'Collections' })
+
+  await user.upload(
+    screen.getByLabelText('Upload a PDF or Word document'),
+    new File(['%PDF-1.4 synthetic'], 'guide.pdf', { type: 'application/pdf' }),
+  )
+
+  await screen.findByText(/Indexed "X"/)
+  expect(bodies[0].has('collection_id')).toBe(false)
+})

@@ -114,6 +114,22 @@ describe('uploadAndRefresh', () => {
     expect(refresh).not.toHaveBeenCalled()
   })
 
+  it('passes the collection to the upload and refreshes for an already-indexed file that joined it', async () => {
+    const refresh = vi.fn()
+    const upload = vi.fn(async () => outcome('already-indexed'))
+
+    await uploadAndRefresh(file, refresh, upload, 'col_A')
+
+    expect(upload).toHaveBeenCalledWith(file, 'col_A')
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not refresh for an already-indexed file when no collection was given', async () => {
+    const refresh = vi.fn()
+    await uploadAndRefresh(file, refresh, async () => outcome('already-indexed'), undefined)
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
   it('refreshes after a real 201 through fetch', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ title: 'A', chunks: 3 }, { status: 201 })))
     const refresh = vi.fn()

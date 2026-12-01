@@ -26,13 +26,15 @@ export function countByConnector(documents: DocumentSummary[]): Record<string, n
   return counts
 }
 
-/** Uploads one file and asks for a list refresh only when it was newly indexed. */
+/** Uploads one file (into `collectionId` when given) and asks for a refresh when the list or a count changed. */
 export async function uploadAndRefresh(
   file: File,
   refresh: () => void,
   upload: typeof uploadDocument = uploadDocument,
+  collectionId?: string,
 ): Promise<UploadOutcome> {
-  const outcome = await upload(file)
-  if (outcome.kind === 'indexed') refresh()
+  const outcome = await upload(file, collectionId)
+  // An already-indexed file is only news when it just joined the collection.
+  if (outcome.kind === 'indexed' || (collectionId && outcome.kind === 'already-indexed')) refresh()
   return outcome
 }
