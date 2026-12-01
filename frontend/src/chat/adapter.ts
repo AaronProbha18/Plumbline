@@ -44,8 +44,7 @@ export const createChatAdapter = (conversation: ConversationRef = {}): ChatModel
       } else if (event === 'error') {
         conversation.onError?.()
         throw new Error(data.message)
-      }
-      else if (event === 'done') {
+      } else if (event === 'done') {
         answerId = data.answer_id
         conversation.onAnswer?.()
         if (data.conversation_id && data.conversation_id !== conversation.id) {

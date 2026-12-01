@@ -61,6 +61,7 @@ def check_chat_model() -> tuple[str, str | None]:
     provider, _, name = llm.partition(":")
     try:
         return _ollama(name) if provider == "ollama" else _generate()
+    # Deliberate: any failure becomes the fixed reason; details go to the log only.
     except Exception:
         log.exception("chat model check failed")
         return "unavailable", FAILED
