@@ -15,6 +15,8 @@ COLUMNS = {
                              "dismissal_note", "resolved_at", "resolved_document_id",
                              "resolved_document_title", "last_rechecked_at", "created_at",
                              "updated_at"],
+    "collections": ["id", "public_id", "name", "created_at", "updated_at"],
+    "document_collections": ["id", "document_id", "collection_id"],
 }
 
 

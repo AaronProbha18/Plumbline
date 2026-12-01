@@ -310,3 +310,89 @@ def test_deleting_the_resolving_document_keeps_the_title(migrate, database_url):
         ).fetchone()
 
     assert row == (None, "Leave policy")
+
+
+def test_downgrade_0006_drops_collections(migrate, database_url):
+    migrate()
+    command.downgrade(Config(INI), "0005")
+
+    assert _query(
+        database_url,
+        "SELECT to_regclass('collections'), to_regclass('document_collections')",
+    ) == [(None, None)]
+    migrate()  # upgrades cleanly again
+
+
+@pytest.mark.parametrize(
+    "first, second",
+    [("HR Policies", "hr policies"), ("a", "A")],
+)
+def test_collection_name_is_unique_ignoring_case(migrate, database_url, first, second):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        conn.execute(
+            "INSERT INTO collections (public_id, name) VALUES ('col_a', %s)", (first,)
+        )
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            conn.execute(
+                "INSERT INTO collections (public_id, name) VALUES ('col_b', %s)",
+                (second,),
+            )
+
+
+@pytest.mark.parametrize(
+    "name, ok",
+    [("", False), (" x", False), ("x ", False), ("x" * 101, False), ("x" * 100, True)],
+)
+def test_collection_name_check(migrate, database_url, name, ok):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        insert = "INSERT INTO collections (public_id, name) VALUES ('col_x', %s)"
+        if ok:
+            conn.execute(insert, (name,))
+        else:
+            with pytest.raises(psycopg.errors.CheckViolation):
+                conn.execute(insert, (name,))
+
+
+def test_membership_cascades_from_both_sides(migrate, database_url):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        doc_ids = [
+            conn.execute(
+                "INSERT INTO documents (public_id, content_hash, title, filename,"
+                " connector) VALUES (%s, repeat(%s, 64), 't', 'f.pdf', 'pdf')"
+                " RETURNING id",
+                (f"doc_{h}", h),
+            ).fetchone()[0]
+            for h in "ab"
+        ]
+        col_ids = [
+            conn.execute(
+                "INSERT INTO collections (public_id, name) VALUES (%s, %s) RETURNING id",
+                (f"col_{n}", n),
+            ).fetchone()[0]
+            for n in "xy"
+        ]
+        for d, c in [(doc_ids[0], col_ids[0]), (doc_ids[1], col_ids[1])]:
+            conn.execute(
+                "INSERT INTO document_collections (document_id, collection_id)"
+                " VALUES (%s, %s)",
+                (d, c),
+            )
+        with pytest.raises(psycopg.errors.UniqueViolation), conn.transaction():
+            conn.execute(
+                "INSERT INTO document_collections (document_id, collection_id)"
+                " VALUES (%s, %s)",
+                (doc_ids[0], col_ids[0]),
+            )
+
+    with psycopg.connect(database_url) as conn:
+        conn.execute("DELETE FROM collections WHERE name = 'x'")  # keeps its document
+        (docs,) = conn.execute("SELECT count(*) FROM documents").fetchone()
+        conn.execute("DELETE FROM documents WHERE content_hash = repeat('b', 64)")
+        (members,) = conn.execute(
+            "SELECT count(*) FROM document_collections"
+        ).fetchone()
+
+    assert (docs, members) == (2, 0)

@@ -1,0 +1,16 @@
+table: collections
+domain: rag
+status: published
+public_id_prefix: col
+system_columns: [public_id, created_at, updated_at]
+description: A named group of documents. A document can be in any number of collections.
+columns:
+  - {name: name, type: text, description: "Name shown to the user: trimmed, 1 to 100 characters, unique ignoring case."}
+checks:
+  - {name: collections_name_check, expr: "char_length(name) BETWEEN 1 AND 100 AND name = btrim(name)"}
+indexes:
+  - {expr: "lower(name)", unique: true}
+open_questions:
+  - id: OQ-COLLECTIONS-001
+    owner: Business Tech Review
+    text: name is free text people type, so it shares OQ-ANSWERS-001 (personal details typed into free text; retention). No separate decision here.
