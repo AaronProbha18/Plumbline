@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { type Collection, type SaveResult, createCollection, deleteCollection, renameCollection } from './api'
 import { DELETE_FAILURE, SAVE_FAILURE, saveMessage } from './saveMessage'
 
-const field =
+export const field =
   'rounded-md border border-border bg-background px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
 type Props = {

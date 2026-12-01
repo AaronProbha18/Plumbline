@@ -2,6 +2,7 @@ import { Dialog } from '@base-ui/react/dialog'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { createCollection } from './api'
+import { field } from './CollectionActions'
 import { SAVE_FAILURE, saveMessage } from './saveMessage'
 
 type Props = {
@@ -51,7 +52,7 @@ export function NewCollectionDialog({ title, onClose, onCreate }: Props) {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 aria-invalid={error ? true : undefined}
-                className="rounded-md border border-border bg-background px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className={field}
               />
             </label>
             <p role="status" aria-live="polite" className="min-h-5 text-sm text-destructive">
