@@ -119,3 +119,26 @@ test('the type filter shows counts, marks the pressed button and filters the lis
   expect(screen.getByText('Old Notes')).toBeTruthy()
   expect(screen.queryByText('Sample Policy')).toBeNull()
 })
+
+test('the type counts follow the selected collection and ignore the search query', async () => {
+  const hr = { id: 'col_hr', name: 'HR Policies' }
+  const docs = [{ ...doc('doc_1', 'Leave Policy'), collections: [hr] }, doc('doc_2', 'Notes A'), doc('doc_3', 'Notes B'), doc('doc_4', 'Notes C')]
+  stubApi(docs, [{ ...hr, document_count: 1 }])
+  const user = userEvent.setup()
+  render(<App />)
+  const group = await screen.findByRole('group', { name: 'Filter by type' })
+  const panel = screen.getByRole('navigation', { name: 'Collections' })
+  const counts = () => within(group).getAllByRole('button').map((b) => b.textContent)
+
+  await user.click(within(panel).getByRole('button', { name: 'HR Policies, 1 document' }))
+  expect(counts()).toEqual(['All 1', 'PDF 1', 'Word 0'])
+
+  await user.click(within(panel).getByRole('button', { name: 'Unsorted, 3 documents' }))
+  expect(counts()).toEqual(['All 3', 'PDF 3', 'Word 0'])
+
+  await user.click(within(panel).getByRole('button', { name: 'All documents, 4 documents' }))
+  expect(counts()).toEqual(['All 4', 'PDF 4', 'Word 0'])
+
+  await user.type(screen.getByRole('searchbox'), 'Leave')
+  expect(counts()).toEqual(['All 4', 'PDF 4', 'Word 0'])
+})
