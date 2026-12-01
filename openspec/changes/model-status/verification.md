@@ -39,7 +39,7 @@ N/A per eval-plan (reachability check; retrieval, prompts and answers unchanged)
 - A failed `/models/chat/status` request in the UI shows Unavailable, "Model check failed"; the design is silent.
 - `model_status.py` added to `CONFIG_READERS` in `test_boundaries.py` (it reads `PLUMBLINE_MODEL_BASE_URL`).
 - UNVERIFIED: langchain-ollama's own default base URL (the check does not depend on it). Ollama `/api/tags` shape and `:latest` matching were confirmed against a live Ollama by the executor, not re-run in this verify.
-- Not exercised in a browser or against a live model-down state; covered by mocked tests only.
+- Model card viewed in a browser (REVIEW.md "Look at it"): confirmed by the user, not by this session.
 
 ## Verdict
 
