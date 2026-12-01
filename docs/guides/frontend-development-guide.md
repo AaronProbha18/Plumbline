@@ -55,6 +55,7 @@ src/
           useCollections.ts  the collections with counts: fetched on mount and after refresh
           CollectionsPanel.tsx  All documents, each collection with its count, Unsorted; the current one is `aria-current` and announced; selecting filters the list on the client
           CollectionActions.tsx New, Rename and Delete (alert dialog) for the selected collection; 409 and 422 shown inline
+          Icon.tsx           the shared 16px stroke icons (doc, folder, upload, trash, search, more), aria-hidden
           RowMenu.tsx        a row's Collections menu: a checkbox per collection and "New collection"
           NewCollectionDialog.tsx  names a collection from a row menu and adds the document to it
   connectors/ api.ts   GET /connectors

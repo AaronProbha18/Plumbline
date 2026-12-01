@@ -36,6 +36,7 @@ N/A per eval-plan (collections do not touch retrieval, prompts, the graph or ref
 
 - Design amended during the run (committed before implementation): `document_collections` has a surrogate `id` plus a unique pair, and task 1.1 was added to extend the datamodel toolkit for the `lower(name)` expression index.
 - Task 4.1 was finished by the orchestrator after the sub-agent stalled; its docs diff was reviewed and committed. The first draft cited an invented open-question id (`OQ-COLLECTIONS-001`); it was removed.
+- Look at it (REVIEW.md, frontend): the Documents page was viewed in the browser, light and dark mode, and confirmed by the user, including the row menu's Base UI group parts (UNVERIFIED note removed).
 - After verify: the Documents page was restyled to the Plumbline design (tokens only, five `style(frontend)` commits) and the review findings were applied (shared `Icon`, UNVERIFIED note on Base UI menu group parts). Only frontend files changed since the backend, datamodel and drift runs, so only the frontend checks were re-run.
 - Contrast gap found by the first verify run was fixed in commit `test(frontend): measure contrast ...`; only the frontend test file changed, so only the frontend checks were re-run.
 - The 4 skipped datamodel tests were not run (no `psql` on PATH); the drift check above covers the same comparison.
