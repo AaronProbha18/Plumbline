@@ -87,7 +87,7 @@ describe('deleteCollection', () => {
 })
 
 describe('setMembership', () => {
-  it('PUTs to add and DELETEs to remove, with encoded ids', async () => {
+  it('sends PUT to add and DELETE to remove, with encoded ids', async () => {
     respond(204)
     await setMembership('col_A', 'doc/1', true)
     expect((fetch as any).mock.calls[0][0]).toBe('/collections/col_A/documents/doc%2F1')
