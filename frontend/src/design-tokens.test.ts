@@ -21,6 +21,7 @@ const PAIRS: [text: string, background: string][] = [
   ['--secondary-foreground', '--secondary'], // secondary buttons
   ['--accent-foreground', '--accent'], // hovered items
   ['--popover-foreground', '--popover'], // menus
+  ['--muted-foreground', '--popover'], // the menu's "Add to collections" heading
   ['--background', '--foreground'], // tooltips
   ['--foreground', '--card'], // the model name in the sidebar card
   ['--muted-foreground', '--card'], // the card's Model label
@@ -77,10 +78,10 @@ describe('design tokens', () => {
     const colours = new Set(
       files.flatMap((f) => [...readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf-8').matchAll(/\btext-([a-z-]+)\b/g)].map((m) => m[1])),
     )
-    for (const c of [...colours].filter((c) => !/^(xs|sm|base|lg|xl|start|center|\d+xl)$/.test(c)))
+    for (const c of [...colours].filter((c) => !/^(xs|sm|base|lg|xl|start|end|center|\d+xl)$/.test(c)))
       expect(PAIRS.map(([t]) => t), `text-${c} is not measured`).toContain(`--${c}`)
     // active panel item and chips (foreground or muted-foreground on muted), menu item hover, menu, errors
-    for (const pair of [['--foreground', '--muted'], ['--muted-foreground', '--muted'], ['--accent-foreground', '--accent'], ['--popover-foreground', '--popover'], ['--destructive', '--background']])
+    for (const pair of [['--foreground', '--muted'], ['--muted-foreground', '--muted'], ['--accent-foreground', '--accent'], ['--popover-foreground', '--popover'], ['--muted-foreground', '--popover'], ['--destructive', '--background']])
       expect(PAIRS).toContainEqual(pair)
   })
 

@@ -17,8 +17,11 @@ describe('DocumentList', () => {
 
     expect(html.indexOf('Handbook')).toBeGreaterThan(-1)
     expect(html.indexOf('Handbook')).toBeLessThan(html.indexOf('Returns'))
-    expect(html).toContain('DOCX')
-    expect(html).toContain('PDF')
+    expect(html).toContain('>DOCX<')
+    expect(html).toContain('>PDF<')
+    expect(html).toContain('<table')
+    expect(html.match(/<th scope="col"/g)).toHaveLength(5)
+    expect(html.match(/Unsorted/g)).toHaveLength(2) // no collections: plain text, not chips
     for (const d of docs) {
       expect(html).toContain(`<time dateTime="${d.created_at}">${new Date(d.created_at).toLocaleDateString()}</time>`)
     }

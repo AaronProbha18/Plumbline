@@ -18,21 +18,33 @@ const item =
 export function RowMenu({ title, collections, memberOf, onToggle, onNew }: Props) {
   return (
     <Menu.Root>
-      <Menu.Trigger render={<Button variant="ghost" size="sm" aria-label={`Collections for ${title}`} />}>Collections</Menu.Trigger>
+      <Menu.Trigger render={<Button variant="ghost" size="icon-lg" aria-label={`Collections for ${title}`} />}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="5" cy="12" r="1" />
+          <circle cx="12" cy="12" r="1" />
+          <circle cx="19" cy="12" r="1" />
+        </svg>
+      </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={4}>
-          <Menu.Popup className="min-w-48 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg">
-            {collections.map((c) => (
-              <Menu.CheckboxItem
-                key={c.id}
-                checked={memberOf.includes(c.id)}
-                onCheckedChange={(checked) => onToggle(c, checked)}
-                className={item}
-              >
-                <Menu.CheckboxItemIndicator aria-hidden="true">✓</Menu.CheckboxItemIndicator>
-                {c.name}
-              </Menu.CheckboxItem>
-            ))}
+          <Menu.Popup className="min-w-48 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg">
+            <Menu.Group>
+              <Menu.GroupLabel className="px-3 pt-1.5 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                Add to collections
+              </Menu.GroupLabel>
+              {collections.map((c) => (
+                <Menu.CheckboxItem
+                  key={c.id}
+                  checked={memberOf.includes(c.id)}
+                  onCheckedChange={(checked) => onToggle(c, checked)}
+                  className={item}
+                >
+                  <Menu.CheckboxItemIndicator aria-hidden="true">✓</Menu.CheckboxItemIndicator>
+                  {c.name}
+                </Menu.CheckboxItem>
+              ))}
+            </Menu.Group>
+            <Menu.Separator className="my-1 h-px bg-border" />
             <Menu.Item onClick={onNew} className={item}>
               New collection
             </Menu.Item>
