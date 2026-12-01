@@ -11,4 +11,4 @@
 
 ## 3. Docs
 
-- [ ] 3.1 `docs/architecture/overview.md` (the new route, the cache, `/health` unchanged) and the frontend guide's sidebar notes.
+- [x] 3.1 `docs/architecture/overview.md` (the new route, the cache, `/health` unchanged) and the frontend guide's sidebar notes.

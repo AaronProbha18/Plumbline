@@ -1,8 +1,8 @@
 ## Task
-2.3 refresh=true re-check when a chat answer ends in an error event.
+3.1 Docs: architecture overview (route, cache, /health unchanged) and frontend guide sidebar notes.
 
 ## Plan
-- adapter.ts: ConversationRef.onError called on the error event; ChatPane/AppShell/App thread it to useModelStatus().recheck.
-- Test in adapter.test.ts.
+- overview.md: route in the flow diagram + component table row.
+- frontend-development-guide.md: layout entry for health.ts and sidebar notes.
 ## Checks
-npm run lint, build, test
+docs build/link check if present (scripts/check_links?)
