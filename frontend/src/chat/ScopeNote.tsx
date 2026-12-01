@@ -1,4 +1,5 @@
 import { useAui, useAuiState } from '@assistant-ui/react'
+import { FolderIcon, SearchIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { Scope } from './adapter'
 
@@ -16,16 +17,17 @@ export function ScopeNote() {
   if (!scope?.length) return null
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-      {!scopeEmpty && <p>Searched: {scope.map((c) => c.name).join(', ')}</p>}
+      {!scopeEmpty && <p className="flex items-center gap-1.5 text-xs"><FolderIcon aria-hidden="true" className="size-3.5" />Searched: {scope.map((c) => c.name).join(', ')}</p>}
       {(refused || scopeEmpty) && (
         // A new turn for this request only: the chat's own scope is left as it is.
         <Button
-          variant="ghost"
+          variant="outline"
           size="sm"
           onClick={() =>
             aui.thread().append({ role: 'user', content: [{ type: 'text', text: question }], runConfig: { custom: { searchAll: true } } })
           }
         >
+          <SearchIcon aria-hidden="true" />
           Search all documents instead
         </Button>
       )}
