@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed. It becomes Accepted in the first migration PR that merges.
+Accepted.
 Architecture and technical sign-off: business tech review.
 Issue #87.
 
