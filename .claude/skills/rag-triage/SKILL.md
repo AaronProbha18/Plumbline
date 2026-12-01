@@ -73,8 +73,8 @@ it back to the issue. Never edit code.
    - Board: `bash scripts/board.sh <N> Ready`.
    - Commit the change's planning artifacts on the issue's one branch,
      `<feat|fix|chore|refactor>/<N>-<slug>` (type from the `type:*` label, as in
-     `rag-quick`; `type:refactor` maps to branch prefix `refactor/` and commit
-     type `refactor:`, and is not routed as a chore), with message
+     `rag-quick`; `type:refactor` uses prefix `refactor/` and commit type
+     `refactor:`; it is not a chore), with message
      `docs(openspec): plan #<N> <title>`. Never
      a separate `triage/` branch: triage, plan, execute, verify, review and
      archive all happen on this branch, in one PR.

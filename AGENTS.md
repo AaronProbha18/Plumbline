@@ -96,8 +96,7 @@ carry the handoff:
    `openspec/schemas/`, dependency bumps, ADR-only edits. Ship as a
    `chore/` PR.
    A refactor of production code is not repo-internal: it gets a change, with
-   the tier chosen by rule 1 (`rag-standard` when it touches retrieval,
-   prompts, connectors, ingestion, a public contract or persistence).
+   the tier chosen by rule 1.
 3. **One checkbox per loop.** A task that does not fit one plan/execute
    loop is split in `tasks.md`, not absorbed.
 4. **Evals are evidence.** A change with Answer quality = yes ships an
