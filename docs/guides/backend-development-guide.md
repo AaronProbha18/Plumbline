@@ -22,6 +22,8 @@ think first, keep it simple, make surgical changes, and verify.
 
 ## 1. Code organisation
 
+The target layering is in [ADR 0005](../adr/0005-backend-feature-packages.md).
+
 **1.1 Routes are thin.** A route validates input, calls one module, and
 maps that module's errors to status codes. Logic lives in `ingestion.py`,
 `retrieval.py`, `graph.py` and so on, where it can be tested without HTTP.

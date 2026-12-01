@@ -1,0 +1,102 @@
+# ADR 0005: Backend feature packages and layers
+
+## Status
+
+Proposed. It becomes Accepted in the first migration PR that merges.
+Architecture and technical sign-off: business tech review.
+Issue #87.
+
+## Context
+
+The backend is a flat package of about 28 modules. As features land, the
+same strains repeat:
+
+- `api/app.py` holds every route, the model caches and the SSE helpers, so
+  every feature edits one file.
+- `new_public_id` lives in `ingestion.py` and is imported by unrelated
+  features, and features call each other's internals, so the dependency
+  graph has no direction.
+- Each module mixes validation, rules and raw SQL, so logic can only be
+  tested against Postgres.
+- Each module defines its own errors and each route maps them by hand, so
+  status codes drift.
+- Environment variables are read in several modules.
+
+The decision outlives the refactor that applies it. Background, with the
+migration plan: the design doc "Plumbline Backend LLD: Package Structure
+for Scale" (outside the repo, so this ADR states every rule in full).
+
+## Decision
+
+**Layers.** Each layer may import only the layers below it.
+
+| Layer | Holds | May import |
+| --- | --- | --- |
+| `core/` | settings, errors, ids, protocols (`Retriever`, `ChatModel`, `Embedder`, `JobRunner`, `Scope`). No I/O. | nothing else from `plumbline` |
+| `ingest/` | chunking, the ingestion pipeline | `core`, `connectors` |
+| `answering/` | graph, prompts, retrieval types. No HTTP, no SQL. | `core` |
+| `features/<name>/` | one package per feature | `core`, `ingest`, `answering`, other features' `service` |
+| `api/` | `create_app`, `deps.py`, the error map | everything above |
+| `infra/` | database, model factories, the pgvector retriever, job runner. Implements interfaces declared in `core`. | `core` |
+
+Only the composition roots (`api/app.py` and `evals/runner.py`) import
+`infra/`. `connectors/` keeps its public contract (ADR 0001) and is not a
+layer.
+
+**Feature files.** Every feature package has the same four files.
+
+| File | Holds | May import | Must not import |
+| --- | --- | --- | --- |
+| `routes.py` | an `APIRouter`; validates input, calls the service, returns schemas | `fastapi`, its own `service` and `schemas`, `api.deps` | `psycopg`, any `repo.py` |
+| `service.py` | the rules; owns transactions; raises `core.errors` | its own `repo`, other features' `service`, `answering`, `ingest`, `core` | `fastapi`, `api`, `infra` |
+| `repo.py` | plain SQL, one function per query; takes a connection; returns dataclasses with internal ids | `psycopg`, `core` | anything else in `plumbline` |
+| `schemas.py` | Pydantic request and response models, public ids only | `pydantic`, `core` | `psycopg`, `repo` |
+
+A feature never imports another feature's `repo.py`. When it needs another
+feature, it calls that feature's service.
+
+**Errors are raised by services and mapped once.** Services raise
+`core.errors` types (`NotFound`, `Conflict`, `InvalidInput`, `Unsupported`)
+and never status codes. One handler table in `api/errors.py` maps them to
+responses. Routes carry no `try`/`except` for domain errors.
+
+**Settings are read once.** `core/settings.py` is the only reader of
+environment variables, apart from the migration environment. The
+composition roots build one settings object and pass it down.
+
+**Does not change:**
+
+- the connector contract and plug-in registry (ADR 0001)
+- plain SQL through Alembic, no ORM
+- sync routes in a threadpool
+- two composition roots
+- `evals/` exercising production code
+- public `prefix_ULID` ids outward, the internal integer id never leaves
+  the backend
+- the `/chat` wire format and events
+
+**Enforcement.** `tests/test_boundaries.py` (or `import-linter`) checks
+the import tables above. Each migration PR updates it for the rules it
+introduces.
+
+## Alternatives
+
+- Keep the flat layout: merge conflicts and an undirected dependency graph
+  grow with every feature.
+- Merge `chat` and `conversations` into one package: simpler now, but
+  `chat` becomes the largest package. Kept separate: chat runs a turn,
+  conversations stores and lists them.
+- An ORM or a repository framework: breaks the no-ORM rule for no gain at
+  this size.
+
+## Consequences
+
+- The move is a series of small refactoring PRs, each keeping every URL,
+  response and stored row the same and each passing the existing tests.
+- The step that moves `answering/` and `ingest/` touches the answer path:
+  run the eval and compare with the noise floor.
+- A new feature is a copy of the four-file pattern, not a design decision.
+- OPEN QUESTION: settings library (`pydantic-settings` as a new dependency,
+  or a frozen dataclass).
+- OPEN QUESTION: connection pool (`psycopg_pool`, a new dependency) and a
+  job runner with a `jobs` table. Both need their own decision.

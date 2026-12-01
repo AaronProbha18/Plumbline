@@ -53,3 +53,4 @@ nav:
       - 0002 Postgres and pgvector: adr/0002-postgres-pgvector-default-store.md
       - 0003 Styled chat kit: adr/0003-styled-chat-kit.md
       - 0004 YAML data model: adr/0004-yaml-data-model.md
+      - 0005 Backend feature packages: adr/0005-backend-feature-packages.md
