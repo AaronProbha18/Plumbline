@@ -331,7 +331,7 @@ retention limit, so nobody should type real personal data into the chat.
 A conversation's title is its first question (or a name the person typed),
 so it carries the same text; the open question on classifying it and on
 retention is OQ-ANSWERS-001. `unanswered_questions.key` (the normalised question) and
-`dismissal_note` (free text) are stored text too and share that open question, as do collection names (OQ-COLLECTIONS-001).
+`dismissal_note` (free text) are stored text too and share that open question, as do collection names.
 The exported candidates file holds the same text.
 
 - Internal integer ids never leave the backend.
