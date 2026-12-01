@@ -86,16 +86,8 @@ def get_retriever(conn: Conn, embeddings: Annotated[object, Depends(get_embeddin
     )
 
 
-def get_scoper():
-    """Resolves a chat scope; opens a connection only when a scope is given."""
-
-    def scoper(public_ids: list[str] | None) -> dict | None:
-        if not public_ids:
-            return None
-        with psycopg.connect(database_url(), autocommit=True, connect_timeout=5) as c:
-            return collections.resolve_scope(c, public_ids)
-
-    return scoper
+def get_scoper(conn: Conn):
+    return lambda public_ids: collections.resolve_scope(conn, public_ids)
 
 
 class Recorder:

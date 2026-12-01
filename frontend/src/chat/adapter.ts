@@ -15,11 +15,7 @@ export type Citation = {
 export type Scope = { id: string; name: string }[] | null
 
 /** The conversation a chat belongs to: sent with each question, learned from the first `done`. */
-export type ConversationRef = {
-  id?: string
-  onId?: (id: string) => void
-  onAnswer?: () => void
-}
+export type ConversationRef = { id?: string; onId?: (id: string) => void; onAnswer?: () => void }
 
 /** Streams POST /chat (wire format: design.md D8) into assistant-ui. */
 export const createChatAdapter = (conversation: ConversationRef = {}, scope: Scope = null): ChatModelAdapter => ({

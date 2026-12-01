@@ -162,6 +162,7 @@ def test_provider_error_sends_error_event(chat):
 )
 def test_invalid_request_422(messages):
     app.dependency_overrides[get_retriever] = lambda: lambda q, k: []
+    app.dependency_overrides[get_scoper] = lambda: lambda ids: None
     app.dependency_overrides[get_llm] = RecordingLLM
     try:
         r = TestClient(app).post("/chat", json={"messages": messages})
@@ -226,6 +227,7 @@ def test_follow_up_joins_the_conversation(chat, recorder):
 def test_unknown_conversation_is_404_before_answering(recorder):
     llm = RecordingLLM()
     app.dependency_overrides[get_retriever] = lambda: lambda q, k: [_chunk(1, 0.9)]
+    app.dependency_overrides[get_scoper] = lambda: lambda ids: None
     app.dependency_overrides[get_llm] = lambda: llm
     app.dependency_overrides[get_recorder] = lambda: recorder
     try:
