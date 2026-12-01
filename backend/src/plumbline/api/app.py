@@ -9,12 +9,12 @@ from pathlib import Path
 from typing import Annotated
 
 import psycopg
-from fastapi import Depends, FastAPI, HTTPException, Response, UploadFile
+from fastapi import Depends, FastAPI, Form, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
-from plumbline import conversations, models, unanswered
+from plumbline import collections, conversations, models, unanswered
 from plumbline.config import check_legacy_env
 from plumbline.connectors import FileConnector, ParseError
 from plumbline.connectors.registry import load_connectors
@@ -162,7 +162,10 @@ def upload_document(
     conn: Conn,
     connectors: Annotated[dict[str, FileConnector], Depends(get_connectors)],
     embeddings: Annotated[object, Depends(get_embeddings)],
+    collection_id: Annotated[str | None, Form()] = None,
 ) -> dict:
+    if collection_id and not collections.exists(conn, collection_id):
+        raise HTTPException(404, "Collection not found")
     try:
         result = ingest(
             conn, file.file.read(), file.filename or "", connectors, embeddings
@@ -171,6 +174,8 @@ def upload_document(
         raise HTTPException(415, str(exc)) from exc
     except ParseError as exc:
         raise HTTPException(422, str(exc)) from exc
+    if collection_id:
+        collections.add_document(conn, collection_id, result.document_id)
     if not result.created:
         response.status_code = 200
     return asdict(result)
@@ -203,8 +208,15 @@ def list_documents(conn: Conn) -> list[dict]:
         "SELECT public_id, title, connector, created_at FROM documents"
         " ORDER BY created_at DESC, id DESC"
     ).fetchall()
+    member_of = collections.of_documents(conn)
     return [
-        {"document_id": r[0], "title": r[1], "connector": r[2], "created_at": r[3]}
+        {
+            "document_id": r[0],
+            "title": r[1],
+            "connector": r[2],
+            "created_at": r[3],
+            "collections": member_of.get(r[0], []),
+        }
         for r in rows
     ]
 
@@ -292,6 +304,63 @@ class RenameRequest(BaseModel):
 @app.get("/conversations")
 def list_conversations(conn: Conn) -> list[dict]:
     return conversations.list_all(conn)
+
+
+class CollectionRequest(BaseModel):
+    name: str
+
+
+@app.get("/collections")
+def list_collections(conn: Conn) -> list[dict]:
+    return collections.list_all(conn)
+
+
+@app.post("/collections", status_code=201)
+def create_collection(request: CollectionRequest, conn: Conn) -> dict:
+    try:
+        return collections.create(conn, request.name)
+    except collections.InvalidName as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except collections.DuplicateName:
+        raise HTTPException(409, "A collection with this name exists") from None
+
+
+@app.patch("/collections/{collection_id}")
+def rename_collection(
+    collection_id: str, request: CollectionRequest, conn: Conn
+) -> dict:
+    try:
+        renamed = collections.rename(conn, collection_id, request.name)
+    except collections.InvalidName as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except collections.DuplicateName:
+        raise HTTPException(409, "A collection with this name exists") from None
+    if renamed is None:
+        raise HTTPException(404, "Collection not found")
+    return renamed
+
+
+@app.delete("/collections/{collection_id}", status_code=204)
+def delete_collection(collection_id: str, conn: Conn) -> Response:
+    if not collections.delete(conn, collection_id):
+        raise HTTPException(404, "Collection not found")
+    return Response(status_code=204)
+
+
+@app.put("/collections/{collection_id}/documents/{document_id}", status_code=204)
+def add_to_collection(collection_id: str, document_id: str, conn: Conn) -> Response:
+    if not collections.add_document(conn, collection_id, document_id):
+        raise HTTPException(404, "Not found")
+    return Response(status_code=204)
+
+
+@app.delete("/collections/{collection_id}/documents/{document_id}", status_code=204)
+def remove_from_collection(
+    collection_id: str, document_id: str, conn: Conn
+) -> Response:
+    if not collections.remove_document(conn, collection_id, document_id):
+        raise HTTPException(404, "Not found")
+    return Response(status_code=204)
 
 
 @app.get("/unanswered")

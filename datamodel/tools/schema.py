@@ -55,9 +55,13 @@ class Check(Strict):
 
 
 class Index(Strict):
-    columns: list[str]
+    columns: list[str] = Field(default_factory=list)  # plain columns, or...
+    expr: Optional[str] = None  # ...one raw SQL expression, e.g. "lower(name)"
     unique: bool = False
     where: Optional[str] = None
+
+    def name(self, table: str) -> str:
+        return f"ix_{table}_" + "_".join(self.columns or [re.sub(r"\W+", "_", self.expr or "").strip("_")])
 
 
 class Question(Strict):

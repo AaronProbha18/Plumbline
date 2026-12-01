@@ -24,7 +24,7 @@ def constraint_names(m: Model):
         for cols in t.unique:
             yield t.table, "unique", con_name("uq", t.table, cols)
         for ix in t.indexes:
-            yield t.table, "index", f"ix_{t.table}_{'_'.join(ix.columns)}"
+            yield t.table, "index", ix.name(t.table)
         for ck in t.checks:
             yield t.table, "check", ck.name
 
@@ -107,6 +107,8 @@ def validate(m: Model) -> list[str]:
                 if n not in cols:
                     e(f"{where}: unique constraint names unknown column {n}")
         for ix in t.indexes:
+            if bool(ix.columns) == bool(ix.expr):
+                e(f"{where}: an index needs either columns or expr, not both or neither")
             for n in ix.columns:
                 if n not in cols:
                     e(f"{where}: index names unknown column {n}")

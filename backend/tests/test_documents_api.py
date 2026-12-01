@@ -104,7 +104,8 @@ def test_list_documents(client):
     assert len(docs) == 2
     assert all(DOC_ID.match(d["document_id"]) for d in docs)
     assert all(
-        set(d) == {"document_id", "title", "connector", "created_at"} for d in docs
+        set(d) == {"document_id", "title", "connector", "created_at", "collections"}
+        for d in docs
     )
 
 

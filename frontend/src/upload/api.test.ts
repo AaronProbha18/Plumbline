@@ -23,6 +23,17 @@ describe('uploadDocument', () => {
     expect((init.body as FormData).get('file')).toBeInstanceOf(File)
   })
 
+  it('sends collection_id only when a collection is given', async () => {
+    respond(201, { title: 'Returns Policy', chunks: 3, created: true })
+
+    await uploadDocument(file, 'col_A')
+    await uploadDocument(file)
+
+    const [first, second] = (fetch as any).mock.calls.map(([, init]: [string, RequestInit]) => init.body as FormData)
+    expect(first.get('collection_id')).toBe('col_A')
+    expect(second.has('collection_id')).toBe(false)
+  })
+
   it('reports an already indexed document', async () => {
     respond(200, { title: 'Returns Policy', chunks: 3, created: false })
 

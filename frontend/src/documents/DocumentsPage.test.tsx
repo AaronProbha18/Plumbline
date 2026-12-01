@@ -3,12 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { UploadOutcome } from '../upload/api'
 import type { DocumentSummary } from './api'
 import { DocumentsPage } from './DocumentsPage'
-import { filterDocuments, uploadAndRefresh } from './pageLogic'
+import { description, filterBySelection, filterDocuments, uploadAndRefresh } from './pageLogic'
 
 afterEach(() => vi.unstubAllGlobals())
 
-const alpha: DocumentSummary = { document_id: 'doc_1', title: 'Alpha', connector: 'pdf', created_at: '2026-01-02T00:00:00Z' }
-const beta: DocumentSummary = { document_id: 'doc_2', title: 'Beta', connector: 'docx', created_at: '2026-01-01T00:00:00Z' }
+const alpha: DocumentSummary = { document_id: 'doc_1', title: 'Alpha', connector: 'pdf', created_at: '2026-01-02T00:00:00Z', collections: [] }
+const beta: DocumentSummary = { document_id: 'doc_2', title: 'Beta', connector: 'docx', created_at: '2026-01-01T00:00:00Z', collections: [] }
 const noop = async () => {}
 
 describe('filterDocuments', () => {
@@ -27,6 +27,24 @@ describe('filterDocuments', () => {
   })
 })
 
+describe('filterBySelection', () => {
+  const hr = { id: 'col_hr', name: 'HR' }
+  const filed = { ...alpha, collections: [hr] }
+
+  it('returns everything for all', () => {
+    expect(filterBySelection([filed, beta], 'all')).toEqual([filed, beta])
+  })
+
+  it('returns only the documents in the collection', () => {
+    expect(filterBySelection([filed, beta], 'col_hr')).toEqual([filed])
+    expect(filterBySelection([filed, beta], 'col_other')).toEqual([])
+  })
+
+  it('returns only documents in no collection for unsorted', () => {
+    expect(filterBySelection([filed, beta], 'unsorted')).toEqual([beta])
+  })
+})
+
 describe('DocumentsPage', () => {
   const render = (documents: DocumentSummary[]) =>
     renderToStaticMarkup(<DocumentsPage documents={documents} message="" refresh={() => {}} remove={noop} />)
@@ -38,6 +56,21 @@ describe('DocumentsPage', () => {
     expect(html).toContain('border-b')
     expect(html).toContain('2 documents. Plumbline answers only from these.')
     expect(render([alpha])).toContain('1 document. Plumbline')
+  })
+
+  it('has a named Upload button in the header and says how many collections there are', () => {
+    expect(render([alpha])).toMatch(/<button[^>]*>.*Upload<\/button>/)
+    expect(description(6, 4)).toBe('6 documents in 4 collections. A document can be in several collections.')
+    expect(description(1, 1)).toBe('1 document in 1 collection. A document can be in several collections.')
+  })
+
+  it('renders the collections panel with All documents and Unsorted', () => {
+    const html = render([alpha, beta])
+
+    expect(html).toContain('aria-label="Collections"')
+    expect(html).toMatch(/aria-current="true"[^>]*>.*All documents.*<span class="[^"]*">2<\/span>/)
+    expect(html).toContain('Unsorted')
+    expect(html).toContain('Showing All documents')
   })
 
   it('lists documents newest first with type and delete buttons', () => {
@@ -57,15 +90,17 @@ describe('DocumentsPage', () => {
     const input = render([alpha]).match(/<input\b[^>]*type="file"[^>]*>/)![0]
 
     expect(input).toContain('focus-visible:outline-2')
+    expect(render([alpha])).toContain('peer-focus-visible:outline-2') // the visible Browse files button shows the focus
     expect(input).not.toMatch(/tabindex="-1"|aria-disabled|\sdisabled=/)
   })
 
   it('names every control and has a status region', () => {
     const html = render([alpha])
 
-    expect(html).toMatch(/<label[^>]*>Upload a PDF or Word document\s*<input type="file" accept="\.pdf,\.docx"/)
-    expect(html).toMatch(/Search\s*<input[^>]*type="search"/)
-    expect(html).toMatch(/Type\s*<select/)
+    expect(html).toMatch(/<label[^>]*>Upload a PDF or Word document\s*<input[^>]*aria-label="Upload a PDF or Word document"[^>]*type="file" accept="\.pdf,\.docx"/)
+    expect(html).toMatch(/Search<\/span>[\s\S]*<input[^>]*type="search"/)
+    expect(html).toContain('role="group" aria-label="Filter by type"')
+    expect(html).toMatch(/aria-pressed="true"[^>]*>All(<!-- --> )? ?(<!-- -->)?1</)
     expect(html).toContain('role="status"')
     expect(html).toContain('aria-live="polite"')
   })
@@ -84,6 +119,22 @@ describe('uploadAndRefresh', () => {
   it.each(['already-indexed', 'unsupported', 'unreadable', 'error'] as const)('does not refresh for %s', async (kind) => {
     const refresh = vi.fn()
     await uploadAndRefresh(file, refresh, async () => outcome(kind))
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('passes the collection to the upload and refreshes for an already-indexed file that joined it', async () => {
+    const refresh = vi.fn()
+    const upload = vi.fn(async () => outcome('already-indexed'))
+
+    await uploadAndRefresh(file, refresh, upload, 'col_A')
+
+    expect(upload).toHaveBeenCalledWith(file, 'col_A')
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not refresh for an already-indexed file when no collection was given', async () => {
+    const refresh = vi.fn()
+    await uploadAndRefresh(file, refresh, async () => outcome('already-indexed'), undefined)
     expect(refresh).not.toHaveBeenCalled()
   })
 

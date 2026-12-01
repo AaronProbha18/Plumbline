@@ -3,6 +3,7 @@ export type DocumentSummary = {
   title: string
   connector: string
   created_at: string
+  collections: { id: string; name: string }[]
 }
 
 /** GET /documents, newest first. Throws on any failure; the caller shows a generic message. */

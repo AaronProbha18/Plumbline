@@ -1,0 +1,12 @@
+table: document_collections
+domain: rag
+status: published
+system_columns: []
+description: Membership of a document in a collection. A document in no row is Unsorted.
+columns:
+  - {name: document_id, type: bigint, references: documents.id, on_delete: cascade, description: "The document; deleting it removes its memberships."}
+  - {name: collection_id, type: bigint, references: collections.id, on_delete: cascade, description: "The collection; deleting it removes its memberships but not the documents."}
+unique:
+  - [document_id, collection_id]
+indexes:
+  - {columns: [collection_id]}

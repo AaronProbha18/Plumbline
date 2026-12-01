@@ -15,6 +15,7 @@ const doc = (connector: string, i: number): DocumentSummary => ({
   title: `T${i}`,
   connector,
   created_at: '2026-11-01T10:00:00Z',
+  collections: [],
 })
 const documents = [doc('pdf', 1), doc('pdf', 2), doc('pdf', 3)]
 const metrics = { correctness: 0.9, faithfulness: 0.88, abstention: 0.95 }

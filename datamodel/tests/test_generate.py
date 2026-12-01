@@ -5,8 +5,10 @@ import subprocess
 import sys
 
 import ddl
+import validate
 from conftest import MINI, ROOT, run_tool
 from model import load
+from schema import Index
 
 SYSTEM = ("id", "public_id", "created_at", "updated_at")
 
@@ -43,3 +45,13 @@ def test_default_model_is_plumbline(tmp_path):
         r = subprocess.run([sys.executable, str(work / "tools" / script)], capture_output=True, text=True, env=env, cwd=work)
         assert r.returncode == 0, r.stdout + r.stderr
     assert "CREATE TABLE feedback" in (work / "models/plumbline/build/schema.sql").read_text()
+
+
+def test_expression_index_validates_and_generates():
+    m = load(MINI)
+    m.tables["account"].indexes.append(Index(expr="lower(first_name)", unique=True))
+    assert validate.validate(m) == []
+    assert ddl.build_objects(m)["tables"]["account"]["indexes"]["ix_account_lower_first_name"] == (
+        "CREATE UNIQUE INDEX ix_account_lower_first_name ON account ((lower(first_name)));")
+    m.tables["account"].indexes.append(Index(columns=["first_name"], expr="lower(first_name)"))
+    assert any("either columns or expr" in e for e in validate.validate(m))
