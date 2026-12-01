@@ -7,7 +7,7 @@
 
 - [x] 2.1 `shell/health.ts`: a `useModelStatus` hook that fetches on load, every 60 s, and on demand with `refresh=true`, starting as Checking. Tests with fake timers, including recovery from unavailable to active without a reload.
 - [x] 2.2 `Sidebar.tsx`: replace "Configured" with Checking / Active / Unavailable in words, the reason in the tooltip and accessible name; remove the "Configured, not probed" comment. Tests: each state, accessible name, no "Configured" text.
-- [ ] 2.3 Trigger a `refresh=true` re-check when a chat answer ends in an error event. Test.
+- [x] 2.3 Trigger a `refresh=true` re-check when a chat answer ends in an error event. Test.
 
 ## 3. Docs
 

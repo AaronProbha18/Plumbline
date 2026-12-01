@@ -1,8 +1,8 @@
 ## Task
-2.2 Sidebar Model card shows Checking / Active / Unavailable (reason in title + aria-label).
+2.3 refresh=true re-check when a chat answer ends in an error event.
 
 ## Plan
-- Sidebar.tsx: modelStatus prop, status words + colours, drop "Configured"; thread through AppShell, SidebarDrawer, App (useModelStatus).
-- Tests in Sidebar.test.tsx; design-tokens pair --destructive/--card.
+- adapter.ts: ConversationRef.onError called on the error event; ChatPane/AppShell/App thread it to useModelStatus().recheck.
+- Test in adapter.test.ts.
 ## Checks
 npm run lint, build, test

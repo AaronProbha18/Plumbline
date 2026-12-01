@@ -17,7 +17,7 @@ export default function App() {
   const documents = useDocuments()
   const quality = useQuality()
   const chatModel = useChatModel()
-  const { status: modelStatus } = useModelStatus()
+  const { status: modelStatus, recheck } = useModelStatus()
   const conversations = useConversations()
   const unanswered = useUnanswered(30)
   // What the chat shows. It follows the URL only while the chat page is open, so the chat
@@ -59,6 +59,7 @@ export default function App() {
       quality={quality}
       chatModel={chatModel}
       modelStatus={modelStatus}
+      onChatError={recheck}
     />
   )
 }

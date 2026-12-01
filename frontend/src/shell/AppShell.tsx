@@ -30,6 +30,7 @@ type Props = {
   quality: ReturnType<typeof useQuality>
   chatModel?: string | null
   modelStatus?: ModelStatus
+  onChatError?: () => void // a chat answer ended in an error event
 }
 
 /** Sidebar plus one page. The chat stays mounted (hidden) while Documents shows, so it survives navigation. */
@@ -48,6 +49,7 @@ export function AppShell({
   quality,
   chatModel,
   modelStatus,
+  onChatError,
 }: Props) {
   const count = documents.documents.length
   const [samples, setSamples] = useState(false)
@@ -92,6 +94,7 @@ export function AppShell({
                     turns={saved.status === 'found' ? saved.conversation.turns : undefined}
                     onConversation={onConversation}
                     onAnswer={onAnswer}
+                    onError={onChatError}
                   />
                 </div>
               </div>
