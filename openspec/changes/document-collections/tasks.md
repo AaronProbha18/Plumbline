@@ -19,4 +19,4 @@
 
 ## 4. Docs
 
-- [ ] 4.1 `docs/architecture/overview.md`: the two tables and the collections routes; the frontend guide's Documents section describes the panel.
+- [x] 4.1 `docs/architecture/overview.md`: the two tables and the collections routes; the frontend guide's Documents section describes the panel.

@@ -11,11 +11,12 @@ page at a time: the chat, a Documents page, a Connectors page and an Unanswered 
 
 ```mermaid
 flowchart LR
-  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET /quality; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck| API[FastAPI api/app.py]
+  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}; GET /quality; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck| API[FastAPI api/app.py]
   API --> ING[ingestion.ingest]
   API --> G[graph.build_graph]
   API --> CONV[conversations.py] --> DB
   API --> UNA[unanswered.py] --> DB
+  API --> COL[collections.py] --> DB
   ING --> C[connectors via entry points]
   ING --> DB[(Postgres + pgvector)]
   G --> R[retrieval.retrieve] --> DB
@@ -38,11 +39,12 @@ goes:
 | a file connector | its own package, registered under the `plumbline.connectors` entry point ([guide](../guides/connector-development-guide.md)); built-ins in `backend/src/plumbline/connectors/builtin/` |
 | an API route | `backend/src/plumbline/api/app.py` (thin: validate, call a module, map errors to status codes) |
 | a schema change | a new revision in `backend/migrations/versions/` |
-| a UI page or component | `frontend/src/chat/`, `conversations/`, `documents/`, `connectors/`, `unanswered/` or `shell/` (navigation and layout), or a new folder per feature; vendored kit parts in `frontend/src/components/` ([guide §4.1](../guides/frontend-development-guide.md#4-components)) |
+| a UI page or component | `frontend/src/chat/`, `conversations/`, `documents/`, `collections/`, `connectors/`, `unanswered/` or `shell/` (navigation and layout), or a new folder per feature; vendored kit parts in `frontend/src/components/` ([guide §4.1](../guides/frontend-development-guide.md#4-components)) |
 | the quality summary the UI shows | `backend/src/plumbline/quality.py` (`GET /quality`); the Connectors page reads it |
 | the list of loaded connectors | `api/app.py` (`GET /connectors`, over the registry) |
 | saved conversations (list, open, rename, delete) | `backend/src/plumbline/conversations.py`, called by the `/conversations` routes and by `POST /chat` through the `Recorder` in `api/app.py` |
 | the unanswered list (refused and wrong-marked questions), dismiss and restore | `backend/src/plumbline/unanswered.py`, called by `GET /unanswered` and `POST /unanswered/{id}/dismiss`, `/restore` and `/recheck`; the Unanswered page and the sidebar count use them; `feedback.py` creates each question's row when it writes |
+| collections (create, rename, delete, membership) | `backend/src/plumbline/collections.py`, called by the `/collections` routes and by `POST /documents` when it gets a `collection_id` |
 | answer feedback and its export | `backend/src/plumbline/feedback.py` (`plumbline-feedback-export`) |
 | an eval set | `evals/connectors/<name>/{corpus/,golden.yaml}` |
 
@@ -62,6 +64,13 @@ goes:
    its section's locator.
 6. **Embed before writing anything**, so a provider failure stores nothing.
 7. Insert the document and all chunks in **one transaction** → **201**.
+
+**Into a collection.** `POST /documents` also takes an optional
+`collection_id` form field. `upload_document` resolves it first (**404**
+for an unknown id, before any parsing or embedding), ingests as above, then
+adds the document to the collection, whether it is new or already indexed
+(`INSERT ... ON CONFLICT DO NOTHING`). Ingestion itself does not know about
+collections.
 
 ### Index the samples: `POST /documents/samples`
 
@@ -109,6 +118,25 @@ the steps above apply to each file. Unreadable or unsupported files go into
    stream is a single `error` with a generic message, no `answer_id`, and
    no conversation created. There is never a confidence
    score.
+
+### Collections: `/collections`
+
+Each route calls one function in `collections.py`. Collections organise
+documents; retrieval ignores them.
+
+1. `GET /collections` lists them by name, each with `id` (`col_<ULID>`),
+   `name` and `document_count`.
+2. `POST /collections` and `PATCH /collections/{id}` trim the name, which
+   must be 1 to 100 characters (**422**) and unique ignoring case (**409**,
+   from the unique index on `lower(name)`); `PATCH` on an unknown id is
+   **404**. `POST` is **201**.
+3. `DELETE /collections/{id}` is **204**, or **404** for an unknown id. The
+   documents stay; a document left in no collection is Unsorted.
+4. `PUT` and `DELETE /collections/{id}/documents/{document_id}` add or
+   remove one membership. Both are idempotent and **204**; an unknown
+   collection or document is **404**.
+5. `GET /documents` gives each document a `collections` list of
+   `{id, name}`, ordered by name; the Documents page filters on it.
 
 ### Saved conversations: `/conversations`
 
@@ -253,7 +281,7 @@ The chat is at `/`, a saved conversation at `/app/chats/{id}`, Documents at
 under `/app/` so they cannot collide with an API path. In production,
 `api/app.py` serves `index.html` for `GET /app/{path}` when
 `PLUMBLINE_UI_DIR` is set, so a reload or a shared page link works; any
-other unknown path still gets the API's own 404. The Documents page uses the `/documents` routes, the Unanswered page uses `GET /unanswered`, and the
+other unknown path still gets the API's own 404. The Documents page uses the `/documents` and `/collections` routes, the Unanswered page uses `GET /unanswered`, and the
 Connectors page joins `/connectors`, `/quality` and `/documents` in the
 browser, by connector name. The
 chat stays in memory while the person moves between pages
@@ -292,6 +320,8 @@ fails CI.
 | `answers` | one row per answer or abstention `/chat` returned | `public_id` is `ans_<ULID>`. Holds the question, answer text, `abstained`, model ids and abstain threshold, and `citations` as JSONB (`document_id`, `title`, `filename`, `locator`) **copied** so a later document delete doesn't lose it. `conversation_id` points at `conversations` with `ON DELETE SET NULL` (null for answers recorded before conversations existed, or after their chat was deleted). |
 | `conversations` | one row per saved chat | `public_id` is `conv_<ULID>`. `title` is 1 to 200 characters (`CHECK`); `updated_at` is set when an answer is added or the chat is renamed. Created with the first answer, so there are no empty ones. |
 | `unanswered_questions` | one row per distinct refused or thumbs-down question | `public_id` is `uq_<ULID>`. `key` is unique: the question lower-cased with spaces collapsed, the same expression the list groups by. `dismissed_at`, `dismissal_reason` (`fixed`, `not_a_problem`, `other`) and `dismissal_note` (max 500) hold a dismissal; `CHECK`s enforce the allowed values and length. `resolved_at`, `resolved_document_id` (`ON DELETE SET NULL` from `documents`), `resolved_document_title` and `last_rechecked_at` hold the result of a re-check. |
+| `collections` | one row per named group of documents | `public_id` is `col_<ULID>`. `name` is trimmed, 1 to 100 characters (`CHECK`), unique on `lower(name)` (unique index). |
+| `document_collections` | which documents are in which collections | Surrogate `id`, unique `(document_id, collection_id)`; `ON DELETE CASCADE` from both `documents` and `collections`. A document with no row is Unsorted; that is not stored. |
 | `feedback` | at most one row per answer | `answer_id` is unique; `ON DELETE CASCADE` from `answers`. `rating` up or down, optional `reason` (down only) and `comment` (max 2000), enforced by `CHECK`s. |
 
 The Unanswered list is still derived from `answers` and `feedback` on every call; `unanswered_questions` only adds each question's public id, its dismissal and its re-check result.
@@ -301,7 +331,7 @@ retention limit, so nobody should type real personal data into the chat.
 A conversation's title is its first question (or a name the person typed),
 so it carries the same text; the open question on classifying it and on
 retention is OQ-ANSWERS-001. `unanswered_questions.key` (the normalised question) and
-`dismissal_note` (free text) are stored text too and share that open question.
+`dismissal_note` (free text) are stored text too and share that open question, as do collection names (OQ-COLLECTIONS-001).
 The exported candidates file holds the same text.
 
 - Internal integer ids never leave the backend.
