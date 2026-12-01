@@ -1,5 +1,7 @@
 """Saved conversations: a conversation is a title plus the `answers` rows pointing at it."""
 
+import json
+
 import psycopg
 
 from plumbline.ingestion import new_public_id
@@ -32,9 +34,13 @@ def resolve(conn: psycopg.Connection, public_id: str) -> int | None:
     return row[0] if row else None
 
 
-def touch(conn: psycopg.Connection, conv_id: int) -> None:
+def touch(
+    conn: psycopg.Connection, conv_id: int, scope: list[dict] | None = None
+) -> None:
+    """Bump updated_at and copy the latest turn's scope (None = All documents)."""
     conn.execute(
-        "UPDATE conversations SET updated_at = now() WHERE id = %s", (conv_id,)
+        "UPDATE conversations SET updated_at = now(), scope = %s WHERE id = %s",
+        (None if scope is None else json.dumps(scope), conv_id),
     )
 
 
@@ -51,17 +57,17 @@ def list_all(conn: psycopg.Connection) -> list[dict]:
 
 def get(conn: psycopg.Connection, public_id: str) -> dict | None:
     conv = conn.execute(
-        "SELECT id, title FROM conversations WHERE public_id = %s", (public_id,)
+        "SELECT id, title, scope FROM conversations WHERE public_id = %s", (public_id,)
     ).fetchone()
     if conv is None:
         return None
-    conv_id, title = conv
+    conv_id, title, scope = conv
     answers = conn.execute(
-        "SELECT public_id, question, answer, abstained, citations FROM answers"
+        "SELECT public_id, question, answer, abstained, citations, scope FROM answers"
         " WHERE conversation_id = %s ORDER BY created_at, id",
         (conv_id,),
     ).fetchall()
-    cited = {c["document_id"] for *_, citations in answers for c in citations}
+    cited = {c["document_id"] for row in answers for c in row[4]}
     indexed = {
         d
         for (d,) in conn.execute(
@@ -74,6 +80,7 @@ def get(conn: psycopg.Connection, public_id: str) -> dict | None:
             "question": q,
             "answer": text,
             "abstained": abstained,
+            "scope": turn_scope,
             "citations": [
                 {
                     "document_id": c["document_id"],
@@ -84,9 +91,14 @@ def get(conn: psycopg.Connection, public_id: str) -> dict | None:
                 for c in citations
             ],
         }
-        for a, q, text, abstained, citations in answers
+        for a, q, text, abstained, citations, turn_scope in answers
     ]
-    return {"conversation_id": public_id, "title": title, "turns": turns}
+    return {
+        "conversation_id": public_id,
+        "title": title,
+        "scope": scope,
+        "turns": turns,
+    }
 
 
 def rename(conn: psycopg.Connection, public_id: str, title: str) -> dict | None:

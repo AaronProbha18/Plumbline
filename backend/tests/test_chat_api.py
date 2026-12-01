@@ -35,12 +35,14 @@ class FakeRecorder:
     def __init__(self):
         self.calls = []
         self.conversation_ids = []
+        self.scopes = []
         self.known = {"conv_KNOWN"}
 
     def resolve(self, conversation_id):
         return conversation_id in self.known
 
-    def __call__(self, question, result, threshold, conversation_id=None):
+    def __call__(self, question, result, threshold, conversation_id=None, scope=None):
+        self.scopes.append(scope)
         self.calls.append((question, result, threshold))
         self.conversation_ids.append(conversation_id)
         return "ans_FAKE", conversation_id or "conv_NEW"
@@ -304,3 +306,29 @@ def test_empty_scope_streams_scope_empty_and_records_nothing(chat, recorder, kno
     ]
     assert llm.calls == 0
     assert recorder.calls == []
+
+
+def test_scoped_refusal_names_the_scope_and_is_recorded_with_it(chat, recorder):
+    known = {"col_HR": (7, "HR Policies"), "col_IT": (8, "IT")}
+    events, _ = chat(
+        [],
+        scope=["col_IT", "col_HR"],
+        scoper=_scoper(known),
+        retriever=lambda q, k, ids: [_chunk(1, 0.1)],
+    )
+
+    assert events[0] == (
+        "abstain",
+        {"message": "I can't answer that from IT, HR Policies."},
+    )
+    assert recorder.calls[0][1]["answer"] == events[0][1]["message"]
+    assert recorder.scopes == [
+        [{"id": "col_IT", "name": "IT"}, {"id": "col_HR", "name": "HR Policies"}]
+    ]
+
+
+def test_unscoped_refusal_keeps_the_default_message_and_null_scope(chat, recorder):
+    events, _ = chat([_chunk(1, 0.1)])
+
+    assert events[0][1]["message"] == "I can't answer that from the indexed documents."
+    assert recorder.scopes == [None]

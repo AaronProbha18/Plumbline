@@ -108,7 +108,12 @@ class Recorder:
         return conversations.resolve(self.conn, conversation_id) is not None
 
     def __call__(
-        self, question, result, threshold, conversation_id: str | None = None
+        self,
+        question,
+        result,
+        threshold,
+        conversation_id: str | None = None,
+        scope: list[dict] | None = None,
     ) -> tuple[str, str]:
         """Return (answer_id, conversation_id); a new conversation if none is given."""
         with self.conn.transaction():
@@ -124,8 +129,9 @@ class Recorder:
                 embedding_model=os.environ.get("PLUMBLINE_EMBEDDINGS", ""),
                 threshold=threshold,
                 conversation_id=conv_id,
+                scope=scope,
             )
-            conversations.touch(self.conn, conv_id)
+            conversations.touch(self.conn, conv_id, scope)
         return answer_id, conversation_id
 
 
@@ -302,8 +308,15 @@ def chat(
         question = request.messages[-1].content
         result = build_graph(search, llm, threshold).invoke({"question": question})
         # An answer that can't be recorded can't be rated, so it is not streamed.
+        if scope is not None and result["abstained"]:
+            names = ", ".join(s["name"] for s in scope["scope"])
+            result["answer"] = f"I can't answer that from {names}."
         answer_id, conversation_id = recorder(
-            question, result, threshold, request.conversation_id
+            question,
+            result,
+            threshold,
+            request.conversation_id,
+            None if scope is None else scope["scope"],
         )
     except Exception:
         log.exception("answer generation failed")
