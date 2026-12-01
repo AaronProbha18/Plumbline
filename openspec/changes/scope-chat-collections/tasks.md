@@ -12,7 +12,7 @@
 
 ## 3. Chat API
 
-- [ ] 3.1 `ChatRequest.scope`: resolve `col_` ids (drop unknown), pass them to the retriever, stream `scope_empty` and record nothing when the scope has no documents. Tests with a stub graph.
+- [x] 3.1 `ChatRequest.scope`: resolve `col_` ids (drop unknown), pass them to the retriever, stream `scope_empty` and record nothing when the scope has no documents. Tests with a stub graph.
 - [ ] 3.2 Record the copied scope on `answers` and `conversations`; conversation reads return `scope`; a scoped refusal names the scope. Tests, including that renaming or deleting a collection leaves recorded scopes unchanged.
 - [ ] 3.3 The Unanswered query skips refusals with a scope (thumbs-down still count). Test.
 

@@ -81,7 +81,21 @@ Conn = Annotated[psycopg.Connection, Depends(get_conn)]
 
 
 def get_retriever(conn: Conn, embeddings: Annotated[object, Depends(get_embeddings)]):
-    return lambda question, top_k: retrieve(conn, embeddings, question, top_k)
+    return lambda question, top_k, collection_ids=None: retrieve(
+        conn, embeddings, question, top_k, collection_ids
+    )
+
+
+def get_scoper():
+    """Resolves a chat scope; opens a connection only when a scope is given."""
+
+    def scoper(public_ids: list[str] | None) -> dict | None:
+        if not public_ids:
+            return None
+        with psycopg.connect(database_url(), autocommit=True, connect_timeout=5) as c:
+            return collections.resolve_scope(c, public_ids)
+
+    return scoper
 
 
 class Recorder:
@@ -236,6 +250,7 @@ class Message(BaseModel):
 class ChatRequest(BaseModel):
     messages: list[Message]
     conversation_id: str | None = None
+    scope: list[str] | None = None  # col_ public ids; None or [] = All documents
 
     @field_validator("messages")
     @classmethod
@@ -263,14 +278,29 @@ def chat(
     retriever: Annotated[object, Depends(get_retriever)],
     llm: Annotated[object, Depends(get_llm)],
     recorder: Annotated[object, Depends(get_recorder)],
+    scoper: Annotated[object, Depends(get_scoper)],
 ) -> StreamingResponse:
     if request.conversation_id and not recorder.resolve(request.conversation_id):
         raise HTTPException(404, "Conversation not found")
+    scope = scoper(request.scope)
+    if scope is not None and not scope["has_documents"]:
+        events = [
+            _sse(
+                "scope_empty",
+                {"message": "The selected collections have no documents."},
+            ),
+            _sse(
+                "done",
+                {"answer_id": None, "conversation_id": request.conversation_id},
+            ),
+        ]
+        return StreamingResponse(iter(events), media_type="text/event-stream")
+    search = retriever if scope is None else lambda q, k: retriever(q, k, scope["pks"])
     threshold = _threshold()
     # Option A (design D8): run to completion first, so only verified answers stream.
     try:
         question = request.messages[-1].content
-        result = build_graph(retriever, llm, threshold).invoke({"question": question})
+        result = build_graph(search, llm, threshold).invoke({"question": question})
         # An answer that can't be recorded can't be rated, so it is not streamed.
         answer_id, conversation_id = recorder(
             question, result, threshold, request.conversation_id
