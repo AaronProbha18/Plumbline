@@ -1,8 +1,8 @@
 ## Task
-1.2 GET /models/chat/status with 30 s cache, lock, refresh=true.
+2.1 useModelStatus hook in shell/health.ts (load, 60 s, refresh on demand, starts Checking).
 
 ## Plan
-- model_status.chat_status(refresh) with module cache + lock; route in api/app.py.
-- backend/tests/test_model_status_api.py: cache, refresh, expiry, no internals, /health untouched.
+- Add ModelStatus type + useModelStatus to health.ts; tests in health.dom.test.tsx (fake timers).
+- Not wired yet (2.2 / 2.3).
 ## Checks
-ruff, pytest
+npm run lint, build, test
