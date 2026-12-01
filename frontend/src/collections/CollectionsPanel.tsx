@@ -29,7 +29,7 @@ export function CollectionsPanel({ collections, total, unsorted, selected, onSel
     { key: 'unsorted', name: 'Unsorted', count: unsorted },
   ]
   return (
-    <nav aria-label="Collections" className="md:w-56 md:shrink-0">
+    <nav aria-label="Collections">
       <ul className="flex flex-col gap-0.5">
         {entries.map((e) => (
           <li key={e.key}>

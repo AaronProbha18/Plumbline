@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import App from '@/App'
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+type Col = { id: string; name: string; document_count: number }
+const hr: Col = { id: 'col_hr', name: 'HR Policies', document_count: 1 }
+const leave = {
+  document_id: 'doc_1',
+  title: 'Leave Policy',
+  connector: 'pdf',
+  created_at: '2026-01-01T00:00:00Z',
+  collections: [{ id: 'col_hr', name: 'HR Policies' }],
+}
+
+// A stateful stub of the collections API. `fail` forces the status of the next collections write.
+function stubApi(collections: Col[], fail?: { status: number }) {
+  const calls: string[] = []
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }) // jsdom has none
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    const path = new URL(url, 'http://x').pathname
+    if (method === 'GET' && path === '/documents') return json([leave])
+    if (method === 'GET' && path === '/collections') return json(collections)
+    if (path.startsWith('/collections') && method !== 'GET') {
+      calls.push(`${method} ${path}`)
+      if (fail) return json({ detail: 'x' }, fail.status)
+      if (method === 'POST') {
+        const created = { id: 'col_new', name: JSON.parse(String(init?.body)).name, document_count: 0 }
+        collections.push(created)
+        return json(created, 201)
+      }
+      const target = collections.find((c) => path === `/collections/${c.id}`)!
+      if (method === 'PATCH') {
+        target.name = JSON.parse(String(init?.body)).name
+        return json(target)
+      }
+      collections.splice(collections.indexOf(target), 1)
+      return new Response(null, { status: 204 })
+    }
+    if (method === 'GET' && path === '/conversations') return json([])
+    if (method === 'GET' && path === '/unanswered') return json({ items: [], counts: { open: 0, dismissed: 0 } })
+    if (method === 'GET' && path === '/quality') return json({ state: 'not_measured', eval_command: 'x' })
+    throw new Error(`unstubbed request: ${method} ${url}`)
+  })
+  return calls
+}
+
+beforeEach(() => window.history.replaceState(null, '', '/app/documents'))
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  window.history.replaceState(null, '', '/')
+})
+
+test('New collection adds it to the panel and selects it', async () => {
+  stubApi([{ ...hr }])
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByRole('navigation', { name: 'Collections' })
+
+  await user.click(screen.getByRole('button', { name: 'New collection' }))
+  await user.type(screen.getByLabelText('Collection name'), 'Onboarding')
+  await user.click(screen.getByRole('button', { name: 'Create' }))
+
+  const panel = screen.getByRole('navigation', { name: 'Collections' })
+  const created = await within(panel).findByRole('button', { name: 'Onboarding, 0 documents' })
+  expect(created.getAttribute('aria-current')).toBe('true')
+  expect(screen.queryByLabelText('Collection name')).toBeNull()
+})
+
+test.each([
+  [409, 'A collection with this name already exists.'],
+  [422, 'The name must be 1 to 100 characters.'],
+  [500, "Couldn't save the collection. Try again."],
+])('a %s on create shows its message inline and keeps the form', async (status, message) => {
+  stubApi([{ ...hr }], { status })
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByRole('navigation', { name: 'Collections' })
+
+  await user.click(screen.getByRole('button', { name: 'New collection' }))
+  await user.type(screen.getByLabelText('Collection name'), 'x')
+  await user.click(screen.getByRole('button', { name: 'Create' }))
+
+  expect((await screen.findAllByText(message)).length).toBeGreaterThan(0)
+  expect(screen.getByLabelText('Collection name')).toBeTruthy()
+})
+
+test('Rename updates the panel and the chips on the rows', async () => {
+  const collections = [{ ...hr }]
+  stubApi(collections)
+  const user = userEvent.setup()
+  render(<App />)
+  const panel = await screen.findByRole('navigation', { name: 'Collections' })
+  await user.click(within(panel).getByRole('button', { name: 'HR Policies, 1 document' }))
+
+  await user.click(screen.getByRole('button', { name: 'Rename HR Policies' }))
+  const input = screen.getByLabelText('New name') as HTMLInputElement
+  expect(input.value).toBe('HR Policies')
+  await user.clear(input)
+  await user.type(input, 'People')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await within(panel).findByRole('button', { name: 'People, 1 document' })).toBeTruthy()
+})
+
+test('Delete asks first, then removes the collection and returns to All documents', async () => {
+  const collections = [{ ...hr }]
+  const calls = stubApi(collections)
+  const user = userEvent.setup()
+  render(<App />)
+  const panel = await screen.findByRole('navigation', { name: 'Collections' })
+  await user.click(within(panel).getByRole('button', { name: 'HR Policies, 1 document' }))
+
+  await user.click(screen.getByRole('button', { name: 'Delete HR Policies' }))
+  await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+  expect(calls).toEqual([])
+
+  await user.click(screen.getByRole('button', { name: 'Delete HR Policies' }))
+  await user.click(await screen.findByRole('button', { name: 'Delete' }))
+
+  expect(calls).toEqual(['DELETE /collections/col_hr'])
+  expect(await within(panel).findByRole('button', { name: 'All documents, 1 document' })).toBeTruthy()
+  expect(within(panel).queryByRole('button', { name: /HR Policies/ })).toBeNull()
+  expect(screen.getByText('Leave Policy')).toBeTruthy()
+})
+
+test('Rename and Delete are offered only for a real collection', async () => {
+  stubApi([{ ...hr }])
+  render(<App />)
+  await screen.findByRole('navigation', { name: 'Collections' })
+
+  expect(screen.queryByRole('button', { name: /^Rename/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Delete HR/ })).toBeNull()
+})

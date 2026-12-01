@@ -2,6 +2,7 @@ import { AlertDialog } from '@base-ui/react/alert-dialog'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PageBody, PageHeader } from '../shell/PageHeader'
+import { CollectionActions } from '../collections/CollectionActions'
 import { CollectionsPanel, type Selection } from '../collections/CollectionsPanel'
 import { useCollections } from '../collections/useCollections'
 import type { UploadOutcome } from '../upload/api'
@@ -27,7 +28,7 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
   const [busy, setBusy] = useState(false)
   const [outcome, setOutcome] = useState<UploadOutcome | null>(null)
   const [pending, setPending] = useState<DocumentSummary | null>(null)
-  const { collections, message: collectionsMessage } = useCollections()
+  const { collections, message: collectionsMessage, refresh: refreshCollections } = useCollections()
   const [chosen, setChosen] = useState<Selection>('all')
   // A collection that no longer exists falls back to everything.
   const selected = collections.some((c) => c.id === chosen) || chosen === 'unsorted' ? chosen : 'all'
@@ -59,13 +60,23 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
         description={`${documents.length} ${documents.length === 1 ? 'document' : 'documents'}. Plumbline answers only from these.`}
       />
       <PageBody className="flex flex-col gap-6 md:flex-row">
-        <CollectionsPanel
-          collections={collections}
-          total={documents.length}
-          unsorted={documents.filter((d) => d.collections.length === 0).length}
-          selected={selected}
-          onSelect={setChosen}
-        />
+        <div className="md:w-56 md:shrink-0">
+          <CollectionsPanel
+            collections={collections}
+            total={documents.length}
+            unsorted={documents.filter((d) => d.collections.length === 0).length}
+            selected={selected}
+            onSelect={setChosen}
+          />
+          <CollectionActions
+            current={collections.find((c) => c.id === selected) ?? null}
+            onChanged={(select) => {
+              if (select) setChosen(select)
+              refreshCollections()
+              refresh() // the chips on the rows carry collection names
+            }}
+          />
+        </div>
         <div className="min-w-0 max-w-[44rem] flex-1">
           <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
             Upload a PDF or Word document{' '}

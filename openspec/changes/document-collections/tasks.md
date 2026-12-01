@@ -13,7 +13,7 @@
 
 - [x] 3.1 `collections/api.ts` and a `useCollections` hook, plus `collections` on documents in `documents/api.ts`, with tests.
 - [x] 3.2 Collections panel: All documents, collections with counts, Unsorted; selecting filters the list; current collection announced. Tests.
-- [ ] 3.3 New, Rename and Delete (with confirmation) in the panel, showing 409 and 422 errors inline. Tests.
+- [x] 3.3 New, Rename and Delete (with confirmation) in the panel, showing 409 and 422 errors inline. Tests.
 - [ ] 3.4 Chips on rows, and collection checkboxes plus "New collection" in each row's actions menu. Tests, including keyboard use.
 - [ ] 3.5 Upload with a collection selected sends `collection_id`; the list and counts refresh. Tests.
 
