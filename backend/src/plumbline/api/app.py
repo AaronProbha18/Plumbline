@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
-from plumbline import collections, conversations, models, unanswered
+from plumbline import collections, conversations, model_status, models, unanswered
 from plumbline.config import check_legacy_env
 from plumbline.connectors import FileConnector, ParseError
 from plumbline.connectors.registry import load_connectors
@@ -122,6 +122,11 @@ def get_recorder(conn: Conn) -> Recorder:
 @app.get("/health")
 def health() -> dict[str, str | None]:
     return {"status": "ok", "chat_model": os.environ.get("PLUMBLINE_LLM") or None}
+
+
+@app.get("/models/chat/status")
+def chat_model_status(refresh: bool = False) -> dict[str, str | None]:
+    return model_status.chat_status(refresh)
 
 
 @app.get("/quality")
