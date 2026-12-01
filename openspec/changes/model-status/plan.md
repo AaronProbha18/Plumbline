@@ -1,8 +1,8 @@
 ## Task
-2.1 useModelStatus hook in shell/health.ts (load, 60 s, refresh on demand, starts Checking).
+2.2 Sidebar Model card shows Checking / Active / Unavailable (reason in title + aria-label).
 
 ## Plan
-- Add ModelStatus type + useModelStatus to health.ts; tests in health.dom.test.tsx (fake timers).
-- Not wired yet (2.2 / 2.3).
+- Sidebar.tsx: modelStatus prop, status words + colours, drop "Configured"; thread through AppShell, SidebarDrawer, App (useModelStatus).
+- Tests in Sidebar.test.tsx; design-tokens pair --destructive/--card.
 ## Checks
 npm run lint, build, test
