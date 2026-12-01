@@ -1,6 +1,6 @@
 ## 1. Backend
 
-- [ ] 1.1 `model_status.py`: the Ollama check via `/api/tags` (2 s timeout) and the generation fallback for other providers, mapping failures to the three fixed reasons. First confirm against a running Ollama the response shape, the `:latest` tag matching and the default base URL, and encode them in tests (with `httpx` mocked): reachable and present, unreachable, model missing, other error, fallback success and failure.
+- [x] 1.1 `model_status.py`: the Ollama check via `/api/tags` (2 s timeout) and the generation fallback for other providers, mapping failures to the three fixed reasons. First confirm against a running Ollama the response shape, the `:latest` tag matching and the default base URL, and encode them in tests (with `httpx` mocked): reachable and present, unreachable, model missing, other error, fallback success and failure.
 - [ ] 1.2 `GET /models/chat/status` with a 30 s cache, a lock against concurrent checks, and `refresh=true`. Tests: repeated calls within 30 s check once; refresh checks again; no URL, key or exception text in any response; `/health` does not call the check.
 
 ## 2. Frontend
