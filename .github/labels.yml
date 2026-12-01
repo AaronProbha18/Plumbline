@@ -4,6 +4,7 @@
 - {name: "type:bug", color: "d73a4a", description: "Does not work as documented"}
 - {name: "type:chore", color: "cfd3d7", description: "Repo-internal: CI, tooling, deps"}
 - {name: "type:docs", color: "0075ca", description: "Documentation only"}
+- {name: "type:refactor", color: "c5def5", description: "Restructures code; no change in behaviour"}
 - {name: "area:backend", color: "5319e7", description: "API, ingestion, retrieval, graph, models"}
 - {name: "area:frontend", color: "5319e7", description: "Chat UI"}
 - {name: "area:connector", color: "5319e7", description: "Connector contract or a connector"}
