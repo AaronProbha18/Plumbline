@@ -62,7 +62,7 @@ describe('DocumentsPage', () => {
     const html = render([alpha, beta])
 
     expect(html).toContain('aria-label="Collections"')
-    expect(html).toMatch(/aria-current="true"[^>]*>.*All documents.*<span>2<\/span>/)
+    expect(html).toMatch(/aria-current="true"[^>]*>.*All documents.*<span class="[^"]*">2<\/span>/)
     expect(html).toContain('Unsorted')
     expect(html).toContain('Showing All documents')
   })
