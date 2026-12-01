@@ -71,3 +71,64 @@ def test_top_k_limits_results(conn):
 
 def test_empty_index_returns_empty(conn):
     assert retrieve(conn, FixedEmbeddings(_unit(0)), "q") == []
+
+
+def _seed_scoped(conn):
+    """Three docs, one chunk each, equally near the query: A in HR, B in IT, C in none."""
+    cols = {}
+    for name in ("hr", "it"):
+        (cols[name],) = conn.execute(
+            "INSERT INTO collections (public_id, name) VALUES (%s, %s) RETURNING id",
+            (f"col_{name}", name),
+        ).fetchone()
+    for letter, col in (("a", "hr"), ("b", "it"), ("c", None)):
+        (doc,) = conn.execute(
+            "INSERT INTO documents (public_id, content_hash, title, filename,"
+            " connector) VALUES (%s, repeat(%s, 64), %s, 'f.pdf', 'pdf') RETURNING id",
+            (f"doc_{letter}", letter, letter),
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO chunks (document_id, ordinal, text, locator, embedding)"
+            " VALUES (%s, 0, %s, 'p. 1', %s::vector)",
+            (doc, letter, str(_unit(0))),
+        )
+        if col:
+            conn.execute(
+                "INSERT INTO document_collections (document_id, collection_id)"
+                " VALUES (%s, %s)",
+                (doc, cols[col]),
+            )
+    return cols
+
+
+def _texts(conn, **kwargs):
+    emb = FixedEmbeddings(_unit(0))
+    return sorted(r.text for r in retrieve(conn, emb, "q", **kwargs))
+
+
+def test_scope_returns_only_in_scope_passages(conn):
+    cols = _seed_scoped(conn)
+
+    assert _texts(conn, collection_ids=[cols["hr"]]) == ["a"]
+    assert _texts(conn, collection_ids=[cols["hr"], cols["it"]]) == ["a", "b"]
+
+
+def test_scope_filters_before_ranking(conn):
+    cols = _seed_scoped(conn)
+    # an out-of-scope chunk that is closer than the in-scope one must not crowd it out
+    conn.execute(
+        "UPDATE chunks SET embedding = %s::vector WHERE text = 'a'", (str(_unit(80)),)
+    )
+
+    emb = FixedEmbeddings(_unit(0))
+    got = retrieve(conn, emb, "q", top_k=1, collection_ids=[cols["hr"]])
+
+    assert [r.text for r in got] == ["a"]
+
+
+def test_empty_scope_returns_nothing_and_unsorted_only_unscoped(conn):
+    cols = _seed_scoped(conn)
+
+    assert _texts(conn, collection_ids=[]) == []
+    assert "c" not in _texts(conn, collection_ids=list(cols.values()))
+    assert _texts(conn) == ["a", "b", "c"]  # unscoped unchanged, incl. Unsorted

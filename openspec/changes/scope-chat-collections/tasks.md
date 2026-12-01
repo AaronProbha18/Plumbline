@@ -8,7 +8,7 @@
 
 ## 2. Retrieval
 
-- [ ] 2.1 `retrieve` takes optional `collection_ids` and filters in SQL before ranking; `None` keeps today's query. Tests over in-scope, out-of-scope and Unsorted documents: no out-of-scope passage is returned, and the unscoped result is unchanged.
+- [x] 2.1 `retrieve` takes optional `collection_ids` and filters in SQL before ranking; `None` keeps today's query. Tests over in-scope, out-of-scope and Unsorted documents: no out-of-scope passage is returned, and the unscoped result is unchanged.
 
 ## 3. Chat API
 

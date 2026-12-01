@@ -16,13 +16,28 @@ class RetrievedChunk:
     filename: str = ""  # internal; recorded with answers, never sent to clients
 
 
-def retrieve(conn: psycopg.Connection, embeddings, question: str, top_k: int = 5):
+def retrieve(
+    conn: psycopg.Connection,
+    embeddings,
+    question: str,
+    top_k: int = 5,
+    collection_ids: list[int] | None = None,
+):
+    """Top-k chunks; with `collection_ids`, only from documents in those collections."""
     query = str(list(embeddings.embed_query(question)))
+    scope, args = "", ()
+    if collection_ids is not None:
+        scope = (
+            " WHERE c.document_id IN (SELECT document_id FROM document_collections"
+            " WHERE collection_id = ANY(%s))"
+        )
+        args = (collection_ids,)
     rows = conn.execute(
         "SELECT c.id, d.public_id, d.title, c.locator, c.text,"
         " 1 - (c.embedding <=> %s::vector) AS score, d.filename"
         " FROM chunks c JOIN documents d ON d.id = c.document_id"
-        " ORDER BY c.embedding <=> %s::vector, c.id LIMIT %s",
-        (query, query, top_k),
+        + scope
+        + " ORDER BY c.embedding <=> %s::vector, c.id LIMIT %s",
+        (query, *args, query, top_k),
     ).fetchall()
     return [RetrievedChunk(*row) for row in rows]
