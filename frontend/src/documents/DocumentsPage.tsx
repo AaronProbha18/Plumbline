@@ -2,8 +2,10 @@ import { AlertDialog } from '@base-ui/react/alert-dialog'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PageBody, PageHeader } from '../shell/PageHeader'
+import { type Collection, setMembership } from '../collections/api'
 import { CollectionActions } from '../collections/CollectionActions'
 import { CollectionsPanel, type Selection } from '../collections/CollectionsPanel'
+import { NewCollectionDialog } from '../collections/NewCollectionDialog'
 import { useCollections } from '../collections/useCollections'
 import type { UploadOutcome } from '../upload/api'
 import type { DocumentSummary } from './api'
@@ -29,6 +31,8 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
   const [outcome, setOutcome] = useState<UploadOutcome | null>(null)
   const [pending, setPending] = useState<DocumentSummary | null>(null)
   const { collections, message: collectionsMessage, refresh: refreshCollections } = useCollections()
+  const [newFor, setNewFor] = useState<DocumentSummary | null>(null)
+  const [actionMessage, setActionMessage] = useState('')
   const [chosen, setChosen] = useState<Selection>('all')
   // A collection that no longer exists falls back to everything.
   const selected = collections.some((c) => c.id === chosen) || chosen === 'unsorted' ? chosen : 'all'
@@ -41,6 +45,21 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
     setOutcome(await uploadAndRefresh(file, refresh))
     setBusy(false)
     input.value = '' // allow re-uploading the same file
+  }
+
+  function reloadBoth() {
+    refreshCollections()
+    refresh()
+  }
+
+  async function toggle(document: DocumentSummary, collection: Collection, member: boolean) {
+    try {
+      await setMembership(collection.id, document.document_id, member)
+      setActionMessage('')
+    } catch {
+      setActionMessage("Couldn't change the collections. Try again.")
+    }
+    reloadBoth()
   }
 
   function confirmDelete() {
@@ -72,8 +91,7 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
             current={collections.find((c) => c.id === selected) ?? null}
             onChanged={(select) => {
               if (select) setChosen(select)
-              refreshCollections()
-              refresh() // the chips on the rows carry collection names
+              reloadBoth() // the chips on the rows carry collection names
             }}
           />
         </div>
@@ -114,11 +132,26 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
           {documents.length > 0 && shown.length === 0 ? (
             <p className="text-sm text-muted-foreground">No documents match.</p>
           ) : (
-            <DocumentList documents={shown} onDelete={setPending} />
+            <DocumentList
+              documents={shown}
+              onDelete={setPending}
+              collections={collections}
+              onToggle={toggle}
+              onNewCollection={setNewFor}
+            />
           )}
           <p role="status" aria-live="polite" className="mt-2 min-h-5 text-sm text-destructive">
-            {message || collectionsMessage}
+            {message || collectionsMessage || actionMessage}
           </p>
+
+          <NewCollectionDialog
+            title={newFor?.title ?? null}
+            onClose={() => setNewFor(null)}
+            onCreate={async (id) => {
+              if (newFor) await setMembership(id, newFor.document_id, true)
+              reloadBoth()
+            }}
+          />
 
           <AlertDialog.Root open={pending !== null} onOpenChange={(next) => !next && setPending(null)}>
             <AlertDialog.Portal>

@@ -38,6 +38,15 @@ describe('DocumentList', () => {
     expect(html).toContain('aria-label="Delete Returns"')
   })
 
+  it('shows a chip per collection and a named Collections menu button', () => {
+    const html = render([{ ...docs[0], collections: [{ id: 'col_1', name: 'HR Policies' }] }])
+
+    expect(html).toContain('aria-label="Collections of Handbook"')
+    expect(html).toContain('HR Policies')
+    expect(html).toContain('aria-label="Collections for Handbook"')
+    expect(html).not.toContain('aria-label="Collections of Returns"')
+  })
+
   it('escapes titles', () => {
     const html = render([{ ...docs[0], title: '<img src=x onerror=alert(1)>' }])
 
