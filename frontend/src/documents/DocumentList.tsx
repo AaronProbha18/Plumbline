@@ -1,15 +1,8 @@
 import { Button } from '@/components/ui/button'
 import type { Collection } from '../collections/api'
+import { Icon } from '../collections/Icon'
 import { RowMenu } from '../collections/RowMenu'
 import type { DocumentSummary } from './api'
-
-function Icon({ path }: { path: string }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
-      <path d={path} />
-    </svg>
-  )
-}
 
 /** Indexed documents in the order given (newest first from the API). */
 export function DocumentList({
@@ -46,7 +39,7 @@ export function DocumentList({
             <tr key={d.document_id} className="border-t border-border">
               <td className="px-4 py-2 font-medium">
                 <span className="flex items-center gap-2.5">
-                  <Icon path="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5" />
+                  <Icon name="doc" />
                   <span className="min-w-0 break-words">{d.title}</span>
                 </span>
               </td>
@@ -79,7 +72,7 @@ export function DocumentList({
                     onNew={() => onNewCollection(d)}
                   />
                   <Button variant="ghost" size="icon-lg" aria-label={`Delete ${d.title}`} onClick={() => onDelete(d)}>
-                    <Icon path="M4 7h16M10 11v6M14 11v6M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M9 7V4h6v3" />
+                    <Icon name="trash" />
                   </Button>
                 </div>
               </td>

@@ -5,6 +5,7 @@ import { PageBody, PageHeader } from '../shell/PageHeader'
 import { type Collection, setMembership } from '../collections/api'
 import { CollectionActions } from '../collections/CollectionActions'
 import { CollectionsPanel, type Selection } from '../collections/CollectionsPanel'
+import { Icon } from '../collections/Icon'
 import { NewCollectionDialog } from '../collections/NewCollectionDialog'
 import { useCollections } from '../collections/useCollections'
 import { type UploadOutcome, uploadDocument } from '../upload/api'
@@ -86,9 +87,7 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
         description={description(documents.length, collections.length)}
         action={
           <Button disabled={busy} onClick={() => fileInput.current?.click()}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 16V4M6 10l6-6 6 6M5 20h14" />
-            </svg>
+            <Icon name="upload" />
             Upload
           </Button>
         }
@@ -112,9 +111,7 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
         </div>
         <div className="min-w-0 max-w-[44rem] flex-1">
           <div className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-border bg-muted/40 px-4 py-6 text-center">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-muted-foreground">
-              <path d="M12 16V4M6 10l6-6 6 6M5 20h14" />
-            </svg>
+            <Icon name="upload" size={24} className="text-muted-foreground" />
             <label className="flex flex-col items-center gap-1 text-sm font-semibold">
               Upload a PDF or Word document{' '}
               <input
@@ -143,10 +140,7 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
           <div className="my-4 flex flex-wrap items-center gap-3">
             <label className="relative flex min-w-56 flex-1 items-center">
               <span className="sr-only">Search</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="pointer-events-none absolute start-3 text-muted-foreground">
-                <circle cx="11" cy="11" r="7" />
-                <path d="M20 20l-3.5-3.5" />
-              </svg>
+              <Icon name="search" className="pointer-events-none absolute start-3 text-muted-foreground" />
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search documents" className={`${field} w-full ps-9`} />
             </label>
             <div role="group" aria-label="Filter by type" className="inline-flex rounded-lg border border-border p-0.5">

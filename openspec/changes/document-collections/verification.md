@@ -9,7 +9,7 @@ Postgres: `plumbline-db-1` (pgvector, pg18) via `docker compose up -d db`.
 | `uv run python -m pytest -q` (backend/; Windows form of `uv run pytest`) | 334 passed, 1 skipped (db tests ran) |
 | `npm run lint` (frontend/) | clean (oxlint, no findings) |
 | `npm run build` (frontend/) | built; only the existing chunk-size notice |
-| `npm test` (frontend/, from `D:\...`) | 50 files, 420 tests passed (re-run after the contrast fix) |
+| `npm test` (frontend/, from `D:\...`) | 50 files, 422 tests passed (re-run after the design alignment and review fixes; lint, build and tests clean) |
 | `PYTHONPATH=tools uv run python tools/validate.py` (datamodel/) | 1 domain, 8 tables, 0 errors |
 | `uv run python -m pytest -q -rs` (datamodel/) | 47 passed, 4 skipped (`psql` not on PATH; `test_drift.py` and `test_postgres.py` DB tests) |
 | Drift check: `alembic upgrade head` on one DB (`PLUMBLINE_EMBEDDING_DIM=8`), `tools/ddl.py --model models/plumbline` loaded into a second DB, then `tools/drift.py` on the two | `no drift`, exit 0. `psql` was run through `docker exec` into the pg18 container; both scratch DBs dropped afterwards. CI's `plumbline-drift` job must still be green on the PR. |
@@ -36,6 +36,7 @@ N/A per eval-plan (collections do not touch retrieval, prompts, the graph or ref
 
 - Design amended during the run (committed before implementation): `document_collections` has a surrogate `id` plus a unique pair, and task 1.1 was added to extend the datamodel toolkit for the `lower(name)` expression index.
 - Task 4.1 was finished by the orchestrator after the sub-agent stalled; its docs diff was reviewed and committed. The first draft cited an invented open-question id (`OQ-COLLECTIONS-001`); it was removed.
+- After verify: the Documents page was restyled to the Plumbline design (tokens only, five `style(frontend)` commits) and the review findings were applied (shared `Icon`, UNVERIFIED note on Base UI menu group parts). Only frontend files changed since the backend, datamodel and drift runs, so only the frontend checks were re-run.
 - Contrast gap found by the first verify run was fixed in commit `test(frontend): measure contrast ...`; only the frontend test file changed, so only the frontend checks were re-run.
 - The 4 skipped datamodel tests were not run (no `psql` on PATH); the drift check above covers the same comparison.
 

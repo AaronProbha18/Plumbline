@@ -1,6 +1,7 @@
 import { Menu } from '@base-ui/react/menu'
 import { Button } from '@/components/ui/button'
 import type { Collection } from './api'
+import { Icon } from './Icon'
 
 type Props = {
   title: string
@@ -19,15 +20,12 @@ export function RowMenu({ title, collections, memberOf, onToggle, onNew }: Props
   return (
     <Menu.Root>
       <Menu.Trigger render={<Button variant="ghost" size="icon-lg" aria-label={`Collections for ${title}`} />}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="5" cy="12" r="1" />
-          <circle cx="12" cy="12" r="1" />
-          <circle cx="19" cy="12" r="1" />
-        </svg>
+        <Icon name="more" />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={4}>
           <Menu.Popup className="min-w-48 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg">
+            {/* UNVERIFIED: Base UI Menu.Group, GroupLabel and Separator rendering and a11y; confirm in the browser */}
             <Menu.Group>
               <Menu.GroupLabel className="px-3 pt-1.5 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
                 Add to collections
