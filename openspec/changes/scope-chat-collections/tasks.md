@@ -1,6 +1,6 @@
 ## 0. Prerequisite
 
-- [ ] 0.1 Confirm #71 is merged, rebase this branch on `main`, and check the design's table and column names against the merged code; update `design.md` if they differ.
+- [x] 0.1 Confirm #71 is merged, rebase this branch on `main`, and check the design's table and column names against the merged code; update `design.md` if they differ.
 
 ## 1. Storage
 

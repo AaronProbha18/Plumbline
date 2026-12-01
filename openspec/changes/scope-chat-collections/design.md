@@ -66,5 +66,5 @@ Migration `0007`; `answers.yaml` and `conversations.yaml` list the column (ADR 0
 
 ## Risks / Open Questions
 
-- UNVERIFIED - confirm by reading the merged #71 code: the table and column names (`document_collections.collection_id`) and the public-id prefix match the design here; adjust the SQL if #71 changed them.
+- Verified against merged #71 (`0006_collections.py`, `collections.py`): `collections(id, public_id, name)` and `document_collections(document_id, collection_id)` match; public ids use the `col_` prefix. No SQL changes needed.
 - The stored scope names are user-typed collection names; they share OQ-ANSWERS-001's free-text classification.
