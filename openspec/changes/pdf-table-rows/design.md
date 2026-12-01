@@ -21,9 +21,11 @@
 - **Why**: The committed summaries have no per-question results, and #26 may land first and move the baseline.
 - UNVERIFIED - confirm by reading the eval runner: whether it writes per-question results. If not, the baseline task records them from its detailed report, without changing the runner.
 
-### Run-to-run variation (triage decision)
+### One pre run, one post run (revised at triage)
 
-- **Choice**: Use #26's measured variation if #26 has merged by then; otherwise run the PDF baseline twice at fixed settings and take the largest metric difference as the noise floor.
+- **Choice**: One PDF run before the parser change and one after, on the same machine; one DOCX run after. Variation is #26's figure if merged, otherwise 0.10 (the PDF correctness spread between the committed `post-rename` and `windows-cpu` summaries).
+- **Alternatives**: Two pre runs to measure variation (rejected: about an hour per run for a figure #26 will measure). Reusing `post-rename` as the baseline (rejected: no per-question ids, and a different host).
+- **Premise check**: The committed summaries show PDF ahead of DOCX (0.833 / 0.733 vs 0.667), unlike the 7.4 run the issue cites. Task 2.1 stops the change if the pre run's failing PDF questions are not mostly table questions.
 
 ### Landing order with #26 (triage decision)
 
