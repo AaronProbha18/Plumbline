@@ -28,10 +28,11 @@ import {
   SquareIcon,
 } from "lucide-react";
 import type { FC } from "react";
-import { type Citation } from "@/chat/adapter";
+import { type Citation, type Scope } from "@/chat/adapter";
 import { AddedToUnanswered } from "@/chat/AddedToUnanswered";
 import { Citations } from "@/chat/Citations";
 import { ScopeChip } from "@/chat/ScopeChip";
+import { ScopeNote } from "@/chat/ScopeNote";
 import { FeedbackControls } from "@/feedback/FeedbackControls";
 
 const isNewChatView = (s: AssistantState) => s.thread.messages.length === 0;
@@ -235,6 +236,8 @@ const AssistantMessage: FC = () => {
     (s) => (s.message.metadata.custom?.citations as Citation[]) ?? NO_CITATIONS,
   );
   const abstained = useAuiState((s) => s.message.metadata.custom?.abstained === true);
+  // A refusal inside a scope is not added to Unanswered (the server skips it).
+  const scoped = useAuiState((s) => !!(s.message.metadata.custom?.scope as Scope | undefined)?.length);
   const answerId = useAuiState(
     (s) => s.message.metadata.custom?.answerId as string | undefined,
   );
@@ -251,7 +254,8 @@ const AssistantMessage: FC = () => {
       >
         <MessagePrimitive.Parts components={{ Text: MarkdownText }} />
         <Citations citations={citations} />
-        <AddedToUnanswered abstained={abstained} answerId={answerId} />
+        <ScopeNote />
+        <AddedToUnanswered abstained={abstained && !scoped} answerId={answerId} />
         <MessageError />
       </div>
 

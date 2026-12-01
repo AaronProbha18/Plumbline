@@ -11,6 +11,7 @@ export type Turn = {
   question: string
   answer: string
   abstained: boolean
+  scope: Scope
   citations: Citation[]
 }
 
