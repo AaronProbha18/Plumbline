@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { UploadOutcome } from '../upload/api'
 import type { DocumentSummary } from './api'
 import { DocumentsPage } from './DocumentsPage'
-import { filterBySelection, filterDocuments, uploadAndRefresh } from './pageLogic'
+import { description, filterBySelection, filterDocuments, uploadAndRefresh } from './pageLogic'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -56,6 +56,12 @@ describe('DocumentsPage', () => {
     expect(html).toContain('border-b')
     expect(html).toContain('2 documents. Plumbline answers only from these.')
     expect(render([alpha])).toContain('1 document. Plumbline')
+  })
+
+  it('has a named Upload button in the header and says how many collections there are', () => {
+    expect(render([alpha])).toMatch(/<button[^>]*>.*Upload<\/button>/)
+    expect(description(6, 4)).toBe('6 documents in 4 collections. A document can be in several collections.')
+    expect(description(1, 1)).toBe('1 document in 1 collection. A document can be in several collections.')
   })
 
   it('renders the collections panel with All documents and Unsorted', () => {

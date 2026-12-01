@@ -4,6 +4,12 @@ import type { DocumentSummary } from './api'
 
 export type TypeFilter = 'all' | 'pdf' | 'docx'
 
+export function description(documents: number, collections: number): string {
+  const n = `${documents} ${documents === 1 ? 'document' : 'documents'}`
+  if (collections === 0) return `${n}. Plumbline answers only from these.`
+  return `${n} in ${collections} ${collections === 1 ? 'collection' : 'collections'}. A document can be in several collections.`
+}
+
 /** Title contains the query (any case), and the connector matches the type unless it is "all". */
 export function filterDocuments(documents: DocumentSummary[], query: string, type: TypeFilter): DocumentSummary[] {
   const q = query.trim().toLowerCase()

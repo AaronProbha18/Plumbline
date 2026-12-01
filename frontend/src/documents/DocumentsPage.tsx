@@ -1,5 +1,5 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PageBody, PageHeader } from '../shell/PageHeader'
 import { type Collection, setMembership } from '../collections/api'
@@ -10,7 +10,7 @@ import { useCollections } from '../collections/useCollections'
 import { type UploadOutcome, uploadDocument } from '../upload/api'
 import type { DocumentSummary } from './api'
 import { DocumentList } from './DocumentList'
-import { type TypeFilter, filterBySelection, filterDocuments, uploadAndRefresh } from './pageLogic'
+import { type TypeFilter, description, filterBySelection, filterDocuments, uploadAndRefresh } from './pageLogic'
 
 const FAILED: UploadOutcome['kind'][] = ['unsupported', 'unreadable', 'error']
 const field =
@@ -28,6 +28,7 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
   const [query, setQuery] = useState('')
   const [type, setType] = useState<TypeFilter>('all')
   const [busy, setBusy] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
   const [outcome, setOutcome] = useState<UploadOutcome | null>(null)
   const [pending, setPending] = useState<DocumentSummary | null>(null)
   const { collections, message: collectionsMessage, refresh: refreshCollections } = useCollections()
@@ -77,7 +78,15 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
     <>
       <PageHeader
         title="Documents"
-        description={`${documents.length} ${documents.length === 1 ? 'document' : 'documents'}. Plumbline answers only from these.`}
+        description={description(documents.length, collections.length)}
+        action={
+          <Button disabled={busy} onClick={() => fileInput.current?.click()}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 16V4M6 10l6-6 6 6M5 20h14" />
+            </svg>
+            Upload
+          </Button>
+        }
       />
       <PageBody className="flex flex-col gap-6 md:flex-row">
         <div className="md:w-56 md:shrink-0">
@@ -100,6 +109,7 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
           <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
             Upload a PDF or Word document{' '}
             <input
+              ref={fileInput}
               type="file"
               accept=".pdf,.docx"
               onChange={onUpload}
