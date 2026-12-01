@@ -4,7 +4,7 @@
 
 ## 1. Storage
 
-- [ ] 1.1 Alembic revision `0007` adds `scope jsonb` to `answers` and `conversations`; update `answers.yaml` and `conversations.yaml` in `datamodel/models/plumbline/domains/rag/tables/` in the same task (ADR 0004). Test upgrade and downgrade.
+- [x] 1.1 Alembic revision `0007` adds `scope jsonb` to `answers` and `conversations`; update `answers.yaml` and `conversations.yaml` in `datamodel/models/plumbline/domains/rag/tables/` in the same task (ADR 0004). Test upgrade and downgrade.
 
 ## 2. Retrieval
 
