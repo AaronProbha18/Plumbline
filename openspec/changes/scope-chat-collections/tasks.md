@@ -25,4 +25,4 @@
 ## 5. Eval and docs
 
 - [ ] 5.1 Run `uv run plumbline-eval` with All documents, compare against the latest baseline per `eval-plan.md`, commit the summary under `evals/baselines/scope-chat-collections/`, and record the results in `verification.md`.
-- [ ] 5.2 `docs/architecture/overview.md` (chat request scope, retrieval filter, new columns, Unanswered rule) and the chat section of the frontend guide.
+- [x] 5.2 `docs/architecture/overview.md` (chat request scope, retrieval filter, new columns, Unanswered rule) and the chat section of the frontend guide.

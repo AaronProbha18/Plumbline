@@ -36,6 +36,10 @@ src/
           adapter.ts   assistant-ui adapter for POST /chat (createChatAdapter)
           restore.ts   saved turns -> initial thread messages
           ChatHeader.tsx  conversation title and "Searching all N documents"
+          ScopedChat.tsx  header plus chat; owns the chat's scope, remounted per chat
+          ScopeMenu.tsx   header menu: All documents / Selected collections with counts
+          ScopeChip.tsx   composer chip naming the scope; nothing for All documents
+          ScopeNote.tsx   "Searched: <names>" under scoped answers; "Search all documents instead" on a scoped refusal or empty scope
           ChatPane.tsx runtime, welcome suggestions and Thread
           Citations.tsx
           AddedToUnanswered.tsx  "Added to Unanswered" link under a recorded refusal
@@ -129,6 +133,14 @@ the URL is replaced with `/app/chats/{id}` and the list refreshes.
 `createChatAdapter(conversation)` sends the `conversation_id` it holds and
 learns it from `done`; the `onConversation` callback is captured when the
 pane mounts.
+
+**Scope.** `ScopedChat` holds the chat's scope (`null` is All documents),
+starting from the saved conversation's `scope` and remounted with the chat's
+`key`. `createChatAdapter(conversation, scope)` sends the `col_` ids and omits
+`scope` for `null` or `[]`; the adapter turns a `scope_empty` event into a
+message with `custom.scopeEmpty`. `ScopeNote` re-asks a refused question as a
+new turn with `runConfig.custom.searchAll`, which sends All documents for that
+request only; the chat's own scope is unchanged.
 
 On the chat page, `AppShell` shows nothing until `useDocuments` reports
 `loaded`, so there is no first-run flash. It then shows `FirstRun` when the
