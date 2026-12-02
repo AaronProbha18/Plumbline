@@ -15,10 +15,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
 from plumbline import collections, conversations, model_status, models, unanswered
+from plumbline.api.errors import register
 from plumbline.config import check_legacy_env
 from plumbline.connectors import FileConnector, ParseError
 from plumbline.connectors.registry import load_connectors
-from plumbline.conversations import InvalidTitle
 from plumbline.db import database_url
 from plumbline.feedback import FeedbackRequest, record_answer, save_feedback
 from plumbline.graph import DEFAULT_THRESHOLD, build_graph
@@ -28,6 +28,7 @@ from plumbline.retrieval import retrieve
 
 check_legacy_env()
 app = FastAPI(title="Plumbline")
+register(app)
 log = logging.getLogger(__name__)
 
 
@@ -183,14 +184,7 @@ def upload_document(
 ) -> dict:
     if collection_id and not collections.exists(conn, collection_id):
         raise HTTPException(404, "Collection not found")
-    try:
-        result = ingest(
-            conn, file.file.read(), file.filename or "", connectors, embeddings
-        )
-    except UnsupportedFileType as exc:
-        raise HTTPException(415, str(exc)) from exc
-    except ParseError as exc:
-        raise HTTPException(422, str(exc)) from exc
+    result = ingest(conn, file.file.read(), file.filename or "", connectors, embeddings)
     if collection_id:
         collections.add_document(conn, collection_id, result.document_id)
     if not result.created:
@@ -357,24 +351,14 @@ def list_collections(conn: Conn) -> list[dict]:
 
 @app.post("/collections", status_code=201)
 def create_collection(request: CollectionRequest, conn: Conn) -> dict:
-    try:
-        return collections.create(conn, request.name)
-    except collections.InvalidName as exc:
-        raise HTTPException(422, str(exc)) from exc
-    except collections.DuplicateName:
-        raise HTTPException(409, "A collection with this name exists") from None
+    return collections.create(conn, request.name)
 
 
 @app.patch("/collections/{collection_id}")
 def rename_collection(
     collection_id: str, request: CollectionRequest, conn: Conn
 ) -> dict:
-    try:
-        renamed = collections.rename(conn, collection_id, request.name)
-    except collections.InvalidName as exc:
-        raise HTTPException(422, str(exc)) from exc
-    except collections.DuplicateName:
-        raise HTTPException(409, "A collection with this name exists") from None
+    renamed = collections.rename(conn, collection_id, request.name)
     if renamed is None:
         raise HTTPException(404, "Collection not found")
     return renamed
@@ -416,12 +400,9 @@ def list_unanswered(
 def dismiss_unanswered(
     unanswered_id: str, conn: Conn, request: unanswered.DismissRequest | None = None
 ) -> Response:
-    try:
-        found = unanswered.dismiss(
-            conn, unanswered_id, request or unanswered.DismissRequest()
-        )
-    except unanswered.ReasonRequired as exc:
-        raise HTTPException(422, str(exc)) from exc
+    found = unanswered.dismiss(
+        conn, unanswered_id, request or unanswered.DismissRequest()
+    )
     if not found:
         raise HTTPException(404, "Not found")
     return Response(status_code=204)
@@ -463,10 +444,7 @@ def get_conversation(conversation_id: str, conn: Conn) -> dict:
 def rename_conversation(
     conversation_id: str, request: RenameRequest, conn: Conn
 ) -> dict:
-    try:
-        renamed = conversations.rename(conn, conversation_id, request.title)
-    except InvalidTitle as exc:
-        raise HTTPException(422, str(exc)) from exc
+    renamed = conversations.rename(conn, conversation_id, request.title)
     if renamed is None:
         raise HTTPException(404, "Conversation not found")
     return renamed

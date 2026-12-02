@@ -37,7 +37,7 @@ goes:
 | Adding… | Goes in |
 | --- | --- |
 | a file connector | its own package, registered under the `plumbline.connectors` entry point ([guide](../guides/connector-development-guide.md)); built-ins in `backend/src/plumbline/connectors/builtin/` |
-| an API route | `backend/src/plumbline/api/app.py` (thin: validate, call a module, map errors to status codes) |
+| an API route | `backend/src/plumbline/api/app.py` (thin: validate, call a module; errors are mapped once in `api/errors.py`) |
 | a schema change | a new revision in `backend/migrations/versions/` |
 | a UI page or component | `frontend/src/chat/`, `conversations/`, `documents/`, `collections/`, `connectors/`, `unanswered/` or `shell/` (navigation and layout), or a new folder per feature; vendored kit parts in `frontend/src/components/` ([guide §4.1](../guides/frontend-development-guide.md#4-components)) |
 | the quality summary the UI shows | `backend/src/plumbline/quality.py` (`GET /quality`); the Connectors page reads it |

@@ -16,6 +16,9 @@ class InvalidName(InvalidInput, ValueError):
 class DuplicateName(Conflict, ValueError):
     """Another collection already has this name, ignoring case."""
 
+    def __init__(self, message: str = "A collection with this name exists"):
+        super().__init__(message)
+
 
 def _clean(name: str) -> str:
     name = name.strip()
@@ -47,7 +50,7 @@ def create(conn: psycopg.Connection, name: str) -> dict:
             (public_id, name),
         )
     except errors.UniqueViolation:
-        raise DuplicateName(name) from None
+        raise DuplicateName from None
     return _row(public_id, name, 0)
 
 
@@ -61,7 +64,7 @@ def rename(conn: psycopg.Connection, public_id: str, name: str) -> dict | None:
             (name, public_id),
         ).fetchone()
     except errors.UniqueViolation:
-        raise DuplicateName(name) from None
+        raise DuplicateName from None
     if row is None:
         return None
     (count,) = conn.execute(
