@@ -91,7 +91,7 @@ def get_scoper(conn: Conn):
 
 # ponytail: chat logic, not a provider; moves to features/chat/service.py in #98
 class Recorder:
-    """Records an answer in a conversation; model ids come from the environment."""
+    """Records an answer in a conversation; model ids come from Settings."""
 
     def __init__(self, conn: psycopg.Connection, settings: Settings):
         self.conn = conn

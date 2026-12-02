@@ -12,7 +12,7 @@ Ten environment variables are read across `api/app.py`, `models.py`, `model_stat
 - The `INSIGHT_RAG_*` legacy check is dropped (decided in #91): `PLUMBLINE_` is the only prefix. `LegacyConfigError`, `check_legacy_env` and `config.py` are removed, with their tests and docs rows. A leftover `INSIGHT_RAG_*` variable is now silently ignored; this is the one behaviour change in this refactor.
 - Invalid values (for example a non-numeric `PLUMBLINE_ABSTAIN_THRESHOLD`) raise an error naming the variable, never its value. Optional model variables stay optional for the API and fail at first use naming the variable, as today. The eval runner requires `PLUMBLINE_LLM`, `PLUMBLINE_EMBEDDINGS` and `PLUMBLINE_JUDGE_LLM` when it starts.
 - API: `create_app()` calls `Settings.from_env()` once so invalid values fail at startup; `api/deps.get_settings()` builds a fresh `Settings` per request (`ponytail:` per-request read; cache when #23 adds saved settings). Routes and providers take settings from it.
-- Model caching is unchanged: the cached chat and embedding models are built once from the settings at first use, as today.
+- Model caching keeps one model per distinct `Settings` value, built at first use; nothing changes variables at runtime today.
 - Eval runner: builds `Settings` once and passes it down; it stops writing `os.environ["DATABASE_URL"]` and hands the throwaway database URL to Alembic through `Config.attributes`. `migrations/env.py` reads that attribute, else `Settings.from_env().database_url`.
 - `test_boundaries.py`: only `core/settings.py` may use `os.environ` or `os.getenv`; `CONFIG_READERS` is replaced by that rule.
 - Docs: the architecture overview and backend guide name `core/settings.py` as the only environment reader and list the variables.
