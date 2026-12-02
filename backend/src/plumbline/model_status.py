@@ -26,8 +26,8 @@ _lock = threading.Lock()
 _cached: tuple[float, tuple[str, str | None]] | None = None
 
 
-def _ollama(name: str) -> tuple[str, str | None]:
-    base = Settings.from_env().model_base_url or _OLLAMA_URL
+def _ollama(name: str, settings: Settings) -> tuple[str, str | None]:
+    base = settings.model_base_url or _OLLAMA_URL
     try:
         response = httpx.get(f"{base.rstrip('/')}/api/tags", timeout=2)
         response.raise_for_status()
@@ -39,11 +39,11 @@ def _ollama(name: str) -> tuple[str, str | None]:
     return ("active", None) if wanted in installed else ("unavailable", NOT_INSTALLED)
 
 
-def _generate() -> tuple[str, str | None]:
+def _generate(settings: Settings) -> tuple[str, str | None]:
     # ponytail: the worker thread is abandoned on timeout; fine for a 30 s-cached check.
     pool = ThreadPoolExecutor(max_workers=1)
     try:
-        pool.submit(lambda: models.chat_model().invoke("ping")).result(
+        pool.submit(lambda: models.chat_model(settings).invoke("ping")).result(
             _FALLBACK_TIMEOUT
         )
     except FutureTimeout:
@@ -53,25 +53,25 @@ def _generate() -> tuple[str, str | None]:
     return "active", None
 
 
-def check_chat_model() -> tuple[str, str | None]:
+def check_chat_model(settings: Settings) -> tuple[str, str | None]:
     """(status, reason) for `PLUMBLINE_LLM`: `active`, or `unavailable` with a fixed reason."""
-    llm = Settings.from_env().llm
+    llm = settings.llm
     if not llm:
         return "unavailable", NOT_CONFIGURED
     provider, _, name = llm.partition(":")
     try:
-        return _ollama(name) if provider == "ollama" else _generate()
+        return _ollama(name, settings) if provider == "ollama" else _generate(settings)
     # Deliberate: any failure becomes the fixed reason; details go to the log only.
     except Exception:
         log.exception("chat model check failed")
         return "unavailable", FAILED
 
 
-def chat_status(refresh: bool = False) -> dict[str, str | None]:
+def chat_status(settings: Settings, refresh: bool = False) -> dict[str, str | None]:
     """The check, cached 30 s per process; the lock keeps concurrent requests to one check."""
     global _cached
     with _lock:
         if refresh or _cached is None or time.monotonic() - _cached[0] >= _TTL:
-            _cached = (time.monotonic(), check_chat_model())
+            _cached = (time.monotonic(), check_chat_model(settings))
         status, reason = _cached[1]
     return {"status": status, "reason": reason}

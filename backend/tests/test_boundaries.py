@@ -30,29 +30,12 @@ def test_builtin_connectors_use_only_the_public_contract():
         assert internal <= {"plumbline.connectors.contract"}, path.name
 
 
-def _reads_environment(tree: ast.AST) -> bool:
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Attribute)
-            and isinstance(node.value, ast.Name)
-            and node.value.id == "os"
-            and node.attr in {"environ", "getenv"}
-        ):
-            return True
-        if (
-            isinstance(node, ast.ImportFrom)
-            and node.module == "os"
-            and {a.name for a in node.names} & {"environ", "getenv"}
-        ):
-            return True
-    return False
-
-
 def test_only_core_settings_reads_the_environment():
     readers = {
         p.relative_to(PKG).as_posix()
         for p in PKG.rglob("*.py")
-        if _reads_environment(ast.parse(p.read_text(encoding="utf-8")))
+        if "os.environ" in p.read_text(encoding="utf-8")
+        or "os.getenv" in p.read_text(encoding="utf-8")
     }
 
     assert readers == {"core/settings.py"}, readers

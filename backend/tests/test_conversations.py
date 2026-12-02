@@ -3,6 +3,7 @@ import pytest
 
 from plumbline import conversations
 from plumbline.api.deps import Recorder
+from plumbline.core.settings import Settings
 from plumbline.feedback import record_answer
 
 pytestmark = pytest.mark.db
@@ -158,7 +159,7 @@ RESULT = {"answer": "a", "citations": [], "abstained": False}
 
 
 def test_recorder_creates_then_joins(conn):
-    record = Recorder(conn)
+    record = Recorder(conn, Settings.from_env())
 
     first_answer, conv = record("First question", RESULT, 0.3)
     before = conversations.list_all(conn)[0]["updated_at"]
@@ -176,7 +177,9 @@ def test_recorder_creates_then_joins(conn):
 
 def test_recorder_failure_leaves_no_conversation(conn):
     with pytest.raises(KeyError):
-        Recorder(conn)("q", {"answer": "a", "abstained": False}, 0.3)  # no citations
+        Recorder(conn, Settings.from_env())(
+            "q", {"answer": "a", "abstained": False}, 0.3
+        )  # no citations
 
     assert conversations.list_all(conn) == []
 
@@ -186,7 +189,7 @@ def test_scope_is_copied_on_answers_and_conversations_and_survives_rename_and_de
 ):
     conn.execute("INSERT INTO collections (public_id, name) VALUES ('col_hr', 'HR')")
     scope = [{"id": "col_hr", "name": "HR"}]
-    recorder = Recorder(conn)
+    recorder = Recorder(conn, Settings.from_env())
     result = {"answer": "a", "citations": [], "abstained": True}
 
     _, conv = recorder("q", result, 0.3, None, scope)

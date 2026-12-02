@@ -12,26 +12,26 @@ def _require(name: str, value: str | None) -> str:
     return value
 
 
-def _options() -> dict:
+def _options(settings: Settings) -> dict:
     # e.g. http://host.docker.internal:11434 when Ollama runs outside the container.
-    base_url = Settings.from_env().model_base_url
+    base_url = settings.model_base_url
     return {"base_url": base_url} if base_url else {}
 
 
-def chat_model():
+def chat_model(settings: Settings):
     return init_chat_model(
-        _require("PLUMBLINE_LLM", Settings.from_env().llm), **_options()
+        _require("PLUMBLINE_LLM", settings.llm), **_options(settings)
     )
 
 
-def embeddings():
+def embeddings(settings: Settings):
     return init_embeddings(
-        _require("PLUMBLINE_EMBEDDINGS", Settings.from_env().embeddings), **_options()
+        _require("PLUMBLINE_EMBEDDINGS", settings.embeddings), **_options(settings)
     )
 
 
-def judge_model():
+def judge_model(settings: Settings):
     """Eval judge. Deliberately separate from PLUMBLINE_LLM so it never drifts with it."""
     return init_chat_model(
-        _require("PLUMBLINE_JUDGE_LLM", Settings.from_env().judge_llm), **_options()
+        _require("PLUMBLINE_JUDGE_LLM", settings.judge_llm), **_options(settings)
     )

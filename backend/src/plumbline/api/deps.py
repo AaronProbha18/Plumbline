@@ -36,38 +36,44 @@ def get_connectors() -> dict[str, FileConnector]:
 
 
 @cache
-def _embeddings():
-    return models.embeddings()
+def _embeddings(settings: Settings):
+    return models.embeddings(settings)
 
 
 class _LazyEmbeddings:
     """Builds the model on first embed, so 415/422 work without a model configured."""
 
+    def __init__(self, settings: Settings):
+        self.settings = settings
+
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        return _embeddings().embed_documents(texts)
+        return _embeddings(self.settings).embed_documents(texts)
 
     def embed_query(self, text: str) -> list[float]:
-        return _embeddings().embed_query(text)
+        return _embeddings(self.settings).embed_query(text)
 
 
-def get_embeddings() -> _LazyEmbeddings:
-    return _LazyEmbeddings()
+def get_embeddings(settings: Cfg) -> _LazyEmbeddings:
+    return _LazyEmbeddings(settings)
 
 
 @cache
-def _chat_model():
-    return models.chat_model()
+def _chat_model(settings: Settings):
+    return models.chat_model(settings)
 
 
 class _LazyLLM:
     """Builds the model on first use, so abstentions work without a model configured."""
 
+    def __init__(self, settings: Settings):
+        self.settings = settings
+
     def invoke(self, prompt):
-        return _chat_model().invoke(prompt)
+        return _chat_model(self.settings).invoke(prompt)
 
 
-def get_llm() -> _LazyLLM:
-    return _LazyLLM()
+def get_llm(settings: Cfg) -> _LazyLLM:
+    return _LazyLLM(settings)
 
 
 Conn = Annotated[psycopg.Connection, Depends(get_conn)]
@@ -87,9 +93,9 @@ def get_scoper(conn: Conn):
 class Recorder:
     """Records an answer in a conversation; model ids come from the environment."""
 
-    def __init__(self, conn: psycopg.Connection, settings: Settings | None = None):
+    def __init__(self, conn: psycopg.Connection, settings: Settings):
         self.conn = conn
-        self.settings = settings or Settings.from_env()
+        self.settings = settings
 
     def resolve(self, conversation_id: str) -> bool:
         return conversations.resolve(self.conn, conversation_id) is not None

@@ -15,7 +15,7 @@ from plumbline.features.unanswered import routes as unanswered
 
 
 def create_app() -> FastAPI:
-    settings = Settings.from_env()  # fails fast on a legacy or invalid variable
+    settings = Settings.from_env()  # fails fast on an invalid variable
     app = FastAPI(title="Plumbline")
     register(app)
     for feature in (

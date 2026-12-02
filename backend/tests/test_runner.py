@@ -161,9 +161,9 @@ def test_cli_parses_arguments(monkeypatch, tmp_path):
     monkeypatch.setenv("PLUMBLINE_LLM", IDS["llm"])
     monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", IDS["embeddings"])
     monkeypatch.setenv("PLUMBLINE_JUDGE_LLM", IDS["judge"])
-    monkeypatch.setattr(runner.models, "chat_model", lambda: "llm")
-    monkeypatch.setattr(runner.models, "judge_model", lambda: "judge")
-    monkeypatch.setattr(runner.models, "embeddings", lambda: "emb")
+    monkeypatch.setattr(runner.models, "chat_model", lambda s: "llm")
+    monkeypatch.setattr(runner.models, "judge_model", lambda s: "judge")
+    monkeypatch.setattr(runner.models, "embeddings", lambda s: "emb")
 
     code = runner.main(
         ["--connectors", "pdf", "--report", str(tmp_path / "r.json"), "--sample", "4"]

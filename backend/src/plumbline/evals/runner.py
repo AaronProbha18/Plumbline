@@ -308,9 +308,9 @@ def main(argv: list[str] | None = None) -> int:
 
     kwargs = {
         "connectors": {n: available[n] for n in wanted},
-        "llm": models.chat_model(),
-        "judge": models.judge_model(),
-        "embeddings": models.embeddings(),
+        "llm": models.chat_model(settings),
+        "judge": models.judge_model(settings),
+        "embeddings": models.embeddings(settings),
         "model_ids": {
             "llm": settings.llm,
             "embeddings": settings.embeddings,

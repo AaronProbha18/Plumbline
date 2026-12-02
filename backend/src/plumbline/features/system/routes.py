@@ -12,5 +12,5 @@ def health(settings: Cfg) -> dict[str, str | None]:
 
 
 @router.get("/models/chat/status")
-def chat_model_status(refresh: bool = False) -> dict[str, str | None]:
-    return model_status.chat_status(refresh)
+def chat_model_status(settings: Cfg, refresh: bool = False) -> dict[str, str | None]:
+    return model_status.chat_status(settings, refresh)
