@@ -1,7 +1,7 @@
 ## 1. Repo and service
 
 - [x] 1.1 `features/conversations/repo.py`: today's SQL, one function per query, dataclass rows. Covered by the existing Postgres-backed tests.
-- [ ] 1.2 `features/conversations/service.py`: title rules, `InvalidTitle`, `NotFound("Conversation not found")`, list/get/rename/delete. Unit tests with a fake `repo` and no Postgres.
+- [x] 1.2 `features/conversations/service.py`: title rules, `InvalidTitle`, `NotFound("Conversation not found")`, list/get/rename/delete. Unit tests with a fake `repo` and no Postgres.
 - [ ] 1.3 `record_turn` and the thin `Recorder` in the service, with today's transaction and the `record_answer` call; values passed in, not `Settings`. Unit tests: new vs resume, scope passed to `touch`, and a raising `record_answer` fake leaves `touch` uncalled and the transaction rolled back.
 
 ## 2. Wiring
