@@ -153,7 +153,15 @@ def test_app_py_defines_no_route_handler():
 
 # Per-file rules of ADR 0005 for features that have their service layer.
 # Each migration PR adds its feature here.
-FEATURE_PACKAGES = ["collections"]
+FEATURE_PACKAGES = ["collections", "conversations"]
+
+
+# A service may import its own repo, other features' services, answering, ingest and
+# core (ADR 0005). Until a dependency is behind a service, each entry below names the
+# issue that removes it. The check fails on a stale entry or a missing "#N".
+LEGACY_SERVICE_IMPORTS = {
+    "features/conversations/service.py": {("plumbline.feedback", "#95")},
+}
 
 
 def _feature_file(feature: str, name: str) -> Path:
@@ -174,6 +182,40 @@ def test_feature_service_imports_no_http_api_or_infra():
             or m.startswith(("plumbline.api", "plumbline.infra"))
         }
         assert not forbidden, f"{feature}/service.py imports {sorted(forbidden)}"
+
+
+def test_feature_service_imports_only_what_adr_0005_allows():
+    for feature in FEATURE_PACKAGES:
+        rel = f"features/{feature}/service.py"
+        legacy = {m for m, _ in LEGACY_SERVICE_IMPORTS.get(rel, set())}
+        unlisted = {
+            m
+            for m in _internal_imports(_feature_file(feature, "service"))
+            if not (
+                m.split(".")[0] == "psycopg"
+                or m.startswith(
+                    ("plumbline.core", "plumbline.answering", "plumbline.ingest")
+                )
+                or m == f"plumbline.features.{feature}.repo"
+                or re.fullmatch(r"plumbline\.features\.\w+\.service", m)
+                or m in legacy
+            )
+        }
+        assert not unlisted, f"{rel} imports {sorted(unlisted)}"
+
+
+def test_legacy_service_imports_have_no_stale_entry():
+    for rel, entries in LEGACY_SERVICE_IMPORTS.items():
+        path = PKG / rel
+        assert path.exists(), f"{rel} does not exist"
+        stale = {m for m, _ in entries} - _internal_imports(path)
+        assert not stale, f"{rel} no longer imports {sorted(stale)}"
+
+
+def test_legacy_service_imports_name_an_issue():
+    for rel, entries in LEGACY_SERVICE_IMPORTS.items():
+        for module, issue in entries:
+            assert re.fullmatch(r"#\d+", issue), f"{rel}: {module} has no #<number>"
 
 
 def test_feature_repo_imports_only_psycopg_and_core():
