@@ -18,7 +18,7 @@ On `main`, `api/app.py` defines `app = FastAPI(...)` at module level, 24 routes,
   2. fails if an allowlisted import is no longer present in that file (stale entry);
   3. fails if an entry's issue reference is not `#<number>`.
 - **Owners**: documents #96, chat #98, conversations #93, collections #92, unanswered #94, feedback #95, quality #97.
-- OPEN QUESTION: `system` (`/health`, `/models/chat/status`) has no feature issue; its imports (`model_status`, the chat model id) are attributed to #102 (enforce the full layer rules) unless a system feature issue is opened. Confirm at the first plan step.
+- `system` (`/health`, `/models/chat/status`) has no feature issue; its imports (`plumbline.model_status`) are owned by #102 (enforce the full layer rules). Settled in task 1.1; revisit only if a system feature issue is opened. Routes re-listed after #89: still 24, grouping unchanged.
 
 ### Eight routers (triage decision)
 
