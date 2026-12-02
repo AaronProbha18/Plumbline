@@ -11,6 +11,7 @@ CONFIG_READERS = {
     "model_status.py",
     "db.py",
     "api/app.py",
+    "api/deps.py",
     "evals/runner.py",
 }
 

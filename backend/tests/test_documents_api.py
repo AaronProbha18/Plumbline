@@ -9,7 +9,8 @@ from fake_embeddings import FailingEmbeddings, FakeEmbeddings
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 
-from plumbline.api.app import app, get_conn, get_connectors, get_embeddings, get_llm
+from plumbline.api.app import app
+from plumbline.api.deps import get_conn, get_connectors, get_embeddings, get_llm
 from plumbline.retrieval import retrieve
 
 pytestmark = pytest.mark.db

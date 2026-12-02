@@ -4,7 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
-from plumbline.api.app import app, get_llm, get_recorder, get_retriever, get_scoper
+from plumbline.api.app import app
+from plumbline.api.deps import get_llm, get_recorder, get_retriever, get_scoper
 from plumbline.retrieval import RetrievedChunk
 
 ANSWER = "Refunds take 14 days [c1]. Footwear gets 30 days [c2]."

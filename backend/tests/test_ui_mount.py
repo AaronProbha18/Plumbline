@@ -3,6 +3,7 @@ import importlib
 from fastapi.testclient import TestClient
 
 import plumbline.api.app as app_module
+from plumbline.api.deps import get_conn
 
 
 def _client(monkeypatch, ui_dir=None):
@@ -45,7 +46,7 @@ def test_app_path_serves_index(monkeypatch, tmp_path):
 def test_api_and_unknown_paths_are_not_index(monkeypatch, tmp_path):
     (tmp_path / "index.html").write_text("<title>Plumbline</title>")
     client = _client(monkeypatch, tmp_path)
-    client.app.dependency_overrides[app_module.get_conn] = lambda: _NoRows()
+    client.app.dependency_overrides[get_conn] = lambda: _NoRows()
 
     assert client.get("/nope").status_code == 404
     documents = client.get("/documents")

@@ -5,7 +5,8 @@ import pytest
 from fake_embeddings import FakeEmbeddings
 from fastapi.testclient import TestClient
 
-from plumbline.api.app import app, get_conn, get_embeddings
+from plumbline.api.app import app
+from plumbline.api.deps import get_conn, get_embeddings
 
 pytestmark = pytest.mark.db
 

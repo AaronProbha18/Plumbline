@@ -4,7 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 from test_registry import _install
 
-from plumbline.api.app import app, get_connectors
+from plumbline.api.app import app
+from plumbline.api.deps import get_connectors
 
 FIX = Path(__file__).parent / "fixtures" / "quality"
 
