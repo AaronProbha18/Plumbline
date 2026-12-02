@@ -1,6 +1,5 @@
 import pytest
 
-from plumbline.collections import DuplicateName, InvalidName
 from plumbline.conversations import InvalidTitle
 from plumbline.core.errors import (
     Conflict,
@@ -8,6 +7,7 @@ from plumbline.core.errors import (
     PlumblineError,
     Unsupported,
 )
+from plumbline.features.collections.service import DuplicateName, InvalidName
 from plumbline.ingestion import UnsupportedFileType
 from plumbline.unanswered import ReasonRequired
 

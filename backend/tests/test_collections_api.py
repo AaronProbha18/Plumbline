@@ -117,8 +117,12 @@ def test_rename_returns_the_collection_and_may_keep_its_own_name(client):
 
 
 def test_unknown_id_is_404(client):
-    assert client.patch("/collections/col_nope", json={"name": "x"}).status_code == 404
-    assert client.delete("/collections/col_nope").status_code == 404
+    for r in (
+        client.patch("/collections/col_nope", json={"name": "x"}),
+        client.delete("/collections/col_nope"),
+    ):
+        assert r.status_code == 404
+        assert r.json() == {"detail": "Collection not found"}
 
 
 def test_delete_removes_the_collection_but_not_its_documents(client, db):
@@ -174,8 +178,13 @@ def test_membership_404_for_either_unknown_id(client, db):
     cid = _create(client, "HR")
 
     for method in (client.put, client.delete):
-        assert method(f"/collections/col_nope/documents/{doc}").status_code == 404
-        assert method(f"/collections/{cid}/documents/doc_nope").status_code == 404
+        for path in (
+            f"/collections/col_nope/documents/{doc}",
+            f"/collections/{cid}/documents/doc_nope",
+        ):
+            r = method(path)
+            assert r.status_code == 404
+            assert r.json() == {"detail": "Not found"}
 
 
 def test_counts_drop_when_a_document_is_deleted(client, db):
@@ -241,7 +250,7 @@ def test_samples_stay_unsorted(client, tmp_path, monkeypatch):
 
 
 def test_resolve_scope_drops_unknown_and_flags_empty(client, db):
-    from plumbline import collections
+    from plumbline.features.collections import service as collections
 
     empty, full = _create(client, "Empty"), _create(client, "Full")
     db.execute(

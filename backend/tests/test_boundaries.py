@@ -81,10 +81,9 @@ def test_app_maps_no_core_error_by_hand():
 # names the issue that removes it. The check fails on a stale entry or a missing "#N".
 LEGACY_ROUTE_IMPORTS = {
     "features/chat/routes.py": {("plumbline.graph", "#98")},
-    "features/collections/routes.py": {("plumbline.collections", "#92")},
     "features/conversations/routes.py": {("plumbline.conversations", "#93")},
     "features/documents/routes.py": {
-        ("plumbline.collections", "#96"),
+        ("plumbline.features.collections.service", "#96"),
         ("plumbline.connectors", "#96"),
         ("plumbline.ingestion", "#96"),
     },
@@ -99,14 +98,16 @@ LEGACY_ROUTE_IMPORTS = {
 
 
 def _internal_imports(path: Path) -> set[str]:
-    """Dotted plumbline modules (and psycopg) a file imports, `from plumbline import x` as plumbline.x."""
+    """Dotted plumbline modules (and psycopg) a file imports, `from plumbline import x` as plumbline.x (same for a feature package)."""
     names = set()
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import):
             names.update(a.name for a in node.names)
         elif isinstance(node, ast.ImportFrom) and node.module:
-            if node.module == "plumbline":
-                names.update(f"plumbline.{a.name}" for a in node.names)
+            if node.module == "plumbline" or re.fullmatch(
+                r"plumbline\.features\.\w+", node.module
+            ):
+                names.update(f"{node.module}.{a.name}" for a in node.names)
             else:
                 names.add(node.module)
     return {n for n in names if n.split(".")[0] in {"plumbline", "psycopg"}}

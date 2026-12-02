@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Response, UploadFile
 
-from plumbline import collections
+import plumbline.features.collections.service as collections_service
 from plumbline.api.deps import (
     Cfg,
     Conn,
@@ -25,11 +25,11 @@ def upload_document(
     embeddings: Annotated[object, Depends(get_embeddings)],
     collection_id: Annotated[str | None, Form()] = None,
 ) -> dict:
-    if collection_id and not collections.exists(conn, collection_id):
+    if collection_id and not collections_service.exists(conn, collection_id):
         raise HTTPException(404, "Collection not found")
     result = ingest(conn, file.file.read(), file.filename or "", connectors, embeddings)
     if collection_id:
-        collections.add_document(conn, collection_id, result.document_id)
+        collections_service.add_document(conn, collection_id, result.document_id)
     if not result.created:
         response.status_code = 200
     return asdict(result)
@@ -62,7 +62,7 @@ def list_documents(conn: Conn) -> list[dict]:
         "SELECT public_id, title, connector, created_at FROM documents"
         " ORDER BY created_at DESC, id DESC"
     ).fetchall()
-    member_of = collections.of_documents(conn)
+    member_of = collections_service.of_documents(conn)
     return [
         {
             "document_id": r[0],
