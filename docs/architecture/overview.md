@@ -342,7 +342,7 @@ fails CI.
 | `PLUMBLINE_ABSTAIN_THRESHOLD` | `0.3` | not a number: `PLUMBLINE_ABSTAIN_THRESHOLD must be a number`, at startup (API) or runner start |
 | `PLUMBLINE_EVAL_SUMMARY`, `PLUMBLINE_SAMPLES_DIR` | `evals/reports/latest.summary.json`, `evals/connectors/pdf/corpus` | a missing summary shows quality as not measured; a missing samples directory returns 404 from `POST /documents/samples` |
 | `PLUMBLINE_UI_DIR` | unset | unset or not a directory: the UI is not served |
-| `INSIGHT_RAG_*` | n/a | any set: startup fails and names the `PLUMBLINE_*` replacement |
+| Legacy-prefixed variables (the pre-rename prefix) | n/a | any set: startup fails and names the `PLUMBLINE_*` replacement |
 
 ## Data model and migrations
 
