@@ -10,4 +10,4 @@
 
 ## 3. Docs
 
-- [ ] 3.1 `docs/architecture/overview.md`: list `core/` (ids, errors) in the module table and boundary rules.
+- [x] 3.1 `docs/architecture/overview.md`: list `core/` (ids, errors) in the module table and boundary rules.

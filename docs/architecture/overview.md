@@ -47,6 +47,7 @@ goes:
 | the unanswered list (refused and wrong-marked questions), dismiss and restore | `backend/src/plumbline/unanswered.py`, called by `GET /unanswered` and `POST /unanswered/{id}/dismiss`, `/restore` and `/recheck`; the Unanswered page and the sidebar count use them; `feedback.py` creates each question's row when it writes |
 | collections (create, rename, delete, membership) | `backend/src/plumbline/collections.py`, called by the `/collections` routes and by `POST /documents` when it gets a `collection_id` |
 | answer feedback and its export | `backend/src/plumbline/feedback.py` (`plumbline-feedback-export`) |
+| public ids (`new_public_id`) and the request error bases (`PlumblineError`, `NotFound`, `Conflict`, `InvalidInput`, `Unsupported`) | `backend/src/plumbline/core/` (`ids.py`, `errors.py`); the bottom layer ([ADR 0005](../adr/0005-backend-feature-packages.md)) |
 | an eval set | `evals/connectors/<name>/{corpus/,golden.yaml}` |
 
 ## Flows
@@ -322,6 +323,8 @@ fails CI.
   `evals/runner.py` (thresholds), plus the migration (vector dimension).
   `config.py` only rejects pre-rename variable names at startup.
   Everything else takes its inputs as arguments.
+- **`core/` is the bottom layer.** It does no I/O and imports no `psycopg`,
+  `fastapi`, `httpx` or other `plumbline` package, so every module can use it.
 - **Evals exercise production code**, never a copy of it. A metric that
   moves reflects a real behaviour change.
 
