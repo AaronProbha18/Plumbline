@@ -4,13 +4,14 @@ import json
 
 import psycopg
 
-from plumbline.ingestion import new_public_id
+from plumbline.core.errors import InvalidInput
+from plumbline.core.ids import new_public_id
 
 TITLE_CUT = 80
 TITLE_MAX = 200
 
 
-class InvalidTitle(ValueError):
+class InvalidTitle(InvalidInput, ValueError):
     """A title that is empty or longer than 200 characters after trimming."""
 
 

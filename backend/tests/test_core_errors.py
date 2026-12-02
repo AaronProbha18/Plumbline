@@ -1,0 +1,32 @@
+import pytest
+
+from plumbline.collections import DuplicateName, InvalidName
+from plumbline.conversations import InvalidTitle
+from plumbline.core.errors import (
+    Conflict,
+    InvalidInput,
+    PlumblineError,
+    Unsupported,
+)
+from plumbline.ingestion import UnsupportedFileType
+from plumbline.unanswered import ReasonRequired
+
+
+@pytest.mark.parametrize(
+    ("error", "base"),
+    [
+        (InvalidTitle, InvalidInput),
+        (InvalidName, InvalidInput),
+        (ReasonRequired, InvalidInput),
+        (DuplicateName, Conflict),
+        (UnsupportedFileType, Unsupported),
+    ],
+)
+def test_request_errors_subclass_their_base(error, base):
+    assert issubclass(error, base)
+    assert issubclass(base, PlumblineError)
+
+
+@pytest.mark.parametrize("error", [InvalidTitle, InvalidName, DuplicateName])
+def test_value_error_still_matches(error):
+    assert issubclass(error, ValueError)

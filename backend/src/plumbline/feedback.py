@@ -9,8 +9,8 @@ import psycopg
 import yaml
 from pydantic import BaseModel, Field, model_validator
 
+from plumbline.core.ids import new_public_id
 from plumbline.db import database_url
-from plumbline.ingestion import new_public_id
 from plumbline.unanswered import ensure_row
 
 
