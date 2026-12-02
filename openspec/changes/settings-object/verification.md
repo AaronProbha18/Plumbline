@@ -29,7 +29,6 @@ N/A per eval-plan.
 - Scope change decided during development: the `INSIGHT_RAG_*` legacy check is dropped, so a leftover old variable is silently ignored. This changes the main spec `product-naming` (delta spec added) and the issue's scope line.
 - Migration 0001 still reads `PLUMBLINE_EMBEDDING_DIM` from `os.environ`, outside the boundary test's scope; documented in `design.md` and the docs.
 - `runner.run()` gained a required `settings` keyword, so `tests/test_runner.py` changed beyond import-only edits.
-- `models.py` and `model_status.py` call `Settings.from_env()` themselves instead of receiving Settings.
 - The 0.3 threshold default is duplicated in `core` and `graph`, with a test asserting they match.
 
 ## Verdict
