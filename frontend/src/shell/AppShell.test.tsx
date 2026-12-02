@@ -110,7 +110,7 @@ describe('AppShell opening a saved chat', () => {
   const opening: Target = { key: 1, id: 'conv_A', adopted: false }
   const found: Saved = {
     status: 'found',
-    conversation: { conversation_id: 'conv_A', title: 'Refunds', turns: [] },
+    conversation: { conversation_id: 'conv_A', title: 'Refunds', scope: null, turns: [] },
   }
 
   it('shows the thread once the saved chat has loaded', () => {
@@ -162,7 +162,7 @@ describe('AppShell chat header', () => {
     onDelete: () => {},
   })
   const open: Target = { key: 1, id: 'conv_A', adopted: false }
-  const found: Saved = { status: 'found', conversation: { conversation_id: 'conv_A', title: 'Loaded title', turns: [] } }
+  const found: Saved = { status: 'found', conversation: { conversation_id: 'conv_A', title: 'Loaded title', scope: null, turns: [] } }
   const header = (html: string) => html.match(/<header[^>]*>.*?<\/header>/)?.[0] ?? ''
 
   it('shows the open chat title from the list, and what the chat searches', () => {

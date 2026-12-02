@@ -96,9 +96,16 @@ the steps above apply to each file. Unreadable or unsupported files go into
 1. `api/app.py` `chat` takes the last user message as the question and
    builds the graph with an injected retriever and LLM. The request may
    carry a `conversation_id`; an unknown one is **404** before anything
-   runs, so no model call and no row.
+   runs, so no model call and no row. It may also carry `scope`, a list of
+   `col_` ids; `collections.resolve_scope` drops unknown ids, and `null` or
+   `[]` means All documents. If the resolved scope holds no documents, the
+   stream is `scope_empty` then `done` (no `answer_id`), with no graph run
+   and nothing recorded.
 2. `graph.build_graph` runs `retrieve` (`retrieval.retrieve`: exact cosine
-   top-k).
+   top-k). With a scope, `collection_ids` filters the chunk query in SQL
+   (documents in those collections) before ranking, so top-k only sees
+   in-scope chunks; without one the query is unchanged. Unsorted documents
+   are searched only with All documents.
 3. If there are no chunks, or the best score is below
    `PLUMBLINE_ABSTAIN_THRESHOLD`, it goes to **abstain**, and the LLM is
    not called.
@@ -118,7 +125,10 @@ the steps above apply to each file. Unreadable or unsupported files go into
    and the `conversation_id`. If anything fails, including recording, the
    stream is a single `error` with a generic message, no `answer_id`, and
    no conversation created. There is never a confidence
-   score.
+   score. A scoped refusal reads "I can't answer that from <names>."
+   The recorder copies the resolved scope (`[{id, name}]`) onto the
+   `answers` row and sets `conversations.scope` to it on each turn, so a
+   later rename or delete of a collection leaves it unchanged.
 
 ### Collections: `/collections`
 
@@ -146,8 +156,9 @@ A conversation is a title plus the `answers` rows that point at it, in
 
 1. `GET /conversations` lists them, newest `updated_at` first: `conversation_id`,
    `title`, `updated_at`.
-2. `GET /conversations/{id}` returns the title and the turns (question,
-   answer, `abstained`, `answer_id` and citations). Each citation carries
+2. `GET /conversations/{id}` returns the title, the chat's `scope`
+   (null for All documents) and the turns (question,
+   answer, `abstained`, `scope`, `answer_id` and citations). Each citation carries
    `indexed`: true while its document still exists in `documents`, so a
    deleted source still shows, marked. An unknown id is **404**.
 3. `PATCH /conversations/{id}` renames it. The title is trimmed and must be 1
@@ -170,7 +181,9 @@ A conversation is a title plus the `answers` rows that point at it, in
    `dismissed` is `false` by default (dismissed groups are hidden) or `true`
    (only dismissed groups).
 2. `unanswered.list_groups` reads `answers LEFT JOIN feedback` for events that
-   are a refusal (`abstained`) or a thumbs down, keeps those created in the
+   are a refusal (`abstained`) or a thumbs down, skipping refusals that had a
+   scope (the answer may sit in a collection that was not searched; a thumbs
+   down on a scoped answer still counts), keeps those created in the
    range, and groups them by question ignoring case and extra spaces. The
    group's key is that normalised text, and it joins `unanswered_questions` on
    the key for the group's opaque `uq_` id and its dismissal. Counts stay
@@ -318,8 +331,8 @@ fails CI.
 | --- | --- | --- |
 | `documents` | one row per unique file | `content_hash` (SHA-256) is unique: the idempotency key. `public_id` is `doc_<ULID>`, the only id clients ever see. |
 | `chunks` | text + locator + `embedding vector(N)` | `ON DELETE CASCADE` from `documents`; unique `(document_id, ordinal)` |
-| `answers` | one row per answer or abstention `/chat` returned | `public_id` is `ans_<ULID>`. Holds the question, answer text, `abstained`, model ids and abstain threshold, and `citations` as JSONB (`document_id`, `title`, `filename`, `locator`) **copied** so a later document delete doesn't lose it. `conversation_id` points at `conversations` with `ON DELETE SET NULL` (null for answers recorded before conversations existed, or after their chat was deleted). |
-| `conversations` | one row per saved chat | `public_id` is `conv_<ULID>`. `title` is 1 to 200 characters (`CHECK`); `updated_at` is set when an answer is added or the chat is renamed. Created with the first answer, so there are no empty ones. |
+| `answers` | one row per answer or abstention `/chat` returned | `public_id` is `ans_<ULID>`. Holds the question, answer text, `abstained`, model ids and abstain threshold, and `citations` as JSONB (`document_id`, `title`, `filename`, `locator`) **copied** so a later document delete doesn't lose it. `scope` is JSONB `[{id, name}]` copied at answer time, null for All documents. `conversation_id` points at `conversations` with `ON DELETE SET NULL` (null for answers recorded before conversations existed, or after their chat was deleted). |
+| `conversations` | one row per saved chat | `scope` is the chat's current scope, same shape as `answers.scope`. `public_id` is `conv_<ULID>`. `title` is 1 to 200 characters (`CHECK`); `updated_at` is set when an answer is added or the chat is renamed. Created with the first answer, so there are no empty ones. |
 | `unanswered_questions` | one row per distinct refused or thumbs-down question | `public_id` is `uq_<ULID>`. `key` is unique: the question lower-cased with spaces collapsed, the same expression the list groups by. `dismissed_at`, `dismissal_reason` (`fixed`, `not_a_problem`, `other`) and `dismissal_note` (max 500) hold a dismissal; `CHECK`s enforce the allowed values and length. `resolved_at`, `resolved_document_id` (`ON DELETE SET NULL` from `documents`), `resolved_document_title` and `last_rechecked_at` hold the result of a re-check. |
 | `collections` | one row per named group of documents | `public_id` is `col_<ULID>`. `name` is trimmed, 1 to 100 characters (`CHECK`), unique on `lower(name)` (unique index). |
 | `document_collections` | which documents are in which collections | Surrogate `id`, unique `(document_id, collection_id)`; `ON DELETE CASCADE` from both `documents` and `collections`. A document with no row is Unsorted; that is not stored. |

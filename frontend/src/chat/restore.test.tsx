@@ -12,9 +12,10 @@ const turns: Turn[] = [
     question: 'Refund window?',
     answer: 'Refunds take 14 days [c1].',
     abstained: false,
+    scope: null,
     citations: [{ document_id: 'doc_1', title: 'Returns Policy', locator: 'p. 1', indexed: false }],
   },
-  { answer_id: 'ans_2', question: 'Pet policy?', answer: 'Not covered.', abstained: true, citations: [] },
+  { answer_id: 'ans_2', question: 'Pet policy?', answer: 'Not covered.', abstained: true, scope: [{ id: 'col_1', name: 'HR' }], citations: [] },
 ]
 
 describe('turnsToMessages', () => {
@@ -29,8 +30,8 @@ describe('turnsToMessages', () => {
   it('carries citations, abstained and answerId in metadata.custom', () => {
     const [, first, , second] = turnsToMessages(turns) as any[]
 
-    expect(first.metadata.custom).toEqual({ citations: turns[0].citations, abstained: false, answerId: 'ans_1' })
-    expect(second.metadata.custom).toEqual({ citations: [], abstained: true, answerId: 'ans_2' })
+    expect(first.metadata.custom).toEqual({ citations: turns[0].citations, abstained: false, scope: null, answerId: 'ans_1' })
+    expect(second.metadata.custom).toEqual({ citations: [], abstained: true, scope: [{ id: 'col_1', name: 'HR' }], answerId: 'ans_2' })
   })
 
   it('is accepted by useLocalRuntime as initialMessages (D7)', () => {

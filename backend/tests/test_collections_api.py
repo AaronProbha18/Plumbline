@@ -237,3 +237,23 @@ def test_samples_stay_unsorted(client, tmp_path, monkeypatch):
     assert client.post("/documents/samples").status_code == 200
 
     assert [d["collections"] for d in client.get("/documents").json()] == [[]]
+
+
+def test_resolve_scope_drops_unknown_and_flags_empty(client, db):
+    from plumbline import collections
+
+    empty, full = _create(client, "Empty"), _create(client, "Full")
+    db.execute(
+        "INSERT INTO documents (public_id, content_hash, title, filename, connector)"
+        " VALUES ('doc_s', repeat('a', 64), 't', 'f.pdf', 'pdf')"
+    )
+    assert client.put(f"/collections/{full}/documents/doc_s").status_code == 204
+
+    assert collections.resolve_scope(db, None) is None
+    assert collections.resolve_scope(db, []) is None
+    only_empty = collections.resolve_scope(db, [empty, "col_GONE"])
+    assert only_empty["scope"] == [{"id": empty, "name": "Empty"}]
+    assert only_empty["has_documents"] is False
+    both = collections.resolve_scope(db, [full, empty])
+    assert [s["name"] for s in both["scope"]] == ["Empty", "Full"]
+    assert both["has_documents"] is True

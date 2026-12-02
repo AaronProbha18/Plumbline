@@ -1,4 +1,4 @@
-import type { Citation } from '../chat/adapter'
+import type { Citation, Scope } from '../chat/adapter'
 
 export type ConversationSummary = {
   conversation_id: string
@@ -11,12 +11,14 @@ export type Turn = {
   question: string
   answer: string
   abstained: boolean
+  scope: Scope
   citations: Citation[]
 }
 
 export type ConversationDetail = {
   conversation_id: string
   title: string
+  scope: Scope
   turns: Turn[]
 }
 

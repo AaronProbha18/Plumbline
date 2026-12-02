@@ -118,6 +118,28 @@ def _both_exist(conn: psycopg.Connection, public_id: str, document_id: str) -> b
     )
 
 
+def resolve_scope(
+    conn: psycopg.Connection, public_ids: list[str] | None
+) -> dict | None:
+    """Collections named by a chat scope; None means All documents.
+
+    Unknown ids are dropped, so a scope of only unknown ids has no documents.
+    """
+    if not public_ids:
+        return None
+    rows = conn.execute(
+        "SELECT c.id, c.public_id, c.name, EXISTS (SELECT 1 FROM document_collections"
+        " dc WHERE dc.collection_id = c.id) FROM collections c"
+        " WHERE c.public_id = ANY(%s) ORDER BY lower(c.name), c.id",
+        (list(public_ids),),
+    ).fetchall()
+    return {
+        "pks": [r[0] for r in rows],
+        "scope": [{"id": r[1], "name": r[2]} for r in rows],
+        "has_documents": any(r[3] for r in rows),
+    }
+
+
 def of_documents(conn: psycopg.Connection) -> dict[str, list[dict]]:
     """Each document's collections, by document public id, ordered by name."""
     out: dict[str, list[dict]] = {}

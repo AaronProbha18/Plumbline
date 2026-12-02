@@ -81,7 +81,13 @@ Conn = Annotated[psycopg.Connection, Depends(get_conn)]
 
 
 def get_retriever(conn: Conn, embeddings: Annotated[object, Depends(get_embeddings)]):
-    return lambda question, top_k: retrieve(conn, embeddings, question, top_k)
+    return lambda question, top_k, collection_ids=None: retrieve(
+        conn, embeddings, question, top_k, collection_ids
+    )
+
+
+def get_scoper(conn: Conn):
+    return lambda public_ids: collections.resolve_scope(conn, public_ids)
 
 
 class Recorder:
@@ -94,7 +100,12 @@ class Recorder:
         return conversations.resolve(self.conn, conversation_id) is not None
 
     def __call__(
-        self, question, result, threshold, conversation_id: str | None = None
+        self,
+        question,
+        result,
+        threshold,
+        conversation_id: str | None = None,
+        scope: list[dict] | None = None,
     ) -> tuple[str, str]:
         """Return (answer_id, conversation_id); a new conversation if none is given."""
         with self.conn.transaction():
@@ -110,8 +121,9 @@ class Recorder:
                 embedding_model=os.environ.get("PLUMBLINE_EMBEDDINGS", ""),
                 threshold=threshold,
                 conversation_id=conv_id,
+                scope=scope,
             )
-            conversations.touch(self.conn, conv_id)
+            conversations.touch(self.conn, conv_id, scope)
         return answer_id, conversation_id
 
 
@@ -241,6 +253,7 @@ class Message(BaseModel):
 class ChatRequest(BaseModel):
     messages: list[Message]
     conversation_id: str | None = None
+    scope: list[str] | None = None  # col_ public ids; None or [] = All documents
 
     @field_validator("messages")
     @classmethod
@@ -268,17 +281,39 @@ def chat(
     retriever: Annotated[object, Depends(get_retriever)],
     llm: Annotated[object, Depends(get_llm)],
     recorder: Annotated[object, Depends(get_recorder)],
+    scoper: Annotated[object, Depends(get_scoper)],
 ) -> StreamingResponse:
     if request.conversation_id and not recorder.resolve(request.conversation_id):
         raise HTTPException(404, "Conversation not found")
+    scope = scoper(request.scope)
+    if scope is not None and not scope["has_documents"]:
+        events = [
+            _sse(
+                "scope_empty",
+                {"message": "The selected collections have no documents."},
+            ),
+            _sse(
+                "done",
+                {"answer_id": None, "conversation_id": request.conversation_id},
+            ),
+        ]
+        return StreamingResponse(iter(events), media_type="text/event-stream")
+    search = retriever if scope is None else lambda q, k: retriever(q, k, scope["pks"])
     threshold = _threshold()
     # Option A (design D8): run to completion first, so only verified answers stream.
     try:
         question = request.messages[-1].content
-        result = build_graph(retriever, llm, threshold).invoke({"question": question})
+        result = build_graph(search, llm, threshold).invoke({"question": question})
         # An answer that can't be recorded can't be rated, so it is not streamed.
+        if scope is not None and result["abstained"]:
+            names = ", ".join(s["name"] for s in scope["scope"])
+            result["answer"] = f"I can't answer that from {names}."
         answer_id, conversation_id = recorder(
-            question, result, threshold, request.conversation_id
+            question,
+            result,
+            threshold,
+            request.conversation_id,
+            None if scope is None else scope["scope"],
         )
     except Exception:
         log.exception("answer generation failed")

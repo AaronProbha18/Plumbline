@@ -1,0 +1,66 @@
+{
+  "started_at": "2026-12-01T19:49:57.823806+00:00",
+  "git_commit": "489aef8",
+  "host": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "cpus": 8,
+    "python": "3.13.14"
+  },
+  "models": {
+    "llm": "ollama:llama3.1:8b",
+    "embeddings": "ollama:nomic-embed-text",
+    "judge": "ollama:qwen2.5:7b"
+  },
+  "threshold": 0.3,
+  "top_k": 5,
+  "sample": null,
+  "result": "FAIL",
+  "exit_code": 1,
+  "judge_agreement": {
+    "correctness": 1.0,
+    "faithfulness": 0.9
+  },
+  "connectors": {
+    "docx": {
+      "result": "PASS",
+      "failed": [],
+      "metrics": {
+        "correctness": 0.833,
+        "faithfulness": 0.828,
+        "abstention": 1.0,
+        "hit_rate": 0.967
+      },
+      "latency_ms": {
+        "p50": 25092.4,
+        "p95": 37816.6
+      },
+      "questions": 40,
+      "answerable_questions": 30,
+      "unanswerable_questions": 10,
+      "golden_version": "978d5dd9dbf9"
+    },
+    "pdf": {
+      "result": "FAIL",
+      "failed": [
+        "correctness"
+      ],
+      "metrics": {
+        "correctness": 0.733,
+        "faithfulness": 0.852,
+        "abstention": 1.0,
+        "hit_rate": 1.0
+      },
+      "latency_ms": {
+        "p50": 36127.3,
+        "p95": 61807.0
+      },
+      "questions": 40,
+      "answerable_questions": 30,
+      "unanswerable_questions": 10,
+      "golden_version": "0fe95e6a5d59"
+    }
+  },
+  "report": "../evals/reports/latest.json",
+  "duration_s": 3251
+}

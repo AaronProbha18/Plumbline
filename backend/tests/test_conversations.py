@@ -179,3 +179,26 @@ def test_recorder_failure_leaves_no_conversation(conn):
         Recorder(conn)("q", {"answer": "a", "abstained": False}, 0.3)  # no citations
 
     assert conversations.list_all(conn) == []
+
+
+def test_scope_is_copied_on_answers_and_conversations_and_survives_rename_and_delete(
+    conn,
+):
+    conn.execute("INSERT INTO collections (public_id, name) VALUES ('col_hr', 'HR')")
+    scope = [{"id": "col_hr", "name": "HR"}]
+    recorder = Recorder(conn)
+    result = {"answer": "a", "citations": [], "abstained": True}
+
+    _, conv = recorder("q", result, 0.3, None, scope)
+    got = conversations.get(conn, conv)
+    assert got["scope"] == scope and got["turns"][0]["scope"] == scope
+
+    conn.execute("UPDATE collections SET name = 'People'")
+    conn.execute("DELETE FROM collections")
+    got = conversations.get(conn, conv)
+    assert got["scope"] == scope and got["turns"][0]["scope"] == scope
+
+    recorder("q2", result, 0.3, conv)  # next turn with All documents
+    got = conversations.get(conn, conv)
+    assert got["scope"] is None
+    assert [t["scope"] for t in got["turns"]] == [scope, None]

@@ -1,17 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { type ConversationRef, createChatAdapter } from './adapter'
+import { type ConversationRef, createChatAdapter, type Scope } from './adapter'
 
 function respond(sse: string, status = 200) {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(sse, { status })))
 }
 
-async function run(conversation: ConversationRef = {}) {
+async function run(conversation: ConversationRef = {}, scope: Scope = null) {
   const options = {
     messages: [{ role: 'user', content: [{ type: 'text', text: 'refund window?' }] }],
     abortSignal: new AbortController().signal,
   } as any
   const updates = []
-  for await (const u of createChatAdapter(conversation).run(options) as AsyncGenerator<any>) updates.push(u)
+  for await (const u of createChatAdapter(conversation, scope).run(options) as AsyncGenerator<any>) updates.push(u)
   return updates
 }
 
@@ -32,7 +32,7 @@ describe('chatAdapter', () => {
 
     expect(updates.map((u) => u.content[0].text)).toEqual(['14 ', '14 days [c1].', '14 days [c1].', '14 days [c1].'])
     expect(updates.slice(0, -1).every((u) => u.metadata.custom.answerId === undefined)).toBe(true)
-    expect(updates.at(-1).metadata.custom).toEqual({ citations: [CITATION], abstained: false, answerId: 'ans_1' })
+    expect(updates.at(-1).metadata.custom).toEqual({ citations: [CITATION], abstained: false, scopeEmpty: false, scope: null, answerId: 'ans_1' })
     const body = JSON.parse((fetch as any).mock.calls[0][1].body)
     expect(body).toEqual({ messages: [{ role: 'user', content: 'refund window?' }] })
   })
@@ -43,8 +43,8 @@ describe('chatAdapter', () => {
     const updates = await run()
 
     expect(updates[0].content[0].text).toBe('Not in the documents.')
-    expect(updates[0].metadata.custom).toEqual({ citations: [], abstained: true })
-    expect(updates.at(-1).metadata.custom).toEqual({ citations: [], abstained: true, answerId: 'ans_2' })
+    expect(updates[0].metadata.custom).toEqual({ citations: [], abstained: true, scopeEmpty: false, scope: null })
+    expect(updates.at(-1).metadata.custom).toEqual({ citations: [], abstained: true, scopeEmpty: false, scope: null, answerId: 'ans_2' })
   })
 
   it('has no answerId when done carries none', async () => {
@@ -143,5 +143,38 @@ describe('conversation id', () => {
 
     expect(conversation.id).toBeUndefined()
     expect(onId).not.toHaveBeenCalled()
+  })
+
+  it('sends the ids of the scope', async () => {
+    respond(DONE)
+
+    await run({}, [
+      { id: 'col_1', name: 'HR Policies' },
+      { id: 'col_2', name: 'IT' },
+    ])
+
+    expect(JSON.parse((fetch as any).mock.calls[0][1].body).scope).toEqual(['col_1', 'col_2'])
+  })
+
+  it('omits scope for All documents', async () => {
+    respond('event: done\ndata: {}\n\n')
+
+    await run({}, null)
+    await run({}, [])
+
+    for (const call of (fetch as any).mock.calls) expect(JSON.parse(call[1].body)).not.toHaveProperty('scope')
+  })
+
+  it('shows the scope_empty message, flags it, and has no answerId', async () => {
+    respond(
+      'event: scope_empty\ndata: {"message": "The selected collections have no documents."}\n\n' +
+        'event: done\ndata: {"answer_id": null, "conversation_id": null}\n\n',
+    )
+
+    const updates = await run({}, [{ id: 'col_1', name: 'HR' }])
+
+    expect(updates[0].content[0].text).toBe('The selected collections have no documents.')
+    expect(updates.at(-1).metadata.custom).toEqual({ citations: [], abstained: false, scopeEmpty: true, scope: [{ id: 'col_1', name: 'HR' }], answerId: undefined })
+    expect(updates.at(-1).metadata.custom.answerId).toBeUndefined()
   })
 })

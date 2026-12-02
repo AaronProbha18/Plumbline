@@ -396,3 +396,22 @@ def test_membership_cascades_from_both_sides(migrate, database_url):
         ).fetchone()
 
     assert (docs, members) == (2, 0)
+
+
+def test_scope_columns_are_nullable_jsonb_and_downgrade_drops_them(
+    migrate, database_url
+):
+    migrate()
+    cols = _query(
+        database_url,
+        "SELECT table_name, data_type, is_nullable FROM information_schema.columns"
+        " WHERE column_name = 'scope' ORDER BY table_name",
+    )
+    assert cols == [("answers", "jsonb", "YES"), ("conversations", "jsonb", "YES")]
+
+    command.downgrade(Config(INI), "0006")
+    assert _query(
+        database_url,
+        "SELECT count(*) FROM information_schema.columns WHERE column_name = 'scope'",
+    ) == [(0,)]
+    migrate()  # upgrades cleanly again
