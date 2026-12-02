@@ -3,7 +3,7 @@
 import psycopg
 from psycopg import errors
 
-from plumbline.ingestion import new_public_id
+from plumbline.core.ids import new_public_id
 
 NAME_MAX = 100
 

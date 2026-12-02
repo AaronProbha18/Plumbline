@@ -4,7 +4,7 @@ import json
 
 import psycopg
 
-from plumbline.ingestion import new_public_id
+from plumbline.core.ids import new_public_id
 
 TITLE_CUT = 80
 TITLE_MAX = 200
