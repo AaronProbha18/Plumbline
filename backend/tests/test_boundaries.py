@@ -65,7 +65,6 @@ _CORE_ERRORS = {"PlumblineError", "NotFound", "Conflict", "InvalidInput", "Unsup
 
 
 def test_app_maps_no_core_error_by_hand():
-    tree = ast.parse((PKG / "api" / "app.py").read_text(encoding="utf-8"))
     mapped = {"ParseError"}
     for path in PKG.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -74,15 +73,19 @@ def test_app_maps_no_core_error_by_hand():
             ):
                 mapped.add(node.name)
     mapped |= _CORE_ERRORS
-    for fn in tree.body:
-        if isinstance(fn, ast.FunctionDef) and fn.name != "index_samples":
-            for node in ast.walk(fn):
-                if isinstance(node, ast.ExceptHandler) and node.type:
-                    named = {
-                        getattr(n, "id", getattr(n, "attr", ""))
-                        for n in ast.walk(node.type)
-                    }
-                    assert not named & mapped, fn.name
+    files = [PKG / "api" / "app.py", *PKG.glob("features/*/routes.py")]
+    assert len(files) > 1, "no routes files found"
+    for path in files:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in tree.body:
+            if isinstance(fn, ast.FunctionDef) and fn.name != "index_samples":
+                for node in ast.walk(fn):
+                    if isinstance(node, ast.ExceptHandler) and node.type:
+                        named = {
+                            getattr(n, "id", getattr(n, "attr", ""))
+                            for n in ast.walk(node.type)
+                        }
+                        assert not named & mapped, f"{path.name}: {fn.name}"
 
 
 # Routes may import fastapi, their own service and schemas, and api.deps (ADR 0005).

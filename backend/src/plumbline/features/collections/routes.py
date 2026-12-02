@@ -1,16 +1,12 @@
 from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel
 
 from plumbline import collections
 from plumbline.api.deps import (
     Conn,
 )
+from plumbline.features.collections.schemas import CollectionRequest
 
 router = APIRouter()
-
-
-class CollectionRequest(BaseModel):
-    name: str
 
 
 @router.get("/collections")

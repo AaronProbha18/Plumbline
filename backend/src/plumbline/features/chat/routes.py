@@ -5,7 +5,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, field_validator
 
 from plumbline.api.deps import (
     abstain_threshold,
@@ -14,32 +13,11 @@ from plumbline.api.deps import (
     get_retriever,
     get_scoper,
 )
+from plumbline.features.chat.schemas import ChatRequest
 from plumbline.graph import build_graph
 
 log = logging.getLogger(__name__)
 router = APIRouter()
-
-
-class Message(BaseModel):
-    role: str
-    content: str
-
-
-class ChatRequest(BaseModel):
-    messages: list[Message]
-    conversation_id: str | None = None
-    scope: list[str] | None = None  # col_ public ids; None or [] = All documents
-
-    @field_validator("messages")
-    @classmethod
-    def last_is_user_question(cls, messages: list[Message]) -> list[Message]:
-        if (
-            not messages
-            or messages[-1].role != "user"
-            or not messages[-1].content.strip()
-        ):
-            raise ValueError("last message must be a non-empty user message")
-        return messages
 
 
 def _sse(event: str, data: dict) -> str:

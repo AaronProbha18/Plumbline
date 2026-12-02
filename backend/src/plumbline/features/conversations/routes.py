@@ -1,14 +1,10 @@
 from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel
 
 from plumbline import conversations
 from plumbline.api.deps import Conn
+from plumbline.features.conversations.schemas import RenameRequest
 
 router = APIRouter()
-
-
-class RenameRequest(BaseModel):
-    title: str
 
 
 @router.get("/conversations")
