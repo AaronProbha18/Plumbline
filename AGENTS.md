@@ -81,7 +81,7 @@ carry the handoff:
 
 | Group | Labels | Meaning |
 | --- | --- | --- |
-| `type:*` | feature, bug, chore, docs | what kind of work; issue and PR |
+| `type:*` | feature, bug, chore, docs, refactor | what kind of work; issue and PR |
 | `area:*` | backend, frontend, connector, evals, docs, infra | where it lands; issue and PR |
 | `status:*` | needs-triage -> ready-for-dev -> in-progress; blocked | where the issue is in the loops; issues only |
 | `answer-quality-change` | | can change answers (form "Yes", or triage finds a retrieval, prompting, ranking, chunking, model or judge change): an eval run is required before merge |
@@ -95,6 +95,8 @@ carry the handoff:
 2. **No change needed** for repo-internal work: CI, lint, `.claude/`,
    `openspec/schemas/`, dependency bumps, ADR-only edits. Ship as a
    `chore/` PR.
+   A refactor of production code is not repo-internal: it gets a change, with
+   the tier chosen by rule 1.
 3. **One checkbox per loop.** A task that does not fit one plan/execute
    loop is split in `tasks.md`, not absorbed.
 4. **Evals are evidence.** A change with Answer quality = yes ships an

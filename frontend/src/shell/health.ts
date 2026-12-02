@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 /** The chat model id from GET /health, or null when none is configured or the request fails. Never throws. */
 export async function getChatModel(): Promise<string | null> {
@@ -22,4 +22,42 @@ export function useChatModel() {
     }
   }, [])
   return model
+}
+
+export type ModelStatus = { status: 'checking' | 'active' | 'unavailable'; reason: string | null }
+
+const CHECKING: ModelStatus = { status: 'checking', reason: null }
+const RECHECK_MS = 60_000
+
+/** GET /models/chat/status; a failed request counts as unavailable. Never throws. */
+async function getModelStatus(refresh: boolean): Promise<ModelStatus> {
+  try {
+    const response = await fetch(`/models/chat/status${refresh ? '?refresh=true' : ''}`)
+    if (!response.ok) throw new Error(String(response.status))
+    return await response.json()
+  } catch {
+    return { status: 'unavailable', reason: 'Model check failed' }
+  }
+}
+
+/** The chat model's checked status: Checking until the first result, then re-checked every 60 s.
+ *  `recheck` asks the server to skip its cache (after a failed answer). */
+export function useModelStatus() {
+  const [status, setStatus] = useState<ModelStatus>(CHECKING)
+  const alive = useRef(true)
+  const check = useCallback(async (refresh: boolean) => {
+    const result = await getModelStatus(refresh)
+    if (alive.current) setStatus(result)
+  }, [])
+  useEffect(() => {
+    alive.current = true
+    void check(false)
+    const timer = setInterval(() => void check(false), RECHECK_MS)
+    return () => {
+      alive.current = false
+      clearInterval(timer)
+    }
+  }, [check])
+  const recheck = useCallback(() => check(true), [check])
+  return { status, recheck }
 }

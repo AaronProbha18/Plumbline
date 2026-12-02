@@ -4,12 +4,13 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { ChatsProps } from '../conversations/ChatList'
 import type { Page } from './route'
+import type { ModelStatus } from './health'
 import { Sidebar } from './Sidebar'
 
-type Props = { page: Page; documentCount: number; unansweredCount: number; onNewChat: () => void; chats?: ChatsProps; chatModel?: string | null }
+type Props = { page: Page; documentCount: number; unansweredCount: number; onNewChat: () => void; chats?: ChatsProps; chatModel?: string | null; modelStatus?: ModelStatus }
 
 /** Below md: a menu button that opens the sidebar as a drawer. Both are hidden from md up. */
-export function SidebarDrawer({ page, documentCount, unansweredCount, onNewChat, chats, chatModel }: Props) {
+export function SidebarDrawer({ page, documentCount, unansweredCount, onNewChat, chats, chatModel, modelStatus }: Props) {
   const [open, setOpen] = useState(false)
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -28,6 +29,7 @@ export function SidebarDrawer({ page, documentCount, unansweredCount, onNewChat,
             onNewChat={onNewChat}
             chats={chats}
             chatModel={chatModel}
+            modelStatus={modelStatus}
             onNavigate={() => setOpen(false)}
           />
         </Dialog.Popup>

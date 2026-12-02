@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { ChatsProps } from '../conversations/ChatList'
+import type { ModelStatus } from './health'
 import type { Page } from './route'
 import { Sidebar } from './Sidebar'
 
@@ -16,7 +17,7 @@ const chats: ChatsProps = {
   onRename: () => {},
   onDelete: () => {},
 }
-const render = (page: Page = 'chat', collapsed = false, withChats?: ChatsProps, chatModel?: string | null) =>
+const render = (page: Page = 'chat', collapsed = false, withChats?: ChatsProps, chatModel?: string | null, modelStatus?: ModelStatus) =>
   renderToStaticMarkup(
     <Sidebar
       page={page}
@@ -27,6 +28,7 @@ const render = (page: Page = 'chat', collapsed = false, withChats?: ChatsProps, 
       onNewChat={() => {}}
       chats={withChats}
       chatModel={chatModel}
+      modelStatus={modelStatus}
     />,
   )
 const links = (html: string, href: string) => html.match(new RegExp(`<a[^>]*href="${href}"[^>]*>`, 'g')) ?? []
@@ -153,9 +155,22 @@ describe('Sidebar chat model footer', () => {
     expect(html.indexOf('fake:chat')).toBeLessThan(html.indexOf('>Docs<'))
   })
 
-  it('marks the model as configured', () => {
-    expect(render('chat', false, undefined, 'fake:chat')).toContain('Configured')
-    expect(render('chat', false, undefined, null)).not.toContain('Configured')
+  it('shows the checked status in words, with the reason in the tooltip and accessible name', () => {
+    const show = (status: ModelStatus) => render('chat', false, undefined, 'fake:chat', status)
+
+    expect(show({ status: 'checking', reason: null })).toContain('Checking')
+    expect(show({ status: 'active', reason: null })).toContain('>Active<')
+    const down = show({ status: 'unavailable', reason: 'Model server not reachable' })
+    expect(down).toContain('Unavailable')
+    expect(down).toContain('title="Model server not reachable"')
+    expect(down).toContain('aria-label="Unavailable: Model server not reachable"')
+  })
+
+  it('starts as Checking and never says Configured', () => {
+    expect(render('chat', false, undefined, 'fake:chat')).toContain('Checking')
+    for (const status of ['checking', 'active', 'unavailable'] as const)
+      expect(render('chat', false, undefined, 'fake:chat', { status, reason: null })).not.toContain('Configured')
+    expect(render('chat', false, undefined, null)).not.toContain('Model')
   })
 
   it('shows nothing when there is no model, or the request failed', () => {

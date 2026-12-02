@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { ChatList, type ChatsProps } from '../conversations/ChatList'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { DOCS_URL } from '@/lib/docsSite'
+import type { ModelStatus } from './health'
 import { isPlainClick, navigate, type Page } from './route'
 
 const item =
@@ -27,7 +28,11 @@ type Props = {
   onNavigate?: () => void // after a navigating click, so the drawer can close
   chats?: ChatsProps // the saved chats; the section is hidden when there are none or the sidebar is collapsed
   chatModel?: string | null // the running chat model, shown above Docs; nothing when absent or collapsed
+  modelStatus?: ModelStatus // its checked status; Checking when omitted
 }
+
+const statusText = { checking: 'Checking', active: 'Active', unavailable: 'Unavailable' } as const
+const statusColor = { checking: 'text-muted-foreground', active: 'text-success', unavailable: 'text-destructive' } as const
 
 /** A tooltip on the right of `children`, shown only when `show` (the collapsed, icon-only sidebar). */
 function Tip({ label, show, children }: { label: string; show: boolean; children: ReactElement }) {
@@ -41,7 +46,7 @@ function Tip({ label, show, children }: { label: string; show: boolean; children
 }
 
 /** Main navigation. Collapsed shows icons only; every item keeps its name as screen-reader text. */
-export function Sidebar({ page, documentCount, unansweredCount, collapsed, onToggleCollapse, onNewChat, onNavigate, chats, chatModel }: Props) {
+export function Sidebar({ page, documentCount, unansweredCount, collapsed, onToggleCollapse, onNewChat, onNavigate, chats, chatModel, modelStatus = { status: 'checking', reason: null } }: Props) {
   const label = collapsed ? 'sr-only' : undefined
   // Collapsed: icons centred and spaced apart.
   const row = collapsed ? `${item} justify-center` : item
@@ -127,10 +132,14 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
             <p className="flex flex-col gap-1.5 rounded-[10px] border border-border bg-card px-3 py-2.5 text-sm font-semibold">
               <span className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Model
-                {/* Configured, not probed: /health reports the id, not whether the model answers. */}
-                <span className="flex items-center gap-1.5 normal-case tracking-normal text-success">
-                  <span aria-hidden="true" className="size-2 rounded-full bg-success" />
-                  Configured
+                <span
+                  role="status"
+                  aria-label={modelStatus.reason ? `${statusText[modelStatus.status]}: ${modelStatus.reason}` : statusText[modelStatus.status]}
+                  title={modelStatus.reason ?? undefined}
+                  className={`flex items-center gap-1.5 normal-case tracking-normal ${statusColor[modelStatus.status]}`}
+                >
+                  <span aria-hidden="true" className="size-2 rounded-full bg-current" />
+                  {statusText[modelStatus.status]}
                 </span>
               </span>
               <span className="truncate">{chatModel}</span>

@@ -20,7 +20,7 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.6 0 0);
-  --success: oklch(0.45 0.12 155); /* the configured-model dot and label */
+  --success: oklch(0.45 0.12 155); /* the Model card's Active status */
   --radius: 0.625rem;
 }
 @media (prefers-color-scheme: dark) {

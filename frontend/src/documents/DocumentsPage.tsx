@@ -77,7 +77,8 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
     void remove(target)
   }
 
-  const shown = filterDocuments(filterBySelection(documents, selected), query, type)
+  const inSelection = filterBySelection(documents, selected)
+  const shown = filterDocuments(inSelection, query, type)
   const failed = !busy && outcome !== null && FAILED.includes(outcome.kind)
 
   return (
@@ -145,7 +146,7 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
             </label>
             <div role="group" aria-label="Filter by type" className="inline-flex rounded-lg border border-border p-0.5">
               {TYPES.map(([value, name]) => {
-                const count = value === 'all' ? documents.length : documents.filter((d) => d.connector === value).length
+                const count = value === 'all' ? inSelection.length : inSelection.filter((d) => d.connector === value).length
                 return (
                   <button
                     key={value}

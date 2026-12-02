@@ -125,6 +125,15 @@ describe('conversation id', () => {
     expect(onAnswer).toHaveBeenCalledTimes(3)
   })
 
+  it('calls onError when the answer ends in an error event', async () => {
+    const onError = vi.fn()
+    respond('event: error\ndata: {"message": "model down"}\n\n')
+
+    await expect(run({ onError })).rejects.toThrow('model down')
+
+    expect(onError).toHaveBeenCalledOnce()
+  })
+
   it('leaves the chat unsaved when done carries no id', async () => {
     const onId = vi.fn()
     respond('event: abstain\ndata: {"message": "No."}\n\nevent: done\ndata: {"answer_id": "ans_1"}\n\n')

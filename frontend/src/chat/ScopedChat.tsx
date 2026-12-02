@@ -13,10 +13,11 @@ type Props = {
   saved?: ConversationDetail
   onConversation: (id: string) => void
   onAnswer?: () => void
+  onError?: () => void
 }
 
 /** Header plus chat, owning the chat's scope. Remounted (new `key`) for each chat, so a chat starts with its own scope. */
-export function ScopedChat({ title, documentCount, samples, saved, onConversation, onAnswer }: Props) {
+export function ScopedChat({ title, documentCount, samples, saved, onConversation, onAnswer, onError }: Props) {
   const [scope, setScope] = useState(saved?.scope ?? null)
   const { collections } = useCollections()
   return (
@@ -32,6 +33,7 @@ export function ScopedChat({ title, documentCount, samples, saved, onConversatio
           scope={scope}
           onConversation={onConversation}
           onAnswer={onAnswer}
+          onError={onError}
         />
       </div>
     </div>

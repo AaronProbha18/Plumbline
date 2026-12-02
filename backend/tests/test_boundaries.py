@@ -8,6 +8,7 @@ PKG = BACKEND / "src" / "plumbline"
 CONFIG_READERS = {
     "config.py",
     "models.py",
+    "model_status.py",
     "db.py",
     "api/app.py",
     "evals/runner.py",

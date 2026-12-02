@@ -15,7 +15,7 @@ export type Citation = {
 export type Scope = { id: string; name: string }[] | null
 
 /** The conversation a chat belongs to: sent with each question, learned from the first `done`. */
-export type ConversationRef = { id?: string; onId?: (id: string) => void; onAnswer?: () => void }
+export type ConversationRef = { id?: string; onId?: (id: string) => void; onAnswer?: () => void; onError?: () => void }
 
 /** Streams POST /chat (wire format: design.md D8) into assistant-ui. */
 export const createChatAdapter = (conversation: ConversationRef = {}, scope: Scope = null): ChatModelAdapter => ({
@@ -51,8 +51,10 @@ export const createChatAdapter = (conversation: ConversationRef = {}, scope: Sco
       } else if (event === 'scope_empty') {
         text = data.message
         scopeEmpty = true
-      } else if (event === 'error') throw new Error(data.message)
-      else if (event === 'done') {
+      } else if (event === 'error') {
+        conversation.onError?.()
+        throw new Error(data.message)
+      } else if (event === 'done') {
         answerId = data.answer_id ?? undefined
         conversation.onAnswer?.()
         if (data.conversation_id && data.conversation_id !== conversation.id) {
