@@ -1,6 +1,5 @@
 """Request-scoped dependency providers shared by every router."""
 
-import os
 from collections.abc import Iterator
 from functools import cache
 from typing import Annotated
@@ -11,15 +10,23 @@ from fastapi import Depends
 from plumbline import collections, conversations, models
 from plumbline.connectors import FileConnector
 from plumbline.connectors.registry import load_connectors
-from plumbline.db import database_url
+from plumbline.core.settings import Settings
 from plumbline.feedback import record_answer
-from plumbline.graph import DEFAULT_THRESHOLD
 from plumbline.retrieval import retrieve
 
 
-def get_conn() -> Iterator[psycopg.Connection]:
-    url = database_url()
-    with psycopg.connect(url, autocommit=True, connect_timeout=5) as conn:
+def get_settings() -> Settings:
+    # ponytail: rebuilt per request so env-patching tests work; cache when #23 adds saved settings
+    return Settings.from_env()
+
+
+Cfg = Annotated[Settings, Depends(get_settings)]
+
+
+def get_conn(settings: Cfg) -> Iterator[psycopg.Connection]:
+    with psycopg.connect(
+        settings.database_url, autocommit=True, connect_timeout=5
+    ) as conn:
         yield conn
 
 
@@ -80,8 +87,9 @@ def get_scoper(conn: Conn):
 class Recorder:
     """Records an answer in a conversation; model ids come from the environment."""
 
-    def __init__(self, conn: psycopg.Connection):
+    def __init__(self, conn: psycopg.Connection, settings: Settings | None = None):
         self.conn = conn
+        self.settings = settings or Settings.from_env()
 
     def resolve(self, conversation_id: str) -> bool:
         return conversations.resolve(self.conn, conversation_id) is not None
@@ -104,8 +112,8 @@ class Recorder:
                 self.conn,
                 question,
                 result,
-                chat_model=os.environ.get("PLUMBLINE_LLM", ""),
-                embedding_model=os.environ.get("PLUMBLINE_EMBEDDINGS", ""),
+                chat_model=self.settings.llm or "",
+                embedding_model=self.settings.embeddings or "",
                 threshold=threshold,
                 conversation_id=conv_id,
                 scope=scope,
@@ -114,9 +122,5 @@ class Recorder:
         return answer_id, conversation_id
 
 
-def get_recorder(conn: Conn) -> Recorder:
-    return Recorder(conn)
-
-
-def abstain_threshold() -> float:
-    return float(os.environ.get("PLUMBLINE_ABSTAIN_THRESHOLD", DEFAULT_THRESHOLD))
+def get_recorder(conn: Conn, settings: Cfg) -> Recorder:
+    return Recorder(conn, settings)

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from plumbline import db, graph
+from plumbline import graph
 from plumbline.core.settings import (
     InvalidSettingError,
     LegacyConfigError,
@@ -23,11 +23,8 @@ def test_defaults():
     assert s.ui_dir is None
 
 
-def test_defaults_match_the_modules_that_still_hold_them():
-    s = Settings.from_env({})
-
-    assert s.database_url == db.DEFAULT_DATABASE_URL
-    assert s.abstain_threshold == graph.DEFAULT_THRESHOLD
+def test_threshold_default_matches_the_graph_default():
+    assert Settings.from_env({}).abstain_threshold == graph.DEFAULT_THRESHOLD
 
 
 def test_values_are_read():

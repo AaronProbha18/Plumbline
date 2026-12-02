@@ -1,12 +1,11 @@
-import os
 from dataclasses import asdict
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Response, UploadFile
 
 from plumbline import collections
 from plumbline.api.deps import (
+    Cfg,
     Conn,
     get_connectors,
     get_embeddings,
@@ -41,9 +40,9 @@ def index_samples(
     conn: Conn,
     connectors: Annotated[dict[str, FileConnector], Depends(get_connectors)],
     embeddings: Annotated[object, Depends(get_embeddings)],
+    settings: Cfg,
 ) -> dict:
-    default = Path(__file__).parents[4].parent / "evals/connectors/pdf/corpus"
-    directory = Path(os.environ.get("PLUMBLINE_SAMPLES_DIR", default))
+    directory = settings.samples_dir
     if not directory.is_dir():
         raise HTTPException(404, f"samples directory not found: {directory}")
     indexed, failed = [], []

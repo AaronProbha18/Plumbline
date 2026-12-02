@@ -1,7 +1,6 @@
 """Is the configured chat model usable? Reasons are a fixed set; nothing from the provider leaks."""
 
 import logging
-import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -10,6 +9,7 @@ from concurrent.futures import TimeoutError as FutureTimeout
 import httpx
 
 from plumbline import models
+from plumbline.core.settings import Settings
 
 log = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ _cached: tuple[float, tuple[str, str | None]] | None = None
 
 
 def _ollama(name: str) -> tuple[str, str | None]:
-    base = os.environ.get("PLUMBLINE_MODEL_BASE_URL") or _OLLAMA_URL
+    base = Settings.from_env().model_base_url or _OLLAMA_URL
     try:
         response = httpx.get(f"{base.rstrip('/')}/api/tags", timeout=2)
         response.raise_for_status()
@@ -55,7 +55,7 @@ def _generate() -> tuple[str, str | None]:
 
 def check_chat_model() -> tuple[str, str | None]:
     """(status, reason) for `PLUMBLINE_LLM`: `active`, or `unavailable` with a fixed reason."""
-    llm = os.environ.get("PLUMBLINE_LLM")
+    llm = Settings.from_env().llm
     if not llm:
         return "unavailable", NOT_CONFIGURED
     provider, _, name = llm.partition(":")

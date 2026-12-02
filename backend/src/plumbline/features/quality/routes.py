@@ -1,29 +1,22 @@
-import os
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from plumbline.api.deps import get_connectors
+from plumbline.api.deps import Cfg, get_connectors
 from plumbline.connectors import FileConnector
-from plumbline.graph import DEFAULT_THRESHOLD
 from plumbline.quality import load_quality
 
 router = APIRouter()
 
 
 @router.get("/quality")
-def quality() -> dict:
-    default = Path(__file__).parents[4].parent / "evals/reports/latest.summary.json"
-    path = os.environ.get("PLUMBLINE_EVAL_SUMMARY", default)
+def quality(settings: Cfg) -> dict:
     return load_quality(
-        Path(path),
+        settings.eval_summary,
         {
-            "llm": os.environ.get("PLUMBLINE_LLM", ""),
-            "embeddings": os.environ.get("PLUMBLINE_EMBEDDINGS", ""),
-            "threshold": os.environ.get(
-                "PLUMBLINE_ABSTAIN_THRESHOLD", DEFAULT_THRESHOLD
-            ),
+            "llm": settings.llm or "",
+            "embeddings": settings.embeddings or "",
+            "threshold": settings.abstain_threshold,
         },
     )
 

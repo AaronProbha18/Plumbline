@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
 from plumbline.api.deps import (
-    abstain_threshold,
+    Cfg,
     get_llm,
     get_recorder,
     get_retriever,
@@ -31,6 +31,7 @@ def chat(
     llm: Annotated[object, Depends(get_llm)],
     recorder: Annotated[object, Depends(get_recorder)],
     scoper: Annotated[object, Depends(get_scoper)],
+    settings: Cfg,
 ) -> StreamingResponse:
     if request.conversation_id and not recorder.resolve(request.conversation_id):
         raise HTTPException(404, "Conversation not found")
@@ -48,7 +49,7 @@ def chat(
         ]
         return StreamingResponse(iter(events), media_type="text/event-stream")
     search = retriever if scope is None else lambda q, k: retriever(q, k, scope["pks"])
-    threshold = abstain_threshold()
+    threshold = settings.abstain_threshold
     # Option A (design D8): run to completion first, so only verified answers stream.
     try:
         question = request.messages[-1].content

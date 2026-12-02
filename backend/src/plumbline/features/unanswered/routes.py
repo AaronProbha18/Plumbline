@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 
 from plumbline import unanswered
 from plumbline.api.deps import (
+    Cfg,
     Conn,
-    abstain_threshold,
     get_llm,
     get_retriever,
 )
@@ -51,10 +51,11 @@ def recheck_unanswered(
     conn: Conn,
     retriever: Annotated[object, Depends(get_retriever)],
     llm: Annotated[object, Depends(get_llm)],
+    settings: Cfg,
 ) -> dict:
     try:
         result = unanswered.recheck(
-            conn, unanswered_id, retriever, llm, abstain_threshold()
+            conn, unanswered_id, retriever, llm, settings.abstain_threshold
         )
     except Exception:
         log.exception("re-check failed")

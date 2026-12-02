@@ -104,7 +104,6 @@ LEGACY_ROUTE_IMPORTS = {
     "features/feedback/routes.py": {("plumbline.feedback", "#95")},
     "features/quality/routes.py": {
         ("plumbline.connectors", "#97"),
-        ("plumbline.graph", "#97"),
         ("plumbline.quality", "#97"),
     },
     "features/system/routes.py": {("plumbline.model_status", "#102")},
