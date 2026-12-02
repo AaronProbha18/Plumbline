@@ -8,7 +8,7 @@
 
 ## 3. Callers
 
-- [ ] 3.1 Eval runner: build `Settings` once and pass it down; require the three model variables at start; hand the throwaway URL to Alembic via `Config.attributes`; `migrations/env.py` reads the attribute or `Settings`. Check nothing the runner calls still reads `DATABASE_URL` directly. Migration and runner tests pass.
+- [x] 3.1 Eval runner: build `Settings` once and pass it down; require the three model variables at start; hand the throwaway URL to Alembic via `Config.attributes`; `migrations/env.py` reads the attribute or `Settings`. Check nothing the runner calls still reads `DATABASE_URL` directly. Migration and runner tests pass.
 - [ ] 3.2 API: `get_settings()` in `api/deps.py` (per request, `ponytail:` comment), `create_app()` builds `Settings` once to fail fast on invalid values, and `db`, `models`, `model_status` and the routers take values from settings. `_chat_model` / `_embeddings` caching unchanged. Full suite passes with import-only test changes.
 
 ## 4. Boundary and docs
