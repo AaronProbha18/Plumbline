@@ -14,6 +14,7 @@ CONFIG_READERS = {
     "api/deps.py",
     "features/system/routes.py",
     "features/quality/routes.py",
+    "features/documents/routes.py",
     "evals/runner.py",
 }
 

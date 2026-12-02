@@ -13,6 +13,7 @@ from plumbline.connectors import FileConnector
 from plumbline.connectors.registry import load_connectors
 from plumbline.db import database_url
 from plumbline.feedback import record_answer
+from plumbline.graph import DEFAULT_THRESHOLD
 from plumbline.retrieval import retrieve
 
 
@@ -115,3 +116,7 @@ class Recorder:
 
 def get_recorder(conn: Conn) -> Recorder:
     return Recorder(conn)
+
+
+def abstain_threshold() -> float:
+    return float(os.environ.get("PLUMBLINE_ABSTAIN_THRESHOLD", DEFAULT_THRESHOLD))
