@@ -6,18 +6,6 @@ from pathlib import Path
 
 BACKEND = Path(__file__).parents[1]
 PKG = BACKEND / "src" / "plumbline"
-CONFIG_READERS = {
-    "config.py",
-    "models.py",
-    "model_status.py",
-    "db.py",
-    "api/app.py",
-    "api/deps.py",
-    "features/system/routes.py",
-    "features/quality/routes.py",
-    "features/documents/routes.py",
-    "evals/runner.py",
-}
 
 
 def _imports(path: Path) -> set[str]:
@@ -42,7 +30,7 @@ def test_builtin_connectors_use_only_the_public_contract():
         assert internal <= {"plumbline.connectors.contract"}, path.name
 
 
-def test_only_config_owners_read_the_environment():
+def test_only_core_settings_reads_the_environment():
     readers = {
         p.relative_to(PKG).as_posix()
         for p in PKG.rglob("*.py")
@@ -50,7 +38,7 @@ def test_only_config_owners_read_the_environment():
         or "os.getenv" in p.read_text(encoding="utf-8")
     }
 
-    assert readers <= CONFIG_READERS, readers - CONFIG_READERS
+    assert readers == {"core/settings.py"}, readers
 
 
 def test_core_imports_no_io_or_other_plumbline_package():
@@ -103,7 +91,6 @@ LEGACY_ROUTE_IMPORTS = {
     "features/feedback/routes.py": {("plumbline.feedback", "#95")},
     "features/quality/routes.py": {
         ("plumbline.connectors", "#97"),
-        ("plumbline.graph", "#97"),
         ("plumbline.quality", "#97"),
     },
     "features/system/routes.py": {("plumbline.model_status", "#102")},

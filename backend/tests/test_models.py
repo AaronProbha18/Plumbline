@@ -5,6 +5,7 @@ import pytest
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
 from plumbline import models
+from plumbline.core.settings import Settings
 
 
 class _StubEmbeddings:
@@ -22,7 +23,7 @@ def test_chat_model_uses_env_string(monkeypatch):
         lambda s: seen.append(s) or FakeListChatModel(responses=["hi"]),
     )
 
-    assert models.chat_model().invoke("hello").content == "hi"
+    assert models.chat_model(Settings.from_env()).invoke("hello").content == "hi"
     assert seen == ["fake:x"]
 
 
@@ -36,7 +37,7 @@ def test_embeddings_uses_env_string(monkeypatch):
         lambda s: seen.append(s) or _StubEmbeddings(),
     )
 
-    assert len(models.embeddings().embed_query("hello")) == 4
+    assert len(models.embeddings(Settings.from_env()).embed_query("hello")) == 4
     assert seen == ["fake:y"]
 
 
@@ -52,7 +53,7 @@ def test_missing_env_raises_named_error(monkeypatch, factory, var):
     monkeypatch.delenv(var, raising=False)
 
     with pytest.raises(RuntimeError, match=var):
-        factory()
+        factory(Settings.from_env())
 
 
 def _ollama_up() -> bool:
@@ -69,8 +70,10 @@ def _ollama_up() -> bool:
     reason="needs Ollama on localhost:11434 and PLUMBLINE_LLM/EMBEDDINGS=ollama:*",
 )
 def test_ollama_roundtrip():
-    assert models.chat_model().invoke("Reply with one word: ok").content
-    assert len(models.embeddings().embed_query("hello")) > 0
+    assert (
+        models.chat_model(Settings.from_env()).invoke("Reply with one word: ok").content
+    )
+    assert len(models.embeddings(Settings.from_env()).embed_query("hello")) > 0
 
 
 def test_base_url_is_forwarded_when_set(monkeypatch):
@@ -81,8 +84,8 @@ def test_base_url_is_forwarded_when_set(monkeypatch):
     monkeypatch.setattr(models, "init_chat_model", lambda s, **kw: seen.update(chat=kw))
     monkeypatch.setattr(models, "init_embeddings", lambda s, **kw: seen.update(emb=kw))
 
-    models.chat_model()
-    models.embeddings()
+    models.chat_model(Settings.from_env())
+    models.embeddings(Settings.from_env())
 
     expected = {"base_url": "http://host.docker.internal:11434"}
     assert seen == {"chat": expected, "emb": expected}

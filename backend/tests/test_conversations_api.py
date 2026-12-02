@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from plumbline.api.app import app
 from plumbline.api.deps import Recorder, get_conn
+from plumbline.core.settings import Settings
 
 pytestmark = pytest.mark.db
 
@@ -40,7 +41,7 @@ def client(db, database_url):
 
 
 def _ask(db, question="Refund window?", conversation_id=None, result=CITED):
-    return Recorder(db)(question, result, 0.3, conversation_id)
+    return Recorder(db, Settings.from_env())(question, result, 0.3, conversation_id)
 
 
 def _document(db):

@@ -18,18 +18,6 @@ vars and the `plumbline-eval` command in every documented step.
 - **WHEN** someone follows the README quickstart
 - **THEN** the app starts as Plumbline, and every documented command and variable uses the new names
 
-### Requirement: Legacy env vars stop startup
-
-The system MUST NOT read `INSIGHT_RAG_*` variables. If any is set at
-startup, it SHALL stop with a message naming the `PLUMBLINE_*`
-replacement for each one.
-
-#### Scenario: Old env file
-
-- **GIVEN** a `.env` that still sets `INSIGHT_RAG_*` variables
-- **WHEN** the app starts
-- **THEN** it stops with a message naming each new variable
-
 ### Requirement: Legacy connector group is skipped with a warning
 
 The registry SHALL load connectors only from `plumbline.connectors`. For
@@ -66,7 +54,7 @@ the pre-rename baseline.
 
 ### Requirement: Old names only where allowed
 
-Outside the legacy-name checks, their tests, this spec, and
+Outside the legacy connector-group warning, its test, this spec, and
 `openspec/changes/**`, the repository SHALL contain no `insight-rag`,
 `insight_rag` or `INSIGHT_RAG`.
 
@@ -74,7 +62,7 @@ Outside the legacy-name checks, their tests, this spec, and
 
 - **GIVEN** the repository
 - **WHEN** searched for `insight-rag`, `insight_rag` or `INSIGHT_RAG`
-- **THEN** matches appear only in the legacy-name checks, their tests, this spec and `openspec/changes/**`
+- **THEN** matches appear only in the legacy connector-group warning, its test, this spec and `openspec/changes/**`
 
 ### Requirement: Distribution name
 

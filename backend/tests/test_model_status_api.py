@@ -14,7 +14,7 @@ def _fresh_cache(monkeypatch):
 def calls(monkeypatch):
     calls = []
 
-    def check():
+    def check(settings):
         calls.append(1)
         return "unavailable", model_status.UNREACHABLE
 

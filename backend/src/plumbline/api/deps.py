@@ -1,6 +1,5 @@
 """Request-scoped dependency providers shared by every router."""
 
-import os
 from collections.abc import Iterator
 from functools import cache
 from typing import Annotated
@@ -11,15 +10,23 @@ from fastapi import Depends
 from plumbline import collections, conversations, models
 from plumbline.connectors import FileConnector
 from plumbline.connectors.registry import load_connectors
-from plumbline.db import database_url
+from plumbline.core.settings import Settings
 from plumbline.feedback import record_answer
-from plumbline.graph import DEFAULT_THRESHOLD
 from plumbline.retrieval import retrieve
 
 
-def get_conn() -> Iterator[psycopg.Connection]:
-    url = database_url()
-    with psycopg.connect(url, autocommit=True, connect_timeout=5) as conn:
+def get_settings() -> Settings:
+    # ponytail: rebuilt per request so env-patching tests work; cache when #23 adds saved settings
+    return Settings.from_env()
+
+
+Cfg = Annotated[Settings, Depends(get_settings)]
+
+
+def get_conn(settings: Cfg) -> Iterator[psycopg.Connection]:
+    with psycopg.connect(
+        settings.database_url, autocommit=True, connect_timeout=5
+    ) as conn:
         yield conn
 
 
@@ -29,38 +36,44 @@ def get_connectors() -> dict[str, FileConnector]:
 
 
 @cache
-def _embeddings():
-    return models.embeddings()
+def _embeddings(settings: Settings):
+    return models.embeddings(settings)
 
 
 class _LazyEmbeddings:
     """Builds the model on first embed, so 415/422 work without a model configured."""
 
+    def __init__(self, settings: Settings):
+        self.settings = settings
+
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        return _embeddings().embed_documents(texts)
+        return _embeddings(self.settings).embed_documents(texts)
 
     def embed_query(self, text: str) -> list[float]:
-        return _embeddings().embed_query(text)
+        return _embeddings(self.settings).embed_query(text)
 
 
-def get_embeddings() -> _LazyEmbeddings:
-    return _LazyEmbeddings()
+def get_embeddings(settings: Cfg) -> _LazyEmbeddings:
+    return _LazyEmbeddings(settings)
 
 
 @cache
-def _chat_model():
-    return models.chat_model()
+def _chat_model(settings: Settings):
+    return models.chat_model(settings)
 
 
 class _LazyLLM:
     """Builds the model on first use, so abstentions work without a model configured."""
 
+    def __init__(self, settings: Settings):
+        self.settings = settings
+
     def invoke(self, prompt):
-        return _chat_model().invoke(prompt)
+        return _chat_model(self.settings).invoke(prompt)
 
 
-def get_llm() -> _LazyLLM:
-    return _LazyLLM()
+def get_llm(settings: Cfg) -> _LazyLLM:
+    return _LazyLLM(settings)
 
 
 Conn = Annotated[psycopg.Connection, Depends(get_conn)]
@@ -78,10 +91,11 @@ def get_scoper(conn: Conn):
 
 # ponytail: chat logic, not a provider; moves to features/chat/service.py in #98
 class Recorder:
-    """Records an answer in a conversation; model ids come from the environment."""
+    """Records an answer in a conversation; model ids come from Settings."""
 
-    def __init__(self, conn: psycopg.Connection):
+    def __init__(self, conn: psycopg.Connection, settings: Settings):
         self.conn = conn
+        self.settings = settings
 
     def resolve(self, conversation_id: str) -> bool:
         return conversations.resolve(self.conn, conversation_id) is not None
@@ -104,8 +118,8 @@ class Recorder:
                 self.conn,
                 question,
                 result,
-                chat_model=os.environ.get("PLUMBLINE_LLM", ""),
-                embedding_model=os.environ.get("PLUMBLINE_EMBEDDINGS", ""),
+                chat_model=self.settings.llm or "",
+                embedding_model=self.settings.embeddings or "",
                 threshold=threshold,
                 conversation_id=conv_id,
                 scope=scope,
@@ -114,9 +128,5 @@ class Recorder:
         return answer_id, conversation_id
 
 
-def get_recorder(conn: Conn) -> Recorder:
-    return Recorder(conn)
-
-
-def abstain_threshold() -> float:
-    return float(os.environ.get("PLUMBLINE_ABSTAIN_THRESHOLD", DEFAULT_THRESHOLD))
+def get_recorder(conn: Conn, settings: Cfg) -> Recorder:
+    return Recorder(conn, settings)

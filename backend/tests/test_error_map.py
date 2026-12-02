@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from plumbline.api.app import app
 from plumbline.api.deps import Recorder, get_conn, get_embeddings
+from plumbline.core.settings import Settings
 from plumbline.feedback import FeedbackRequest, record_answer, save_feedback
 
 pytestmark = pytest.mark.db
@@ -92,7 +93,7 @@ def test_reason_required_422(client, database_url):
 def test_invalid_title_422(client, database_url):
     result = {"answer": "x", "citations": [], "abstained": True}
     with psycopg.connect(database_url, autocommit=True) as db:
-        _, conv = Recorder(db)("Q?", result, 0.3)
+        _, conv = Recorder(db, Settings.from_env())("Q?", result, 0.3)
 
     r = client.patch(f"/conversations/{conv}", json={"title": "  "})
 

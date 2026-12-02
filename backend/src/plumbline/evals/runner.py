@@ -24,9 +24,8 @@ from alembic.config import Config
 from psycopg import sql
 
 from plumbline import models
-from plumbline.config import LegacyConfigError, check_legacy_env
 from plumbline.connectors.registry import load_connectors
-from plumbline.db import database_url
+from plumbline.core.settings import InvalidSettingError, Settings
 from plumbline.evals.golden import load_golden, load_labelled
 from plumbline.evals.judge import JudgeNotValidated, validate_judge
 from plumbline.evals.scoring import aggregate, gate, score_question
@@ -39,20 +38,17 @@ EVALS_DIR = BACKEND.parent / "evals"
 
 
 @contextmanager
-def _isolated_db(name: str):
+def _isolated_db(name: str, admin_url: str):
     """A migrated throwaway database for one connector; always dropped."""
-    admin_url = database_url()
     db = f"plumbline_eval_{name}_{secrets.token_hex(4)}"
     with psycopg.connect(admin_url, autocommit=True, connect_timeout=5) as admin:
         admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(db)))
         try:
             url = psycopg.conninfo.make_conninfo(admin_url, dbname=db)
-            # migrations/env.py reads DATABASE_URL, so point it at the throwaway db.
-            os.environ["DATABASE_URL"] = url
-            try:
-                command.upgrade(Config(BACKEND / "alembic.ini"), "head")
-            finally:
-                os.environ["DATABASE_URL"] = admin_url
+            cfg = Config(BACKEND / "alembic.ini")
+            # migrations/env.py reads this attribute, so it migrates the throwaway db.
+            cfg.attributes["database_url"] = url
+            command.upgrade(cfg, "head")
             with psycopg.connect(url, autocommit=True) as conn:
                 yield conn
         finally:
@@ -86,6 +82,7 @@ def _eval_connector(
     sample,
     threshold,
     top_k,
+    settings,
     progress=None,
 ):
     golden_path = evals_dir / "connectors" / name / "golden.yaml"
@@ -98,7 +95,7 @@ def _eval_connector(
         if f.is_file() and f.suffix.lower() in connector.extensions
     ]
     scores, questions, latencies = [], [], []
-    with _isolated_db(name) as conn:
+    with _isolated_db(name, settings.database_url) as conn:
         doc_stems = {}
         step = progress and progress.add_task(f"{name}: ingest", total=len(files))
         for f in files:
@@ -166,6 +163,8 @@ def run(
     sample: int | None = None,
     threshold: float = DEFAULT_THRESHOLD,
     top_k: int = 5,
+    *,
+    settings: Settings,
     progress=None,
 ) -> int:
     started = datetime.now(UTC)
@@ -211,6 +210,7 @@ def run(
             sample,
             threshold,
             top_k,
+            settings,
             progress,
         )
         for name, c in connectors.items()
@@ -264,10 +264,21 @@ def run(
 
 def main(argv: list[str] | None = None) -> int:
     try:
-        check_legacy_env()
-    except LegacyConfigError as exc:
+        settings = Settings.from_env()
+    except InvalidSettingError as exc:
         print(f"NO GATE RESULT: {exc}", file=sys.stderr)
         return 2
+    for name, value in (
+        ("PLUMBLINE_LLM", settings.llm),
+        ("PLUMBLINE_EMBEDDINGS", settings.embeddings),
+        ("PLUMBLINE_JUDGE_LLM", settings.judge_llm),
+    ):
+        if not value:
+            print(
+                f"NO GATE RESULT: {name} is not set; expected a 'provider:model' string",
+                file=sys.stderr,
+            )
+            return 2
     parser = argparse.ArgumentParser(prog="plumbline-eval", description=__doc__)
     parser.add_argument(
         "--connectors", help="comma-separated names (default: all with a golden set)"
@@ -297,19 +308,18 @@ def main(argv: list[str] | None = None) -> int:
 
     kwargs = {
         "connectors": {n: available[n] for n in wanted},
-        "llm": models.chat_model(),
-        "judge": models.judge_model(),
-        "embeddings": models.embeddings(),
+        "llm": models.chat_model(settings),
+        "judge": models.judge_model(settings),
+        "embeddings": models.embeddings(settings),
         "model_ids": {
-            "llm": os.environ["PLUMBLINE_LLM"],
-            "embeddings": os.environ["PLUMBLINE_EMBEDDINGS"],
-            "judge": os.environ["PLUMBLINE_JUDGE_LLM"],
+            "llm": settings.llm,
+            "embeddings": settings.embeddings,
+            "judge": settings.judge_llm,
         },
         "report_path": args.report,
         "sample": args.sample,
-        "threshold": float(
-            os.environ.get("PLUMBLINE_ABSTAIN_THRESHOLD", DEFAULT_THRESHOLD)
-        ),
+        "threshold": settings.abstain_threshold,
+        "settings": settings,
     }
     if args.no_progress or not sys.stdout.isatty():
         return run(**kwargs)

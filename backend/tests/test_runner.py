@@ -9,6 +9,7 @@ import yaml
 from fake_embeddings import FailingEmbeddings, FakeEmbeddings
 
 from plumbline.connectors.builtin.pdf import PdfConnector
+from plumbline.core.settings import Settings
 from plumbline.evals import runner
 
 pytestmark = pytest.mark.db
@@ -69,6 +70,7 @@ def _run(evals_dir, tmp_path, llm=None, embeddings=None, sample=None, progress=N
         evals_dir=evals_dir,
         sample=sample,
         progress=progress,
+        settings=Settings.from_env(),
     )
     return code, report
 
@@ -159,9 +161,9 @@ def test_cli_parses_arguments(monkeypatch, tmp_path):
     monkeypatch.setenv("PLUMBLINE_LLM", IDS["llm"])
     monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", IDS["embeddings"])
     monkeypatch.setenv("PLUMBLINE_JUDGE_LLM", IDS["judge"])
-    monkeypatch.setattr(runner.models, "chat_model", lambda: "llm")
-    monkeypatch.setattr(runner.models, "judge_model", lambda: "judge")
-    monkeypatch.setattr(runner.models, "embeddings", lambda: "emb")
+    monkeypatch.setattr(runner.models, "chat_model", lambda s: "llm")
+    monkeypatch.setattr(runner.models, "judge_model", lambda s: "judge")
+    monkeypatch.setattr(runner.models, "embeddings", lambda s: "emb")
 
     code = runner.main(
         ["--connectors", "pdf", "--report", str(tmp_path / "r.json"), "--sample", "4"]
@@ -215,3 +217,15 @@ def test_progress_tracks_every_step(evals_dir, tmp_path):
         "pdf: ingest": {"total": 4, "done": 4},
         "pdf: questions": {"total": 40, "done": 40},
     }
+
+
+@pytest.mark.parametrize(
+    "missing", ["PLUMBLINE_LLM", "PLUMBLINE_EMBEDDINGS", "PLUMBLINE_JUDGE_LLM"]
+)
+def test_main_requires_the_model_variables(monkeypatch, capsys, missing):
+    for name in ("PLUMBLINE_LLM", "PLUMBLINE_EMBEDDINGS", "PLUMBLINE_JUDGE_LLM"):
+        monkeypatch.setenv(name, "ollama:x")
+    monkeypatch.delenv(missing)
+
+    assert runner.main([]) == 2
+    assert f"{missing} is not set" in capsys.readouterr().err
