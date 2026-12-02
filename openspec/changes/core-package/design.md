@@ -1,6 +1,6 @@
 ## Context
 
-ADR 0005 defines the layers; `core` is the bottom layer: no I/O, no imports from other `plumbline` packages. Today `new_public_id` is in `ingestion.py` and is imported by `collections.py`, `conversations.py`, `feedback.py`, `unanswered.py` and migration `0004`. Request errors: `InvalidName(ValueError)`, `DuplicateName(ValueError)` in `collections.py`; `InvalidTitle(ValueError)` in `conversations.py`; `ReasonRequired(Exception)` in `unanswered.py`; `UnsupportedFileType(Exception)` in `ingestion.py`.
+ADR 0005 defines the layers; `core` is the bottom layer: no I/O, no imports from other `plumbline` packages. Today `new_public_id` is in `ingestion.py` and is imported by `collections.py`, `conversations.py`, `feedback.py` and `unanswered.py`, and called by `ingestion.py` itself. Migration `0004` is not a caller: it holds a local copy. Request errors: `InvalidName(ValueError)`, `DuplicateName(ValueError)` in `collections.py`; `InvalidTitle(ValueError)` in `conversations.py`; `ReasonRequired(Exception)` in `unanswered.py`; `UnsupportedFileType(Exception)` in `ingestion.py`.
 
 ## Decisions
 
@@ -13,13 +13,13 @@ ADR 0005 defines the layers; `core` is the bottom layer: no I/O, no imports from
 
 ### No re-export from ingestion
 
-- **Choice**: Remove `new_public_id` from `ingestion.py`; all callers import `plumbline.core.ids`.
+- **Choice**: Remove `new_public_id` from `ingestion.py`; all callers import `plumbline.core.ids`, including `ingestion.py` itself for `new_document_id` (an import, not a re-export).
 - **Why**: The issue's third acceptance criterion; a re-export would keep the dependency hidden.
 
 ### Migration import
 
-- **Choice**: Migration `0004` imports from `plumbline.core.ids`. Its SQL and the ids it generates are unchanged.
-- **Note**: Migrations importing app code is existing practice here; making `0004` self-contained is out of scope.
+- **Choice**: Migration `0004` keeps its local copy of `new_public_id` and is not changed.
+- **Why**: The file states "migrations must not import app code"; a frozen migration should not break when `core` moves. Two copies of a 3-line function is the accepted cost.
 
 ### Boundary test
 
