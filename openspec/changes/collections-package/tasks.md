@@ -14,4 +14,4 @@
 
 ## 4. Docs
 
-- [ ] 4.1 ADR 0005 "Anatomy of a feature package" (file responsibilities, `DuplicateKey` translation with the constraint-name check, module-swap tests, autocommit note) and the architecture overview's module table.
+- [x] 4.1 ADR 0005 "Anatomy of a feature package" (file responsibilities, `DuplicateKey` translation with the constraint-name check, module-swap tests, autocommit note) and the architecture overview's module table.

@@ -60,6 +60,40 @@ Remove this paragraph when #109 closes.
 A feature never imports another feature's `repo.py`. When it needs another
 feature, it calls that feature's service.
 
+**Anatomy of a feature package.** Written down by the first feature
+package, `features/collections/`, so the others follow it.
+
+- `routes.py` has one function per route. It calls the service and returns
+  its result. It has no `try`/`except` and raises no `HTTPException`; a
+  missing row is a `NotFound` raised by the service.
+- `service.py` holds the rules and owns the errors the feature adds
+  (`InvalidName(InvalidInput, ValueError)`, `DuplicateName(Conflict,
+  ValueError)`). It calls the repo as `repo.<function>(conn, ...)` through
+  the module, never `from repo import f`, so a test can replace the module.
+- `repo.py` is one function per query, taking a connection and returning
+  frozen dataclasses (internal id included) or plain values. It has no rules
+  beyond translating a database error.
+- `schemas.py` holds the request models.
+
+*`DuplicateKey`.* A repo defines `class DuplicateKey(Exception)` and catches
+`psycopg.errors.UniqueViolation` in the functions that can hit a unique
+index. If `exc.diag.constraint_name` is the feature's own index (for
+collections, `collections_name_lower`), it raises `DuplicateKey from exc`;
+any other unique violation propagates unchanged, so an unrelated constraint
+is never reported as a duplicate name. The service catches `DuplicateKey` and
+raises the `Conflict` subtype. Returning `None` instead is not enough: an
+update that matches no row also yields nothing.
+
+*Tests.* The repo's SQL is covered by the Postgres-backed API tests. The
+service is covered without Postgres by replacing its module attribute:
+`monkeypatch.setattr(service, "repo", FakeRepo())` with a dummy connection.
+The fake only checks the service's rules.
+
+*Autocommit.* Connections are autocommit, so each statement commits alone and
+services open no transactions yet. Once a service opens `conn.transaction()`,
+a caught `UniqueViolation` inside it aborts the transaction, so that first
+change must use a savepoint or check before inserting.
+
 **Errors are raised by services and mapped once.** Services raise
 `core.errors` types (`NotFound`, `Conflict`, `InvalidInput`, `Unsupported`)
 and never status codes. One handler table in `api/errors.py` maps them to
