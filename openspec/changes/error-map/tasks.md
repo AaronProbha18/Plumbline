@@ -4,7 +4,7 @@
 
 ## 2. Error map
 
-- [ ] 2.1 Tests first: one API test per row of the design table, asserting today's status code and exact body, and that no filesystem path or traceback appears. They pass before the refactor.
+- [x] 2.1 Tests first: one API test per row of the design table, asserting today's status code and exact body, and that no filesystem path or traceback appears. They pass before the refactor.
 - [ ] 2.2 Add `api/errors.py` (table and `register`), give `DuplicateName` its default message, register it in `app.py`, and remove the mapping `try`/`except` blocks. 2.1 and the full suite pass unchanged; add a `test_boundaries.py` check that `api/app.py` has no `except` naming a `core.errors` class or `ParseError` outside the samples loop.
 
 ## 3. Docs

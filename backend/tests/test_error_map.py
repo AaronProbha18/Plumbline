@@ -1,0 +1,99 @@
+"""One API test per mapped error: status and exact body, and no internals leak."""
+
+import psycopg
+import pytest
+from fake_embeddings import FakeEmbeddings
+from fastapi.testclient import TestClient
+
+from plumbline.api.app import Recorder, app, get_conn, get_embeddings
+from plumbline.feedback import FeedbackRequest, record_answer, save_feedback
+
+pytestmark = pytest.mark.db
+
+
+@pytest.fixture
+def client(migrate, database_url):
+    migrate()
+
+    def conn():
+        with psycopg.connect(database_url, autocommit=True) as c:
+            yield c
+
+    app.dependency_overrides[get_conn] = conn
+    app.dependency_overrides[get_embeddings] = FakeEmbeddings
+    yield TestClient(app, raise_server_exceptions=False)
+    app.dependency_overrides.clear()
+
+
+def _no_internals(body: str):
+    assert "Traceback" not in body
+    assert "\\" not in body and "/tmp" not in body and "site-packages" not in body
+
+
+def test_unsupported_file_type_415(client):
+    r = client.post("/documents", files={"file": ("photo.png", b"\x89PNG")})
+
+    assert r.status_code == 415
+    assert r.json() == {
+        "detail": "unsupported file type '.png'; supported: .docx, .pdf"
+    }
+    _no_internals(r.text)
+
+
+def test_parse_error_422(client):
+    r = client.post("/documents", files={"file": ("bad.pdf", b"not a pdf")})
+
+    assert r.status_code == 422
+    assert r.json() == {"detail": "unreadable PDF: Stream has ended unexpectedly"}
+    _no_internals(r.text)
+
+
+@pytest.mark.parametrize("method", ["post", "patch"])
+def test_invalid_name_422(client, method):
+    cid = client.post("/collections", json={"name": "a"}).json()["id"]
+    path = "/collections" if method == "post" else f"/collections/{cid}"
+
+    r = getattr(client, method)(path, json={"name": "  "})
+
+    assert r.status_code == 422
+    assert r.json() == {"detail": "name must be 1-100 characters"}
+
+
+@pytest.mark.parametrize("method", ["post", "patch"])
+def test_duplicate_name_409(client, method):
+    client.post("/collections", json={"name": "HR"})
+    cid = client.post("/collections", json={"name": "Other"}).json()["id"]
+    path = "/collections" if method == "post" else f"/collections/{cid}"
+
+    r = getattr(client, method)(path, json={"name": "hr"})
+
+    assert r.status_code == 409
+    assert r.json() == {"detail": "A collection with this name exists"}
+
+
+def test_reason_required_422(client, database_url):
+    result = {"answer": "x", "citations": [], "abstained": False}
+    with psycopg.connect(database_url, autocommit=True) as db:
+        pid = record_answer(
+            db, "Wrong?", result, chat_model="m", embedding_model="e", threshold=0.3
+        )
+        save_feedback(
+            db, FeedbackRequest(answer_id=pid, rating="down", reason="wrong_source")
+        )
+    uid = client.get("/unanswered").json()["items"][0]["id"]
+
+    r = client.post(f"/unanswered/{uid}/dismiss", json={})
+
+    assert r.status_code == 422
+    assert r.json() == {"detail": "a reason is required for a Marked wrong question"}
+
+
+def test_invalid_title_422(client, database_url):
+    result = {"answer": "x", "citations": [], "abstained": True}
+    with psycopg.connect(database_url, autocommit=True) as db:
+        _, conv = Recorder(db)("Q?", result, 0.3)
+
+    r = client.patch(f"/conversations/{conv}", json={"title": "  "})
+
+    assert r.status_code == 422
+    assert r.json() == {"detail": "title must be 1-200 characters"}
