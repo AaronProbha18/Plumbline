@@ -3,8 +3,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from plumbline.api.app import app
-from plumbline.api.deps import Recorder, get_conn
-from plumbline.core.settings import Settings
+from plumbline.api.deps import get_conn
+from plumbline.features.conversations import service
 
 pytestmark = pytest.mark.db
 
@@ -41,7 +41,15 @@ def client(db, database_url):
 
 
 def _ask(db, question="Refund window?", conversation_id=None, result=CITED):
-    return Recorder(db, Settings.from_env())(question, result, 0.3, conversation_id)
+    return service.record_turn(
+        db,
+        question,
+        result,
+        threshold=0.3,
+        chat_model="m",
+        embedding_model="e",
+        conversation_id=conversation_id,
+    )
 
 
 def _document(db):
@@ -133,6 +141,7 @@ def test_rename_unknown_is_404(client):
     r = client.patch("/conversations/conv_missing", json={"title": "x"})
 
     assert r.status_code == 404
+    assert r.json() == {"detail": "Conversation not found"}
 
 
 def test_delete_then_gone(client, db):
@@ -141,7 +150,9 @@ def test_delete_then_gone(client, db):
     assert client.delete(f"/conversations/{conv}").status_code == 204
     assert client.get(f"/conversations/{conv}").status_code == 404
     assert client.get("/conversations").json() == []
-    assert client.delete(f"/conversations/{conv}").status_code == 404
+    again = client.delete(f"/conversations/{conv}")
+    assert again.status_code == 404
+    assert again.json() == {"detail": "Conversation not found"}
 
 
 def test_delete_keeps_the_rated_answer(client, db):
@@ -155,3 +166,42 @@ def test_delete_keeps_the_rated_answer(client, db):
         " JOIN feedback f ON f.answer_id = a.id"
     ).fetchall()
     assert row == (answer_id, None, "up")
+
+
+def _internal_ids(value, path="$"):
+    """Integer values and `id` keys that are not a public prefixed id, at any depth."""
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if k == "id" and not (isinstance(v, str) and v.startswith("col_")):
+                yield f"{path}.id"
+            yield from _internal_ids(v, f"{path}.{k}")
+    elif isinstance(value, list):
+        for i, v in enumerate(value):
+            yield from _internal_ids(v, f"{path}[{i}]")
+    elif isinstance(value, int) and not isinstance(value, bool):
+        yield path
+
+
+def test_responses_carry_no_internal_ids_at_any_depth(client, db):
+    _document(db)
+    db.execute("INSERT INTO collections (public_id, name) VALUES ('col_hr', 'HR')")
+    scope = [{"id": "col_hr", "name": "HR"}]
+    _, conv = service.record_turn(
+        db,
+        "q",
+        CITED,
+        threshold=0.3,
+        chat_model="m",
+        embedding_model="e",
+        scope=scope,
+    )
+
+    listed = client.get("/conversations").json()
+    got = client.get(f"/conversations/{conv}").json()
+    renamed = client.patch(f"/conversations/{conv}", json={"title": "T"}).json()
+
+    assert got["scope"] == scope and got["turns"][0]["scope"] == scope
+    assert got["turns"][0]["citations"]
+    # `id` keys exist only in scope entries and hold public col_ ids; no integers anywhere.
+    for body in (listed, got, renamed):
+        assert list(_internal_ids(body)) == []

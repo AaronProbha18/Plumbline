@@ -327,3 +327,23 @@ def test_recorder_binds_models_and_resolves(use, answers):
         "conversation_id": 9,
         "scope": None,
     }
+
+
+@pytest.mark.parametrize(
+    ("env", "models"),
+    [
+        (
+            {"PLUMBLINE_LLM": "chat-m", "PLUMBLINE_EMBEDDINGS": "embed-m"},
+            ("chat-m", "embed-m"),
+        ),
+        ({}, ("", "")),
+    ],
+)
+def test_get_recorder_builds_the_service_recorder_from_settings(env, models):
+    from plumbline.api.deps import get_recorder
+    from plumbline.core.settings import Settings
+
+    recorder = get_recorder("conn", Settings.from_env(env))
+
+    assert isinstance(recorder, service.Recorder)
+    assert (recorder.chat_model, recorder.embedding_model) == models

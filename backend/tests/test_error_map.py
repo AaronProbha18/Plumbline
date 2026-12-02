@@ -6,8 +6,8 @@ from fake_embeddings import FakeEmbeddings
 from fastapi.testclient import TestClient
 
 from plumbline.api.app import app
-from plumbline.api.deps import Recorder, get_conn, get_embeddings
-from plumbline.core.settings import Settings
+from plumbline.api.deps import get_conn, get_embeddings
+from plumbline.features.conversations import service
 from plumbline.feedback import FeedbackRequest, record_answer, save_feedback
 
 pytestmark = pytest.mark.db
@@ -93,7 +93,9 @@ def test_reason_required_422(client, database_url):
 def test_invalid_title_422(client, database_url):
     result = {"answer": "x", "citations": [], "abstained": True}
     with psycopg.connect(database_url, autocommit=True) as db:
-        _, conv = Recorder(db, Settings.from_env())("Q?", result, 0.3)
+        _, conv = service.record_turn(
+            db, "Q?", result, threshold=0.3, chat_model="m", embedding_model="e"
+        )
 
     r = client.patch(f"/conversations/{conv}", json={"title": "  "})
 

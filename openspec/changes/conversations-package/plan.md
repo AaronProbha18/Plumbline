@@ -1,58 +1,83 @@
 ## Task
-1.3 `record_turn` and the thin `Recorder` in the service, with today's transaction and the `record_answer` call; values passed in, not `Settings`. Unit tests: new vs resume, scope passed to `touch`, and a raising `record_answer` fake leaves `touch` uncalled and the transaction rolled back.
+2.1 Routes call the service only (no `HTTPException`); `api/deps.get_recorder` builds the service's `Recorder` from `settings.llm` / `settings.embeddings`; remove `Recorder` and its `ponytail:` note from `deps.py`; delete `plumbline/conversations.py`; tests switch imports. Full suite and the OpenAPI fixture pass unchanged; API tests assert the 404 body text.
 
 ## Scope
-- Add to `features/conversations/service.py` (guides read: `docs/guides/backend-development-guide.md` sections 1-3 and 8, ADR 0005 incl. the Autocommit paragraph; sources: `Recorder` in `api/deps.py`, `record_answer` in `plumbline/feedback.py`, `features/chat/routes.py` and `tests/test_chat_api.py::FakeRecorder` for the call contract):
-  - `from plumbline.feedback import record_answer` (module-level name, so tests replace `service.record_answer`) and `from plumbline.core.ids import new_public_id`.
-  - `record_turn(conn, question, result, *, threshold, chat_model, embedding_model, conversation_id=None, scope=None) -> tuple[str, str]`, today's `Recorder.__call__` body, unchanged in order and arguments:
-    ```python
-    with conn.transaction():
-        if conversation_id is None:
-            conv_id = repo.insert(conn, public_id := new_public_id("conv"), _title_from_question(question))
-            conversation_id = public_id
-        else:
-            conv_id = repo.resolve(conn, conversation_id)
-        answer_id = record_answer(conn, question, result, chat_model=..., embedding_model=..., threshold=..., conversation_id=conv_id, scope=scope)
-        repo.touch(conn, conv_id, scope)
-    return answer_id, conversation_id
-    ```
-    The internal `conv_id` stays inside the function; only `(answer_id, public conversation id)` is returned. Nothing is caught inside the transaction (ADR 0005 Autocommit rule).
-  - `class Recorder`: `__init__(conn, chat_model, embedding_model)`, `resolve(conversation_id) -> bool` (`repo.resolve(...) is not None`), `__call__(question, result, threshold, conversation_id=None, scope=None)` delegating to `record_turn` with keywords. No `Settings` import in the service.
-- Old `plumbline/conversations.py`, `api/deps.py` `Recorder`, routes and the chat route stay as they are, so the live path is unchanged until 2.1.
+Guides read: `docs/guides/backend-development-guide.md` (1.1 routes, 2.1 status codes, 3.1 errors, 8 testing), ADR 0005, `docs/architecture/overview.md` (module table, chat flow). Sources: `features/collections/routes.py` pattern, `api/errors.py`, the old module and its tests.
+
+- `features/conversations/routes.py`: import `service` (`from plumbline.features.conversations import service`) instead of `plumbline.conversations`; no `HTTPException`; no `try`/`except`. Keep each function name, path, `status_code=204` and signature, so the OpenAPI fixture (operationIds derive from function names) is unchanged:
+  - `list_conversations` -> `service.list_all(conn)`; `get_conversation` -> `service.get(conn, conversation_id)`; `rename_conversation` -> `service.rename(conn, conversation_id, request.title)`; `delete_conversation` -> `service.delete(...)` then `Response(status_code=204)`.
+  - The service already raises `NotFound("Conversation not found")` and `InvalidTitle`; `api/errors.py` maps them to 404 and 422 with `{"detail": <message>}`, the same bodies as today. Routes only ever receive the service's public-id dicts, never a row or an internal id.
+- `api/deps.py`: delete `class Recorder` and its `ponytail:` note; `get_recorder` becomes `return conversations_service.Recorder(conn, settings.llm or "", settings.embeddings or "")` (same `or ""` values as today); import `from plumbline.features.conversations import service as conversations_service` (the `collections_service` style already there); drop the now-unused `conversations` and `record_answer` imports. `psycopg`, `Settings`, `models` stay (still used).
+- Delete `backend/src/plumbline/conversations.py` (no re-export). Its `InvalidTitle` goes with it; the service's `InvalidTitle` has the same bases `(InvalidInput, ValueError)`, so #89's error map still gives 422.
+- `tests/test_boundaries.py`: remove only the one line `"features/conversations/routes.py": {("plumbline.conversations", "#93")}` from `LEGACY_ROUTE_IMPORTS`. This cannot wait for 2.2: the module no longer exists and the stale-entry test would fail the suite. Everything else in 2.2 (`LEGACY_SERVICE_IMPORTS`, `FEATURE_PACKAGES`, the deliberate bad-import demos) stays in 2.2.
+
+**Every importer, from grep (all handled below):**
+
+| Importer | Of | Handling |
+| --- | --- | --- |
+| `features/conversations/routes.py` | `plumbline.conversations` | switch to `service` |
+| `api/deps.py` | `conversations` (`resolve`, `create`, `touch`) and `record_answer` | removed with `Recorder` |
+| `tests/test_boundaries.py` line 84 | allowlist entry for the module | line removed |
+| `tests/test_core_errors.py` | `from plumbline.conversations import InvalidTitle` | import `InvalidTitle` from `features.conversations.service`; same parametrised row `(InvalidTitle, InvalidInput)` |
+| `tests/test_conversations.py` | the module and `deps.Recorder` | see Tests |
+| `tests/test_conversations_api.py` | `deps.Recorder` | `_ask` uses `service.record_turn` (see Tests) |
+| `tests/test_error_map.py` | `deps.Recorder` (line 96) | `service.record_turn` |
+| `tests/test_chat_api.py` | `get_recorder` override and its own `FakeRecorder` | unchanged (no import of `Recorder`) |
+| `features/chat/routes.py` | `get_recorder` | unchanged; still calls `recorder.resolve` and `recorder(question, result, threshold, conversation_id, scope)` |
+| `AGENTS.md` line 32, `docs/architecture/overview.md` lines 40, 46, 118, `docs/guides/backend-development-guide.md` lines 132, 308-310 | prose naming `Recorder` in `api/deps.py` and `conversations.py` | not code; see Risks (docs are 3.1) |
 
 ## Not in scope
-- `api/deps.py` (`get_recorder`, removing `Recorder` and its `ponytail:` note), routes, deleting the old module, switching test imports (2.1).
-- `test_boundaries.py`: `FEATURE_PACKAGES` is `["collections"]` only, so `service.py` here is not yet checked and `plumbline.feedback` raises no failure now. `LEGACY_SERVICE_IMPORTS` and adding `conversations` to `FEATURE_PACKAGES` are 2.2.
-- Moving or changing `record_answer` (#95), chat's own 404 via `recorder.resolve` (#98), docs (3.1).
+- `LEGACY_SERVICE_IMPORTS`, `FEATURE_PACKAGES` and per-file rules for conversations (2.2); docs and ADR (3.1); response models (#109); chat's 404 check (#98); `record_answer` (#95).
+- Any change to SQL, URLs, status codes or bodies.
 
 ## Files
 | File | Change |
 | --- | --- |
-| `backend/src/plumbline/features/conversations/service.py` | add imports, `record_turn`, `Recorder` |
-| `backend/tests/test_conversations_service.py` | add unit tests below (no Postgres) |
-| `openspec/changes/conversations-package/design.md` | reword the #95 note: `record_answer` currently opens its own transaction, nested as a savepoint in `record_turn`'s; #95 removes it |
+| `backend/src/plumbline/features/conversations/routes.py` | call service only; no `HTTPException` |
+| `backend/src/plumbline/api/deps.py` | remove `Recorder` + `ponytail:`; `get_recorder` builds the service `Recorder`; drop orphaned imports |
+| `backend/src/plumbline/conversations.py` | delete |
+| `backend/tests/test_boundaries.py` | remove the one `#93` routes allowlist line |
+| `backend/tests/test_core_errors.py` | `InvalidTitle` import from the service |
+| `backend/tests/test_error_map.py` | `Recorder(...)(...)` -> `service.record_turn(...)` |
+| `backend/tests/test_conversations_api.py` | `_ask` -> `service.record_turn`; 404 body asserts (below) |
+| `backend/tests/test_conversations.py` | delete; Postgres-backed record_turn tests move (below) |
+| `backend/tests/test_conversations_record_turn.py` | new, `db` marker: 3 tests carried over from `test_conversations.py` |
 
 ## Tests
-Extend `test_conversations_service.py`: the existing `FakeRepo` (add return values for `insert`, `resolve`), `monkeypatch.setattr(service, "record_answer", fake)`, and a `FakeConn` whose `transaction()` is a context manager recording `"enter"` and `("exit", exc_type)`; rows keep tz-aware `datetime`s where used.
-- New conversation: `conversation_id=None` -> `repo.insert` called once with a `conv_`-prefixed id and the title from the question (long question cut at 80 + `…`); `record_answer` gets the internal id returned by `insert`, `question`, `result`, `chat_model`, `embedding_model`, `threshold`, `scope` as keywords; returns `(answer_id, that same conv_ public id)`; call order `insert`, `record_answer`, `touch`; the transaction entered once and exited without exception; the internal id is not in the return value.
-- Resume: `conversation_id="conv_a"` -> `repo.resolve` called, `insert` not called; `record_answer` gets the resolved internal id; returns `(answer_id, "conv_a")`.
-- Scope: `touch` receives the internal id and the same `scope` list (and `None` when no scope).
-- Failure: a `record_answer` fake that raises -> the exception propagates, `touch` is not in the calls, and the `FakeConn` transaction exited with that exception type (rollback). Applies to a new conversation too (the insert call happened, but inside the rolled-back transaction).
-- `Recorder`: `resolve` true/false from `repo.resolve`; `__call__("q", result, 0.3, "conv_a", scope)` ends in `record_turn` with `threshold=0.3` and the model ids given at construction (assert via the `record_answer` fake).
-- Unknown id: `resolve` returns `None` -> `record_answer` gets conversation id `None` and `touch(None, ...)` is still called. Pinned by a test; a `ponytail:` comment at that branch says to raise `NotFound` when #98 moves the check.
-- `FakeConn.transaction()` is re-entrant (records enter/exit with depth and exception type); the `record_answer` fake opens a nested transaction like the real one. The raising test asserts the OUTER transaction (depth 1) exits with that exception and `touch` is uncalled.
-- Real rollback of the SQL (no conversation left when recording fails) stays covered by the existing `test_recorder_failure_leaves_no_conversation` against the old `Recorder`, and moves with 2.1.
+`_ask`/error-map call: `service.record_turn(db, question, result, threshold=0.3, chat_model="m", embedding_model="e", conversation_id=...)` returning `(answer_id, conversation_id)`, so no `Settings` in those tests.
+
+Where each old `test_conversations.py` test goes (nothing is dropped silently):
+
+| Old test | New home |
+| --- | --- |
+| title cut / whitespace (`create`) | `test_conversations_service.py::test_title_from_question...` (1.2) and `test_record_turn_new_conversation` (1.3) |
+| `resolve` / `list_all` ordering / empty | `test_conversations_repo.py` (1.1) |
+| `get` order, `indexed` true/false, deleted sources | mapping in `test_conversations_service.py::test_get_shapes...` (1.2); SQL in the repo test; end to end in `test_conversations_api.py` (citation `indexed` tests already there) |
+| `rename` trims / rejects 1-200 / unknown | service tests (1.2) and API tests (422 body in `test_error_map.py::test_invalid_title_422`) |
+| `delete` keeps answers and feedback | repo test (1.1) and `test_conversations_api.py::test_delete_keeps_the_rated_answer` |
+| `test_recorder_creates_then_joins` | **kept on Postgres** in `test_conversations_record_turn.py`, using `service.Recorder(conn, "m", "e")`, `service.list_all`, `service.get` |
+| `test_recorder_failure_leaves_no_conversation` | **kept on Postgres** there (real rollback: a result without `citations` raises `KeyError` inside `record_answer`; `service.list_all(conn) == []`). This is the only test proving the real transaction rolls back the inserted conversation; the 1.3 fake-connection test cannot |
+| `test_scope_is_copied_...survives_rename_and_delete` | **kept on Postgres** there (`service.get` for reads, `service.rename`/`delete` where it used them) |
+
+- Why a new small file rather than keeping `test_conversations.py`: the old file tested the deleted module; the three kept tests exercise `record_turn` through real SQL. `test_conversations_repo.py` stays the only Postgres test of the repo queries themselves.
+- API tests assert the 404 body text `{"detail": "Conversation not found"}` for get (already), and add it to `test_rename_unknown_is_404`, and the delete of an unknown id (the second `delete` in `test_delete_then_gone`). `test_conversations_api.py` also gets one assertion that a response from list/get/rename has no `id` key and no integer ids (routes never see internal ids).
+- OpenAPI fixture: `tests/test_openapi_contract.py` must pass with `tests/fixtures/openapi.json` unchanged.
+- Chat: `tests/test_chat_api.py` unchanged (fake recorder through `get_recorder`). Add one test that `get_recorder(conn, settings)` returns a service `Recorder` with `chat_model`/`embedding_model` from `settings.llm`/`settings.embeddings` (and `""` when unset), without Postgres (dummy conn).
 
 ## Checks to run
-From `backend/` (Windows: `python -m pytest`, per AGENTS.md):
+Postgres up (`docker compose up -d db`) from the repo root, then from `backend/` (Windows: `python -m pytest`):
 - `uv run ruff check . && uv run ruff format --check .`
-- `uv run python -m pytest tests/test_conversations_service.py tests/test_boundaries.py -q`
-- `uv run python -m pytest -q` (full suite; nothing imports the new `record_turn` yet)
+- `uv run python -m pytest tests/test_conversations_record_turn.py tests/test_conversations_api.py tests/test_conversations_service.py tests/test_conversations_repo.py tests/test_error_map.py tests/test_core_errors.py tests/test_boundaries.py tests/test_openapi_contract.py tests/test_chat_api.py -q`
+- `uv run python -m pytest -q` (full suite; the db tests must run, not skip)
+- `grep -rn "plumbline.conversations\b\|deps import.*Recorder" backend` returns nothing (only `features.conversations`).
 
 ## Risks / Questions
-- **Unknown id on resume is not guarded.** Today `Recorder` passes `repo.resolve(...)` straight through; an unknown `conversation_id` gives `conv_id = None`, `record_answer` then inserts an answer with no conversation and `touch(None)` updates nothing. The chat route prevents this with its `recorder.resolve` 404 check, so it is unreachable via the API. Plan preserves it as is (task says keep today's logic). Option: raise `NotFound` in `record_turn` for an unknown id (behaviour change, more correct once chat's check moves in #98). Recommendation: preserve now, raise when #98 lands. Confirm.
-- (Decided: preserve both this and the unknown-id behaviour.) **`record_answer` opens its own `conn.transaction()`** inside the outer one, so today it is a savepoint, and a failure rolls back both. Preserved. design.md's constraint for #95 (`record_answer` must not open its own transaction) is therefore not true yet; the fake in our tests cannot show this, and the Postgres test above does.
-- **`record_answer` is imported by name**, so the 1.3 test replaces `service.record_answer` rather than the module attribute `feedback.record_answer`. Fine for a temporary legacy import, and `LEGACY_SERVICE_IMPORTS` in 2.2 names it.
-- Import chain: `service` -> `plumbline.feedback` -> `unanswered` -> `graph`; none of these imports conversations or `api.deps`, so no cycle (`deps.py` already imports `feedback`). The full suite confirms it.
-- Positional compatibility: `Recorder.__call__` keeps the positional order `(question, result, threshold, conversation_id, scope)` that the chat route and `FakeRecorder` use.
-- No unverified library behaviour: `psycopg` `conn.transaction()` is already used the same way today.
+- **Behaviour I cannot preserve exactly: none found.** Bodies and statuses are the same through the error map (`{"detail": str(exc)}`). Rename validates before the unknown-id check in both old and new, so an invalid title on an unknown id is still 422.
+- **Postgres coverage that would be lost** if the old tests were simply deleted: real rollback (`test_recorder_failure_leaves_no_conversation`), create-then-join with `updated_at` bump, and scope copy/survival. Plan keeps all three in `test_conversations_record_turn.py`. Question: you said the repo test file should be the only Postgres file for these queries; this new file tests `record_turn` end to end, not the queries. Confirm it is acceptable, or say where else to put them (alternative: append them to `test_conversations_api.py`, which already has a `db` fixture).
+- **`test_boundaries.py` line removal moves from 2.2 into 2.1** (the suite fails otherwise). 2.2's text still reads "drop the #93 routes allowlist entry"; I will leave `tasks.md` as is and say so in the report. Confirm, or suggest editing the 2.2 wording.
+- **Docs go stale for one task.** `AGENTS.md` line 32, `overview.md` lines 40, 46, 118 and the backend guide lines 132, 308-310 name `Recorder` in `deps.py` and `conversations.py`. 3.1 covers the overview module table and ADR; the guide and AGENTS.md lines are not listed in 3.1. Options: (a) leave all docs to 3.1 and widen 3.1 to include these lines; (b) fix them now in 2.1. Recommendation: (a), widening 3.1 in `tasks.md` (AGENTS.md workflow rule 7 requires the docs in the same PR, which holds because 3.1 is on this branch). Confirm.
+- `get_recorder` test: assumes `Settings.llm` / `Settings.embeddings` are optional strings (`None` when unset), per the `or ""` in today's code; the test builds `Settings` the way `tests/test_settings.py` does (to check at execute time).
+- No unverified library behaviour.
+
+## Decisions (approved)
+- New `tests/test_conversations_record_turn.py` approved. 2.2 wording changed in `tasks.md` (2.1 removes the #93 allowlist entry). Docs left to 3.1, which now lists the exact lines (found two more: overview 17 and 156, guide 311). `get_recorder` keeps `or ""`, matching HEAD's `Recorder` (stored value for unset settings is `""`). The no-internal-id API test walks nested objects: no integers anywhere, and `id` keys only with `col_` public ids.
