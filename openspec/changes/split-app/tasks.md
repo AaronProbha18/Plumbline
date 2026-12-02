@@ -1,7 +1,7 @@
 ## 1. Prerequisite and fixture
 
 - [x] 1.1 Confirm #89 (PR #106) is merged and rebase on `main`. Re-list the routes in `api/app.py` and update the router grouping in `design.md` if any were added. Settle the `system` allowlist owner (design OPEN QUESTION).
-- [ ] 1.2 Before any split: write `tests/fixtures/openapi.json` from the current app and a test comparing paths, methods, parameters, request bodies, all response statuses and schemas (including #89's error responses) and component schemas, ignoring order. It passes on the unsplit app.
+- [x] 1.2 Before any split: write `tests/fixtures/openapi.json` from the current app and a test comparing paths, methods, parameters, request bodies, all response statuses and schemas (including #89's error responses) and component schemas, ignoring order. It passes on the unsplit app.
 
 ## 2. Split
 
