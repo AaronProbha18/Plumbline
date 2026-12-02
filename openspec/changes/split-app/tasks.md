@@ -12,4 +12,4 @@
 
 ## 3. Docs
 
-- [ ] 3.1 `docs/architecture/overview.md` (`create_app`, `api/deps.py`, `features/*/routes.py`, the temporary allowlist) and the backend guide's "add a route" steps.
+- [x] 3.1 `docs/architecture/overview.md` (`create_app`, `api/deps.py`, `features/*/routes.py`, the temporary allowlist) and the backend guide's "add a route" steps.

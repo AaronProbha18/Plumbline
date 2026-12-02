@@ -11,7 +11,7 @@ page at a time: the chat, a Documents page, a Connectors page and an Unanswered 
 
 ```mermaid
 flowchart LR
-  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}; GET /quality; GET /models/chat/status; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck| API[FastAPI api/app.py]
+  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}; GET /quality; GET /models/chat/status; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck| API[FastAPI create_app in api/app.py]
   API --> ING[ingestion.ingest]
   API --> G[graph.build_graph]
   API --> CONV[conversations.py] --> DB
@@ -37,13 +37,13 @@ goes:
 | Adding… | Goes in |
 | --- | --- |
 | a file connector | its own package, registered under the `plumbline.connectors` entry point ([guide](../guides/connector-development-guide.md)); built-ins in `backend/src/plumbline/connectors/builtin/` |
-| an API route | `backend/src/plumbline/api/app.py` (thin: validate, call a module; errors are mapped once in `api/errors.py`) |
+| an API route | `backend/src/plumbline/features/<name>/routes.py`, an `APIRouter` that `create_app()` in `api/app.py` includes (thin: validate, call a module; errors are mapped once in `api/errors.py`). Providers (`get_conn`, `get_retriever`, ...), the model caches and the `Recorder` live in `api/deps.py`. `tests/test_boundaries.py` limits what a routes file may import (ADR 0005); today's flat-module imports sit in its temporary `LEGACY_ROUTE_IMPORTS` allowlist, each entry naming the issue that removes it |
 | a schema change | a new revision in `backend/migrations/versions/` |
 | a UI page or component | `frontend/src/chat/`, `conversations/`, `documents/`, `collections/`, `connectors/`, `unanswered/` or `shell/` (navigation and layout), or a new folder per feature; vendored kit parts in `frontend/src/components/` ([guide §4.1](../guides/frontend-development-guide.md#4-components)) |
 | the quality summary the UI shows | `backend/src/plumbline/quality.py` (`GET /quality`); the Connectors page reads it |
 | the chat model's status (active or unavailable, with a fixed reason) | `backend/src/plumbline/model_status.py`, called by `GET /models/chat/status[?refresh=true]`. An `ollama:` model is looked up with `GET {base}/api/tags` (2 s timeout); any other provider gets one tiny prompt. The result is cached in memory for 30 s per process and `refresh=true` skips the cache. Reasons are fixed ("Model server not reachable", "Model not installed", "Model check failed", "No model configured"); no URL, key or exception text reaches the client. `GET /health` is unchanged and never calls the model |
-| the list of loaded connectors | `api/app.py` (`GET /connectors`, over the registry) |
-| saved conversations (list, open, rename, delete) | `backend/src/plumbline/conversations.py`, called by the `/conversations` routes and by `POST /chat` through the `Recorder` in `api/app.py` |
+| the list of loaded connectors | `features/quality/routes.py` (`GET /connectors`, over the registry) |
+| saved conversations (list, open, rename, delete) | `backend/src/plumbline/conversations.py`, called by the `/conversations` routes and by `POST /chat` through the `Recorder` in `api/deps.py` |
 | the unanswered list (refused and wrong-marked questions), dismiss and restore | `backend/src/plumbline/unanswered.py`, called by `GET /unanswered` and `POST /unanswered/{id}/dismiss`, `/restore` and `/recheck`; the Unanswered page and the sidebar count use them; `feedback.py` creates each question's row when it writes |
 | collections (create, rename, delete, membership) | `backend/src/plumbline/collections.py`, called by the `/collections` routes and by `POST /documents` when it gets a `collection_id` |
 | answer feedback and its export | `backend/src/plumbline/feedback.py` (`plumbline-feedback-export`) |
@@ -54,7 +54,7 @@ goes:
 
 ### Ingest: `POST /documents`
 
-1. `api/app.py` `upload_document` passes the bytes and filename to
+1. `features/documents/routes.py` `upload_document` passes the bytes and filename to
    `ingestion.ingest`.
 2. SHA-256 of the bytes. If that hash is already stored, return the
    existing document (**200**, `created: false`), with no other work.
@@ -76,14 +76,14 @@ collections.
 
 ### Index the samples: `POST /documents/samples`
 
-`api/app.py` `index_samples` runs `ingestion.ingest` on each file directly
+`features/documents/routes.py` `index_samples` runs `ingestion.ingest` on each file directly
 in `PLUMBLINE_SAMPLES_DIR` (`/app/samples` in the image), in name order, so
 the steps above apply to each file. Unreadable or unsupported files go into
 `failed`; the rest go into `indexed`. A missing directory returns **404**.
 
 ### Delete: `DELETE /documents/{document_id}`
 
-1. `api/app.py` `remove_document` calls `ingestion.delete_document`: one
+1. `features/documents/routes.py` `remove_document` calls `ingestion.delete_document`: one
    `DELETE` by `public_id`. The chunks go with it through
    `ON DELETE CASCADE`.
 2. Deleted → **204**. Unknown or already deleted → **404**
@@ -94,7 +94,7 @@ the steps above apply to each file. Unreadable or unsupported files go into
 
 ### Ask: `POST /chat`
 
-1. `api/app.py` `chat` takes the last user message as the question and
+1. `features/chat/routes.py` `chat` takes the last user message as the question and
    builds the graph with an injected retriever and LLM. The request may
    carry a `conversation_id`; an unknown one is **404** before anything
    runs, so no model call and no row. It may also carry `scope`, a list of
@@ -115,7 +115,7 @@ the steps above apply to each file. Unreadable or unsupported files go into
    `NOT_IN_SOURCES`, or one with no valid citation, becomes an
    abstention.
 5. The result is recorded as one `answers` row (`feedback.record_answer`),
-   through the `Recorder` in `api/app.py`. In one transaction it also
+   through the `Recorder` in `api/deps.py`. In one transaction it also
    creates the conversation, titled from the question, when the request
    named none, stores the answer's `conversation_id` and sets the
    conversation's `updated_at`. Answers are grouped only: the model still
