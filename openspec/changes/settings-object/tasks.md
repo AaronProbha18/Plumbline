@@ -1,6 +1,6 @@
 ## 1. Prerequisite
 
-- [ ] 1.1 Confirm #90 (PR #107) is merged and rebase on `main`. Re-grep `os.environ` / `os.getenv` and update the variable list in `design.md` if anything changed.
+- [x] 1.1 Confirm #90 (PR #107) is merged and rebase on `main`. Re-grep `os.environ` / `os.getenv` and update the variable list in `design.md` if anything changed.
 
 ## 2. Settings
 
