@@ -7,10 +7,11 @@ from pathlib import Path
 ROOT = Path(__file__).parents[2]
 OLD_NAME = re.compile(r"insight[-_]rag", re.IGNORECASE)
 ALLOWED_FILES = {
-    "backend/src/plumbline/config.py",  # the legacy env check
+    "backend/src/plumbline/core/settings.py",  # the legacy env check
     "backend/src/plumbline/connectors/registry.py",  # the legacy group warning
     "backend/tests/test_config.py",
     "backend/tests/test_migrations.py",
+    "backend/tests/test_settings.py",
     "backend/tests/test_old_names.py",
     "openspec/specs/product-naming/spec.md",  # the spec names what it rejects
 }

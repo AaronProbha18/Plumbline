@@ -4,7 +4,7 @@
 
 ## 2. Settings
 
-- [ ] 2.1 `core/settings.py`: `Settings` and `from_env(environ=os.environ)` with today's names and defaults, `database_url` `repr=False`, the legacy check with identical text, and invalid-value errors naming only the variable. `config.py` re-exports. Tests: one per default, the legacy text, a non-numeric threshold, `repr` without a planted dummy password.
+- [x] 2.1 `core/settings.py`: `Settings` and `from_env(environ=os.environ)` with today's names and defaults, `database_url` `repr=False`, the legacy check with identical text, and invalid-value errors naming only the variable. `config.py` re-exports. Tests: one per default, the legacy text, a non-numeric threshold, `repr` without a planted dummy password.
 
 ## 3. Callers
 

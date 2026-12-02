@@ -8,6 +8,7 @@ BACKEND = Path(__file__).parents[1]
 PKG = BACKEND / "src" / "plumbline"
 CONFIG_READERS = {
     "config.py",
+    "core/settings.py",
     "models.py",
     "model_status.py",
     "db.py",
