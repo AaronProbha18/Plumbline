@@ -9,4 +9,4 @@
 
 ## 3. Docs
 
-- [ ] 3.1 Backend guide's error-handling note and `docs/architecture/overview.md`: errors are raised by services and mapped once in `api/errors.py`.
+- [x] 3.1 Backend guide's error-handling note and `docs/architecture/overview.md`: errors are raised by services and mapped once in `api/errors.py`.

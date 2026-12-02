@@ -25,15 +25,12 @@ think first, keep it simple, make surgical changes, and verify.
 The target layering is in [ADR 0005](../adr/0005-backend-feature-packages.md).
 
 **1.1 Routes are thin.** A route validates input, calls one module, and
-maps that module's errors to status codes. Logic lives in `ingestion.py`,
-`retrieval.py`, `graph.py` and so on, where it can be tested without HTTP.
+lets that module's errors propagate; `api/errors.py` maps them to status codes.
+Logic lives in `ingestion.py`, `retrieval.py`, `graph.py` and so on, where it can be tested without HTTP.
 
 ```python
-# ✅ api/app.py: the route only translates
-    except UnsupportedFileType as exc:
-        raise HTTPException(415, str(exc)) from exc
-    except ParseError as exc:
-        raise HTTPException(422, str(exc)) from exc
+# ✅ api/app.py: the route calls the module; no try/except for mapped errors
+    result = ingest(conn, file.file.read(), file.filename or "", connectors, embeddings)
 ```
 
 **1.2 Two composition roots.** Only `api/app.py` and `evals/runner.py`
@@ -168,8 +165,10 @@ dedupes on the content hash. *Enforced by* the `test_samples_*` tests in
 ## 3. Errors
 
 **3.1 Domain exceptions, mapped at the edge.** Modules raise
-`UnsupportedFileType`, `ParseError` or `JudgeNotValidated`. Routes and the
-eval CLI turn them into status codes and exit codes.
+`UnsupportedFileType`, `ParseError` or `JudgeNotValidated`. Services raise;
+routes do not catch them. `api/errors.py` holds the one table from error base
+(`InvalidInput` 422, `Conflict` 409, `Unsupported` 415, `NotFound` 404,
+`ParseError` 422) to status code, and the eval CLI turns its errors into exit codes.
 Request errors subclass a base from `plumbline.core.errors` (`InvalidInput`,
 `Conflict`, `NotFound`, `Unsupported`; all derive from `PlumblineError`).
 
