@@ -61,6 +61,6 @@
       "golden_version": "0fe95e6a5d59"
     }
   },
-  "report": "/Users/aaronprobha/Documents/CODE/Plumbline/Plumbline/evals/reports/latest.json",
+  "report": "../evals/reports/latest.json",
   "duration_s": 3251
 }

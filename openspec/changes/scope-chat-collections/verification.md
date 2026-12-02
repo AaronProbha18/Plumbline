@@ -41,7 +41,7 @@ Run on M1 (Apple arm64), commit `489aef8`, All documents, every connector. Model
 | Answer correctness | 0.667 -> 0.833 / 0.833 -> 0.733 | **no for pdf (-0.10)** |
 | Latency p95 | 32.8 s -> 37.8 s (+15%) / 66.2 s -> 61.8 s (-7%) | **no for docx (over +10%)** |
 
-Strictly, two metrics break the pass rule in `eval-plan.md`. The run's own connector verdicts also swapped (docx PASS, pdf FAIL; the baseline was the reverse). On 2026-12-02 the change owner accepted both as run-to-run noise. The evidence for noise: retrieval and abstention are identical, the connectors moved in opposite directions, and earlier M1 runs of the same code on `rag-foundation` varied by as much (docx correctness 0.667 to 0.80, pdf 0.667 to 0.833, docx p95 32.8 s to 61.0 s). No noise band is recorded in any baseline, and no same-day control run on `main` was done. This is a waiver, not a measured pass.
+Strictly, two metrics break the pass rule in `eval-plan.md`. The run's own connector verdicts also swapped (docx PASS, pdf FAIL; the baseline was the reverse). On 2026-12-02 the change owner accepted both as run-to-run noise. The evidence for noise: retrieval and abstention are identical, the connectors moved in opposite directions, and earlier M1 runs of the same code on `rag-foundation` varied by as much (docx correctness 0.667 to 0.80, pdf 0.667 to 0.833, docx p95 32.8 s to 61.0 s). No noise band is recorded in any baseline, and no same-day control run on `main` was done. This is a waiver. No run measured a pass.
 
 ## Deviations
 
