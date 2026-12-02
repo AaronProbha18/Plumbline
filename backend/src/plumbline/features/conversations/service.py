@@ -3,7 +3,9 @@
 import psycopg
 
 from plumbline.core.errors import InvalidInput, NotFound
+from plumbline.core.ids import new_public_id
 from plumbline.features.conversations import repo
+from plumbline.feedback import record_answer
 
 TITLE_CUT = 80
 TITLE_MAX = 200
@@ -85,3 +87,73 @@ def delete(conn: psycopg.Connection, public_id: str) -> None:
     """Delete the conversation; its answers and their feedback stay. Raises NotFound."""
     if not repo.delete(conn, public_id):
         raise NotFound("Conversation not found")
+
+
+def record_turn(
+    conn: psycopg.Connection,
+    question: str,
+    result: dict,
+    *,
+    threshold: float,
+    chat_model: str,
+    embedding_model: str,
+    conversation_id: str | None = None,
+    scope: list[dict] | None = None,
+) -> tuple[str, str]:
+    """Record one answer in a conversation, a new one if none is given.
+
+    Returns (answer_id, conversation_id). One transaction: if recording fails,
+    no conversation is created and `touch` does not run.
+    """
+    with conn.transaction():
+        if conversation_id is None:
+            conversation_id = new_public_id("conv")
+            conv_id = repo.insert(conn, conversation_id, _title_from_question(question))
+        else:
+            # ponytail: an unknown id gives conv_id None, so the answer is recorded
+            # with no conversation; only the chat route's 404 check prevents it
+            # today. Raise NotFound here when #98 moves that check.
+            conv_id = repo.resolve(conn, conversation_id)
+        answer_id = record_answer(
+            conn,
+            question,
+            result,
+            chat_model=chat_model,
+            embedding_model=embedding_model,
+            threshold=threshold,
+            conversation_id=conv_id,
+            scope=scope,
+        )
+        repo.touch(conn, conv_id, scope)
+    return answer_id, conversation_id
+
+
+class Recorder:
+    """record_turn with the connection and model ids bound; what the chat route calls."""
+
+    def __init__(self, conn: psycopg.Connection, chat_model: str, embedding_model: str):
+        self.conn = conn
+        self.chat_model = chat_model
+        self.embedding_model = embedding_model
+
+    def resolve(self, conversation_id: str) -> bool:
+        return repo.resolve(self.conn, conversation_id) is not None
+
+    def __call__(
+        self,
+        question,
+        result,
+        threshold,
+        conversation_id: str | None = None,
+        scope: list[dict] | None = None,
+    ) -> tuple[str, str]:
+        return record_turn(
+            self.conn,
+            question,
+            result,
+            threshold=threshold,
+            chat_model=self.chat_model,
+            embedding_model=self.embedding_model,
+            conversation_id=conversation_id,
+            scope=scope,
+        )

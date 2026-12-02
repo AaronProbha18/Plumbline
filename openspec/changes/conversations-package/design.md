@@ -27,7 +27,7 @@ On `main` after #92: `features/conversations/routes.py` calls `plumbline/convers
 ### Transaction (triage decision 4)
 
 - `record_turn` keeps today's `with conn.transaction()` around create/resolve, `record_answer` and `touch`: the first service that owns a transaction. No caught database error sits inside it.
-- Constraint for #95 (posted on that issue): `record_answer` must take `conn` and not open its own transaction, so the commit stays owned by `record_turn`.
+- Note for #95 (posted on that issue): `record_answer` currently opens its own transaction, which nests as a savepoint inside `record_turn`'s; #95 removes it so the service owns the commit.
 
 ### Errors and 404s (triage decision 5)
 

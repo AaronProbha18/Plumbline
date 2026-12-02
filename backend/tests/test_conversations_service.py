@@ -179,3 +179,151 @@ def test_delete_unknown_is_not_found(use):
     use(delete=False)
     with pytest.raises(NotFound, match="^Conversation not found$"):
         service.delete(None, "conv_x")
+
+
+class FakeConn:
+    """Re-entrant like a real connection: nested transaction() is a savepoint."""
+
+    def __init__(self):
+        self.depth = 0
+        self.events = []  # ("enter", depth) / ("exit", depth, exception type)
+
+    def transaction(self):
+        return self
+
+    def __enter__(self):
+        self.depth += 1
+        self.events.append(("enter", self.depth))
+
+    def __exit__(self, exc_type, exc, tb):
+        self.events.append(("exit", self.depth, exc_type))
+        self.depth -= 1
+
+
+RESULT = {"answer": "a", "citations": [], "abstained": False}
+
+
+@pytest.fixture
+def answers(monkeypatch):
+    """Replace record_answer; like the real one it nests its own transaction."""
+    calls = []
+    outcome = {"raises": None}
+
+    def fake(conn, question, result, **kwargs):
+        calls.append((question, result, kwargs))
+        with conn.transaction():
+            if outcome["raises"]:
+                raise outcome["raises"]
+        return "ans_1"
+
+    monkeypatch.setattr(service, "record_answer", fake)
+    return calls, outcome
+
+
+def _turn(conn, **kw):
+    kw = {"threshold": 0.3, "chat_model": "m", "embedding_model": "e", **kw}
+    return service.record_turn(conn, "q", RESULT, **kw)
+
+
+def test_record_turn_new_conversation(use, answers):
+    calls, _ = answers
+    fake = use(insert=7)
+    conn = FakeConn()
+    scope = [{"id": "col_1", "name": "HR"}]
+
+    answer_id, conv = service.record_turn(
+        conn,
+        "  " + "x" * 90,
+        RESULT,
+        threshold=0.3,
+        chat_model="m",
+        embedding_model="e",
+        scope=scope,
+    )
+
+    assert answer_id == "ans_1" and conv.startswith("conv_")
+    assert fake.calls[0] == ("insert", conv, "x" * 80 + "…")
+    assert calls == [
+        (
+            "  " + "x" * 90,
+            RESULT,
+            {
+                "chat_model": "m",
+                "embedding_model": "e",
+                "threshold": 0.3,
+                "conversation_id": 7,
+                "scope": scope,
+            },
+        )
+    ]
+    assert fake.calls[1:] == [("touch", 7, scope)]
+    assert 7 not in (answer_id, conv)
+    assert conn.events == [
+        ("enter", 1),
+        ("enter", 2),
+        ("exit", 2, None),
+        ("exit", 1, None),
+    ]
+
+
+def test_record_turn_resumes_without_inserting(use, answers):
+    calls, _ = answers
+    fake = use(resolve=9)
+
+    out = _turn(FakeConn(), conversation_id="conv_a", scope=None)
+
+    assert out == ("ans_1", "conv_a")
+    assert [c[0] for c in fake.calls] == ["resolve", "touch"]
+    assert calls[0][2]["conversation_id"] == 9
+    assert fake.calls[1] == ("touch", 9, None)
+
+
+def test_record_turn_unknown_conversation_id_is_recorded_without_one(use, answers):
+    # Pins today's behaviour (see the ponytail note): changing it is a deliberate diff.
+    calls, _ = answers
+    fake = use(resolve=None)
+
+    out = _turn(FakeConn(), conversation_id="conv_missing")
+
+    assert out == ("ans_1", "conv_missing")
+    assert calls[0][2]["conversation_id"] is None
+    assert fake.calls[-1] == ("touch", None, None)
+
+
+def test_record_turn_failure_skips_touch_and_rolls_back_the_outer_transaction(
+    use, answers
+):
+    _, outcome = answers
+    outcome["raises"] = RuntimeError("db down")
+    fake = use(insert=7)
+    conn = FakeConn()
+
+    with pytest.raises(RuntimeError, match="db down"):
+        _turn(conn)
+
+    assert [c[0] for c in fake.calls] == ["insert"]
+    assert conn.events == [
+        ("enter", 1),
+        ("enter", 2),
+        ("exit", 2, RuntimeError),
+        ("exit", 1, RuntimeError),
+    ]
+
+
+def test_recorder_binds_models_and_resolves(use, answers):
+    calls, _ = answers
+    use(resolve=9)
+    recorder = service.Recorder(FakeConn(), "chat-m", "embed-m")
+
+    assert recorder.resolve("conv_a") is True
+    use(resolve=None)
+    assert recorder.resolve("conv_x") is False
+    use(resolve=9)
+    assert recorder("q", RESULT, 0.4, "conv_a", None) == ("ans_1", "conv_a")
+    assert calls[0][2] == {
+        "chat_model": "chat-m",
+        "embedding_model": "embed-m",
+        "threshold": 0.4,
+        "conversation_id": 9,
+        "scope": None,
+    }
