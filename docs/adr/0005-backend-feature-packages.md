@@ -89,10 +89,24 @@ service is covered without Postgres by replacing its module attribute:
 `monkeypatch.setattr(service, "repo", FakeRepo())` with a dummy connection.
 The fake only checks the service's rules.
 
-*Autocommit.* Connections are autocommit, so each statement commits alone and
-services open no transactions yet. Once a service opens `conn.transaction()`,
-a caught `UniqueViolation` inside it aborts the transaction, so that first
-change must use a savepoint or check before inserting.
+*Autocommit.* Connections are autocommit, so each statement commits alone.
+`features/conversations/service.py` `record_turn` is the first service to open
+`conn.transaction()`: it creates or resolves the conversation, calls
+`feedback.record_answer` and touches the conversation in one transaction, with
+no database error caught inside it. A caught `UniqueViolation` inside a
+transaction aborts it, so a service that must catch one inside a transaction
+uses a savepoint or checks before inserting. `record_answer` currently opens its
+own transaction, which nests as a savepoint inside `record_turn`'s; #95 removes
+it so the service owns the commit.
+
+**Chat and conversations.** `features/conversations/` owns the `conversations`
+table and the write of a turn (`record_turn`, with a thin `Recorder` that binds
+the connection and model ids). `features/chat/` runs the graph and the SSE
+stream. Chat will call only `features.conversations.service` (enforced when #98
+removes chat's legacy entry), never its repo. Values reach the service as
+arguments (`chat_model`, `embedding_model`, `threshold`), not as `Settings`.
+Chat's own check for an unknown `conversation_id` stays in its route until #98
+moves it.
 
 **Errors are raised by services and mapped once.** Services raise
 `core.errors` types (`NotFound`, `Conflict`, `InvalidInput`, `Unsupported`)
@@ -116,7 +130,13 @@ composition roots build one settings object and pass it down.
 
 **Enforcement.** `tests/test_boundaries.py` (or `import-linter`) checks
 the import tables above. Each migration PR updates it for the rules it
-introduces.
+introduces. A service may import only its own repo, other features' services,
+`answering`, `ingest`, `core` and `psycopg`; a flat module it still needs is
+listed in `LEGACY_SERVICE_IMPORTS` in `tests/test_boundaries.py` (today
+`features/conversations/service.py` -> `plumbline.feedback`, #95), beside
+`LEGACY_ROUTE_IMPORTS` for routes. Both lists follow the same three rules: an
+unlisted import fails, a stale entry fails (so removing the import forces
+removing the entry), and every entry names `#<issue>`.
 
 ## Alternatives
 
@@ -139,3 +159,11 @@ introduces.
   or a frozen dataclass).
 - OPEN QUESTION: connection pool (`psycopg_pool`, a new dependency) and a
   job runner with a `jobs` table. Both need their own decision.
+
+## Known gaps
+
+- `service.py` may import `psycopg` "for type hints only" (table above), but
+  `tests/test_boundaries.py` only checks that the import is allowed, not how it
+  is used. Both services today use a plain `import psycopg` for annotations.
+  Enforcing "`psycopg` only inside `if TYPE_CHECKING:`" would need a small AST
+  check and a change to both services; not done yet.

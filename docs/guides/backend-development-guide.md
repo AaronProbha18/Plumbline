@@ -39,7 +39,10 @@ To add a route: put it in `features/<name>/routes.py` on that file's
 include the router in `create_app()` in `api/app.py`. A routes file imports
 only `fastapi`, its own `service` and `schemas`, and `api.deps`; a flat
 module not yet behind a service goes in `LEGACY_ROUTE_IMPORTS` in
-`tests/test_boundaries.py` with the `#<issue>` that removes it. Keep the
+`tests/test_boundaries.py` with the `#<issue>` that removes it. A service's own
+flat-module import goes in `LEGACY_SERVICE_IMPORTS` the same way, and
+`service.py` may import only its own repo, other features' services,
+`answering`, `ingest`, `core` and `psycopg`. A stale entry fails the test. Keep the
 OpenAPI fixture (`tests/fixtures/openapi.json`) in step when the contract
 changes on purpose.
 
@@ -129,7 +132,8 @@ no documents gets `scope_empty` then `done` with a null `answer_id`, no graph
 run and nothing recorded. `done`
 carries `{"answer_id": "ans_<ULID>", "conversation_id": "conv_<ULID>"}`
 for answers and abstentions, and is absent on the error path. An answer is
-recorded before it streams, by the `Recorder` that `get_recorder` returns:
+recorded before it streams, by the `Recorder` (`features/conversations/service.py`)
+that `get_recorder` returns:
 in one transaction it creates the conversation when the request named none,
 inserts the answer (`feedback.record_answer`) and touches the conversation.
 If recording fails the client gets `error`, never an answer it cannot
@@ -308,7 +312,8 @@ recording or scripted LLMs that keep the prompts they receive.
 dependency (`FakeRecorder` in `tests/test_chat_api.py`), so they need no
 database. The fake has the same two members as `Recorder`: `resolve(conversation_id)`
 and a call that returns `(answer_id, conversation_id)`. The real `Recorder` is
-tested on real tables in `tests/test_conversations.py`; `tests/test_feedback.py` checks the stored row against real tables.
+tested without a database in `tests/test_conversations_service.py` and on real
+tables in `tests/test_conversations_record_turn.py`; `tests/test_feedback.py` checks the stored row against real tables.
 
 **8.2 Database tests are marked `db`** and use the `database_url` and
 `migrate` fixtures from `tests/conftest.py`. Each run gets its own
