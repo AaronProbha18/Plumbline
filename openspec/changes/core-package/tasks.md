@@ -11,3 +11,4 @@
 ## 3. Docs
 
 - [x] 3.1 `docs/architecture/overview.md`: list `core/` (ids, errors) in the module table and boundary rules.
+- [x] 3.2 `docs/guides/backend-development-guide.md` §3.1: say request errors subclass a `core.errors` base (review finding on #88).

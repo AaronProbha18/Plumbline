@@ -170,6 +170,8 @@ dedupes on the content hash. *Enforced by* the `test_samples_*` tests in
 **3.1 Domain exceptions, mapped at the edge.** Modules raise
 `UnsupportedFileType`, `ParseError` or `JudgeNotValidated`. Routes and the
 eval CLI turn them into status codes and exit codes.
+Request errors subclass a base from `plumbline.core.errors` (`InvalidInput`,
+`Conflict`, `NotFound`, `Unsupported`; all derive from `PlumblineError`).
 
 **3.2 A broad `except` belongs only at a trust boundary**, where it turns
 an unknown failure into a contract outcome:
