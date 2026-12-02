@@ -52,6 +52,11 @@ layer.
 | `repo.py` | plain SQL, one function per query; takes a connection; returns dataclasses with internal ids | `psycopg`, `core` | anything else in `plumbline` |
 | `schemas.py` | Pydantic request and response models, public ids only | `pydantic`, `core` | `psycopg`, `repo` |
 
+**Temporary exception.** Routes return schemas, but until issue #109
+(response models for every feature's routes) lands, routes may return plain
+dicts for response bodies. Request models in `schemas.py` are not excepted.
+Remove this paragraph when #109 closes.
+
 A feature never imports another feature's `repo.py`. When it needs another
 feature, it calls that feature's service.
 

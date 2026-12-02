@@ -1,6 +1,6 @@
 ## 1. Prerequisite
 
-- [ ] 1.1 Response-models issue #109 is open (opened at triage); link it from this PR's description, and record it in ADR 0005 as a temporary exception to "routes return schemas" for response bodies.
+- [x] 1.1 Response-models issue #109 is open (opened at triage); link it from this PR's description, and record it in ADR 0005 as a temporary exception to "routes return schemas" for response bodies.
 
 ## 2. Repo and service
 
