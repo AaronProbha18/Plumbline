@@ -75,8 +75,10 @@ def test_get_returns_the_turns(client, db):
         "question",
         "answer",
         "abstained",
+        "scope",
         "citations",
     }
+    assert body["scope"] is None and body["turns"][1]["scope"] is None
 
 
 def test_get_unknown_is_404(client):

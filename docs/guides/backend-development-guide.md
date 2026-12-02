@@ -79,7 +79,7 @@ code marks this with a `ponytail:` comment.
 | 404 | `DELETE /documents/{document_id}` for an unknown or already-deleted id; the message is always "Document not found" |
 | 204 | (also) `POST /feedback` stored the rating, or replaced the earlier one for that answer |
 | 404 | (also) `POST /feedback` for an unknown `answer_id`; the message is always "Answer not found" |
-| 200 | `GET /conversations` (newest first, `[]` when empty) and `GET /conversations/{conversation_id}`; `PATCH /conversations/{conversation_id}` returns the stored title and `updated_at` |
+| 200 | `GET /conversations` (newest first, `[]` when empty) and `GET /conversations/{conversation_id}` (with the chat's `scope` and each turn's, null for All documents); `PATCH /conversations/{conversation_id}` returns the stored title and `updated_at` |
 | 204 | (also) `DELETE /conversations/{conversation_id}`; the answers and their feedback stay |
 | 404 | (also) an unknown `conversation_id` on any `/conversations/{conversation_id}` route, or in a `POST /chat` request (checked before anything is generated); the message is always "Conversation not found" |
 | 200 | (also) `GET /unanswered`: refused and thumbs-down questions grouped by question; `days` of 7, 30 or 90 limits the range, absent means all time; each group has an opaque `id`, and `dismissed=true` lists only dismissed groups (default `false` hides them); the response is `{items, counts}` with `counts: {open, dismissed}` for the same range, and each item has `dismissed_at` and `count_since_dismissed` (null and 0 when open); `items` holds at most the 100 newest groups while `counts` stays the full total |
@@ -107,10 +107,16 @@ confidence or a retrieval score. Trust comes from citations and evals.
 *Enforced by* `test_no_confidence_field_anywhere` in `tests/test_chat_api.py`.
 
 **2.4 `/chat` is a contract.** Its SSE events (`delta`, `citations`,
-`abstain`, `error`, `done`) are fixed in design D8, and
+`abstain`, `scope_empty`, `error`, `done`) are fixed in design D8, and
 `frontend/src/chat/adapter.ts` consumes them. Changing one means changing
 the other **in the same PR**. The request may carry `conversation_id`
-(`conv_<ULID>`): an unknown one is a 404 before the graph runs. `done`
+(`conv_<ULID>`): an unknown one is a 404 before the graph runs. It may also carry
+`scope`, a list of `col_` ids (`null` or `[]` is All documents):
+`collections.resolve_scope` drops unknown ids, retrieval filters in SQL to
+the documents in those collections, and the resolved `[{id, name}]` is
+recorded on the answer and the conversation. A scope whose collections hold
+no documents gets `scope_empty` then `done` with a null `answer_id`, no graph
+run and nothing recorded. `done`
 carries `{"answer_id": "ans_<ULID>", "conversation_id": "conv_<ULID>"}`
 for answers and abstentions, and is absent on the error path. An answer is
 recorded before it streams, by the `Recorder` that `get_recorder` returns:

@@ -10,7 +10,7 @@ function stubFetch(status: number, body?: object) {
 
 describe('loadConversation', () => {
   it('returns the conversation with its turns on 200', async () => {
-    const conversation = { conversation_id: 'conv_A', title: 'Refunds', turns: [] }
+    const conversation = { conversation_id: 'conv_A', title: 'Refunds', scope: null, turns: [] }
     stubFetch(200, conversation)
 
     expect(await loadConversation('conv_A')).toEqual({ status: 'found', conversation })

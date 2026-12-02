@@ -23,6 +23,7 @@ def record_answer(
     embedding_model: str,
     threshold: float,
     conversation_id: int | None = None,
+    scope: list[dict] | None = None,
 ) -> str:
     """Insert one answer (or abstention) and return its public `ans_` id."""
     answer_id = new_public_id("ans")
@@ -34,8 +35,8 @@ def record_answer(
     with conn.transaction():
         conn.execute(
             "INSERT INTO answers (public_id, question, answer, abstained, citations,"
-            " chat_model, embedding_model, abstain_threshold, conversation_id)"
-            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            " chat_model, embedding_model, abstain_threshold, conversation_id, scope)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (
                 answer_id,
                 question,
@@ -46,6 +47,7 @@ def record_answer(
                 embedding_model,
                 threshold,
                 conversation_id,
+                None if scope is None else json.dumps(scope),
             ),
         )
         if result["abstained"]:

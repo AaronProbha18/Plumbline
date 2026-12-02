@@ -25,7 +25,9 @@ def groups(conn, days, dismissed=False):
     return list_groups(conn, days, dismissed)["items"]
 
 
-def _add(conn, question, *, abstained=True, rating=None, reason=None, age_days=0):
+def _add(
+    conn, question, *, abstained=True, rating=None, reason=None, age_days=0, scope=None
+):
     pid = record_answer(
         conn,
         question,
@@ -33,6 +35,7 @@ def _add(conn, question, *, abstained=True, rating=None, reason=None, age_days=0
         chat_model="m",
         embedding_model="e",
         threshold=0.3,
+        scope=scope,
     )
     conn.execute(
         "UPDATE answers SET created_at = now() - make_interval(days => %s)"
@@ -344,3 +347,27 @@ def test_resolved_group_hidden_until_a_newer_failure(conn):
     (g,) = groups(conn, None)
     assert g["question"] == "Q1?"
     assert g["count"] == 2
+
+
+SCOPE = [{"id": "col_hr", "name": "HR"}]
+
+
+def test_scoped_refusal_is_not_listed(conn):
+    _add(conn, "Scoped?", scope=SCOPE)
+
+    assert groups(conn, 30) == []
+
+
+def test_scoped_refusal_does_not_count_towards_a_listed_question(conn):
+    _add(conn, "Both?")
+    _add(conn, "Both?", scope=SCOPE)
+
+    (g,) = groups(conn, 30)
+    assert g["count"] == 1
+
+
+def test_thumbs_down_on_a_scoped_answer_still_counts(conn):
+    _add(conn, "Down?", abstained=False, rating="down", reason="wrong", scope=SCOPE)
+
+    (g,) = groups(conn, 30)
+    assert g["reason"] == "marked_wrong"

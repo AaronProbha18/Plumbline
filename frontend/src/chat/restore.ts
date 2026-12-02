@@ -9,7 +9,7 @@ export function turnsToMessages(turns: Turn[]): ThreadMessageLike[] {
       role: 'assistant' as const,
       content: [{ type: 'text' as const, text: t.answer }],
       status: { type: 'complete' as const, reason: 'stop' as const },
-      metadata: { custom: { citations: t.citations, abstained: t.abstained, answerId: t.answer_id } },
+      metadata: { custom: { citations: t.citations, abstained: t.abstained, scope: t.scope, answerId: t.answer_id } },
     },
   ])
 }
