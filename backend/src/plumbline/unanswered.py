@@ -5,11 +5,12 @@ from typing import Literal
 import psycopg
 from pydantic import BaseModel, Field
 
+from plumbline.core.errors import InvalidInput
 from plumbline.core.ids import new_public_id
 from plumbline.graph import build_graph
 
 
-class ReasonRequired(Exception):
+class ReasonRequired(InvalidInput):
     """A Marked wrong group needs a dismissal reason."""
 
 

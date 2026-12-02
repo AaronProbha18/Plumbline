@@ -1,0 +1,16 @@
+"""Base classes for request errors; routes map them to status codes."""
+
+
+class PlumblineError(Exception): ...
+
+
+class NotFound(PlumblineError): ...
+
+
+class Conflict(PlumblineError): ...
+
+
+class InvalidInput(PlumblineError): ...
+
+
+class Unsupported(PlumblineError): ...

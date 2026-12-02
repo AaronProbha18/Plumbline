@@ -3,16 +3,17 @@
 import psycopg
 from psycopg import errors
 
+from plumbline.core.errors import Conflict, InvalidInput
 from plumbline.core.ids import new_public_id
 
 NAME_MAX = 100
 
 
-class InvalidName(ValueError):
+class InvalidName(InvalidInput, ValueError):
     """A name that is empty or longer than 100 characters after trimming."""
 
 
-class DuplicateName(ValueError):
+class DuplicateName(Conflict, ValueError):
     """Another collection already has this name, ignoring case."""
 
 

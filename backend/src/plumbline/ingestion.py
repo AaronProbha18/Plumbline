@@ -9,10 +9,11 @@ from psycopg import errors
 
 from plumbline.chunking import chunk
 from plumbline.connectors.contract import FileConnector
+from plumbline.core.errors import Unsupported
 from plumbline.core.ids import new_public_id
 
 
-class UnsupportedFileType(Exception):
+class UnsupportedFileType(Unsupported):
     """No registered connector handles this file's extension."""
 
 
