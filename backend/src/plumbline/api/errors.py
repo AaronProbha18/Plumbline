@@ -17,7 +17,7 @@ ERROR_STATUS: dict[type[Exception], int] = {
 
 def register(app: FastAPI) -> None:
     for error, status in ERROR_STATUS.items():
-
+        # status=status binds this pass's value; a bare closure would see the last one.
         def handle(request: Request, exc: Exception, status: int = status):
             return JSONResponse({"detail": str(exc)}, status_code=status)
 

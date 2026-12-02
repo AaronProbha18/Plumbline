@@ -26,7 +26,8 @@ The target layering is in [ADR 0005](../adr/0005-backend-feature-packages.md).
 
 **1.1 Routes are thin.** A route validates input, calls one module, and
 lets that module's errors propagate; `api/errors.py` maps them to status codes.
-Logic lives in `ingestion.py`, `retrieval.py`, `graph.py` and so on, where it can be tested without HTTP.
+Logic lives in `ingestion.py`, `retrieval.py`, `graph.py` and so on, where it
+can be tested without HTTP.
 
 ```python
 # ✅ api/app.py: the route calls the module; no try/except for mapped errors
