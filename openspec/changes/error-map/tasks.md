@@ -1,6 +1,6 @@
 ## 1. Prerequisite
 
-- [ ] 1.1 Confirm #88 (PR #105) is merged and rebase on `main`. Re-read `api/app.py` and update the table in `design.md` if any mapping changed.
+- [x] 1.1 Confirm #88 (PR #105) is merged and rebase on `main`. Re-read `api/app.py` and update the table in `design.md` if any mapping changed.
 
 ## 2. Error map
 
