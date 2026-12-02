@@ -6,6 +6,8 @@
 
 - [x] 2.1 `core/settings.py`: `Settings` and `from_env(environ=os.environ)` with today's names and defaults, `database_url` `repr=False`, the legacy check with identical text, and invalid-value errors naming only the variable. `config.py` re-exports. Tests: one per default, the legacy text, a non-numeric threshold, `repr` without a planted dummy password.
 
+- [ ] 2.2 Drop the legacy prefix: remove `LEGACY_PREFIX`, `LegacyConfigError`, `check_legacy_env` and `config.py`, the calls in `from_env`, `migrations/env.py` and `evals/runner.py`, the legacy tests (`test_config.py`, `test_settings.py`, `test_migrations.py`) and the legacy rows in the docs; update `test_old_names` and the `INSIGHT_RAG_*` ids in `test_models.py` as needed. Full suite and `mkdocs build --strict` pass.
+
 ## 3. Callers
 
 - [x] 3.1 Eval runner: build `Settings` once and pass it down; require the three model variables at start; hand the throwaway URL to Alembic via `Config.attributes`; `migrations/env.py` reads the attribute or `Settings`. Check nothing the runner calls still reads `DATABASE_URL` directly. Migration and runner tests pass.

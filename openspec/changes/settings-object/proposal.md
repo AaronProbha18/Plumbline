@@ -9,7 +9,7 @@ Ten environment variables are read across `api/app.py`, `models.py`, `model_stat
 ## What Changes
 
 - `core/settings.py`: a frozen dataclass `Settings` with `Settings.from_env(environ: Mapping[str, str] = os.environ)`, the only reader of the environment. Same variable names, defaults and meanings. `database_url` is `field(repr=False)`.
-- `from_env` absorbs the `INSIGHT_RAG_*` legacy check with identical error text; `config.py` re-exports `check_legacy_env` and `LegacyConfigError` so existing imports keep working.
+- The `INSIGHT_RAG_*` legacy check is dropped (decided in #91): `PLUMBLINE_` is the only prefix. `LegacyConfigError`, `check_legacy_env` and `config.py` are removed, with their tests and docs rows. A leftover `INSIGHT_RAG_*` variable is now silently ignored; this is the one behaviour change in this refactor.
 - Invalid values (for example a non-numeric `PLUMBLINE_ABSTAIN_THRESHOLD`) raise an error naming the variable, never its value. Optional model variables stay optional for the API and fail at first use naming the variable, as today. The eval runner requires `PLUMBLINE_LLM`, `PLUMBLINE_EMBEDDINGS` and `PLUMBLINE_JUDGE_LLM` when it starts.
 - API: `create_app()` calls `Settings.from_env()` once so invalid values fail at startup; `api/deps.get_settings()` builds a fresh `Settings` per request (`ponytail:` per-request read; cache when #23 adds saved settings). Routes and providers take settings from it.
 - Model caching is unchanged: the cached chat and embedding models are built once from the settings at first use, as today.

@@ -1,6 +1,6 @@
 ## Context
 
-On `main`, environment reads are spread across modules. Ten variables: `DATABASE_URL`, `PLUMBLINE_LLM`, `PLUMBLINE_EMBEDDINGS`, `PLUMBLINE_JUDGE_LLM`, `PLUMBLINE_MODEL_BASE_URL`, `PLUMBLINE_ABSTAIN_THRESHOLD`, `PLUMBLINE_EVAL_SUMMARY`, `PLUMBLINE_SAMPLES_DIR`, `PLUMBLINE_UI_DIR`, plus the `INSIGHT_RAG_*` legacy check in `config.py`. Re-grepped after #90 merged: the list is unchanged for `src/plumbline`; the only other read is `PLUMBLINE_EMBEDDING_DIM` in `migrations/versions/0001_initial.py`, which is outside the boundary test's scope (`src/plumbline`) and stays as is. The API starts without model variables (`/health` returns `chat_model: null`); `models._env` raises a `RuntimeError` naming the variable at first use. `_chat_model` and `_embeddings` are `@cache`d, so a model is built once per process. The eval runner sets `os.environ["DATABASE_URL"]` so `migrations/env.py` migrates its throwaway database. Tests set variables with `monkeypatch` after `app` is imported.
+On `main`, environment reads are spread across modules. Ten variables: `DATABASE_URL`, `PLUMBLINE_LLM`, `PLUMBLINE_EMBEDDINGS`, `PLUMBLINE_JUDGE_LLM`, `PLUMBLINE_MODEL_BASE_URL`, `PLUMBLINE_ABSTAIN_THRESHOLD`, `PLUMBLINE_EVAL_SUMMARY`, `PLUMBLINE_SAMPLES_DIR`, `PLUMBLINE_UI_DIR`, plus the `INSIGHT_RAG_*` legacy check in `config.py` (dropped by this change). Re-grepped after #90 merged: the list is unchanged for `src/plumbline`; the only other read is `PLUMBLINE_EMBEDDING_DIM` in `migrations/versions/0001_initial.py`, which is outside the boundary test's scope (`src/plumbline`) and stays as is. The API starts without model variables (`/health` returns `chat_model: null`); `models._env` raises a `RuntimeError` naming the variable at first use. `_chat_model` and `_embeddings` are `@cache`d, so a model is built once per process. The eval runner sets `os.environ["DATABASE_URL"]` so `migrations/env.py` migrates its throwaway database. Tests set variables with `monkeypatch` after `app` is imported.
 
 ## Decisions
 
@@ -35,7 +35,7 @@ On `main`, environment reads are spread across modules. Ten variables: `DATABASE
 
 ### Legacy check
 
-- `from_env` raises `LegacyConfigError` with the exact current text; `config.py` re-exports `check_legacy_env` and `LegacyConfigError`. A test asserts the text.
+- Removed: `PLUMBLINE_` is the only prefix. No `LegacyConfigError`, `check_legacy_env` or `config.py`; the runner and `migrations/env.py` stop calling or catching them. The `connectors/registry.py` entry-point group warning is not an environment variable and is out of scope.
 
 ### Boundary rule
 
