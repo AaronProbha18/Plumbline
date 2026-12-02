@@ -46,3 +46,11 @@ def test_only_config_owners_read_the_environment():
     }
 
     assert readers <= CONFIG_READERS, readers - CONFIG_READERS
+
+
+def test_core_imports_no_io_or_other_plumbline_package():
+    for path in (PKG / "core").glob("*.py"):
+        for module in _imports(path):
+            root = module.split(".")[0]
+            assert root not in {"psycopg", "fastapi", "httpx"}, path.name
+            assert root != "plumbline" or module.startswith("plumbline.core"), path.name
