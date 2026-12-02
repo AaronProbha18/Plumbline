@@ -318,15 +318,31 @@ fails CI.
   (`plumbline.connectors.contract`), the same surface a third-party
   connector gets. If a built-in needs more, the contract is missing
   something.
-- **Configuration is read in a few places only:** `models.py` (models),
-  `db.py` (database location), and the composition roots `api/app.py` and
-  `evals/runner.py` (thresholds), plus the migration (vector dimension).
-  `config.py` only rejects pre-rename variable names at startup.
-  Everything else takes its inputs as arguments.
+- **`core/settings.py` is the only reader of the environment.** It builds
+  one frozen `Settings` (`Settings.from_env()`); the API gets it per request
+  through `api/deps.get_settings`, `create_app()` builds it once at startup,
+  and `evals/runner.py` builds it once and passes it down. The one exception
+  is the vector dimension, which migration `0001` reads from
+  `PLUMBLINE_EMBEDDING_DIM`. `config.py` re-exports the legacy-variable
+  check. `tests/test_boundaries.py` enforces the rule. `database_url` is
+  hidden from `repr`, and error messages name a variable, never its value.
 - **`core/` is the bottom layer.** It does no I/O and imports no `psycopg`,
   `fastapi`, `httpx` or other `plumbline` package, so every module can use it.
 - **Evals exercise production code**, never a copy of it. A metric that
   moves reflects a real behaviour change.
+
+### Settings
+
+| Variable | Default | What fails, and when |
+| --- | --- | --- |
+| `DATABASE_URL` | local compose database | a wrong URL fails at the first connection |
+| `PLUMBLINE_LLM`, `PLUMBLINE_EMBEDDINGS` | unset | API: starts, `/health` shows `chat_model: null`; first use of the model raises `PLUMBLINE_<X> is not set`. Eval runner: required at start (exit 2) |
+| `PLUMBLINE_JUDGE_LLM` | unset | same: required by the eval runner, raised on first use elsewhere |
+| `PLUMBLINE_MODEL_BASE_URL` | unset | none at startup; a bad endpoint fails when a model is used |
+| `PLUMBLINE_ABSTAIN_THRESHOLD` | `0.3` | not a number: `PLUMBLINE_ABSTAIN_THRESHOLD must be a number`, at startup (API) or runner start |
+| `PLUMBLINE_EVAL_SUMMARY`, `PLUMBLINE_SAMPLES_DIR` | `evals/reports/latest.summary.json`, `evals/connectors/pdf/corpus` | a missing summary shows quality as not measured; a missing samples directory returns 404 from `POST /documents/samples` |
+| `PLUMBLINE_UI_DIR` | unset | unset or not a directory: the UI is not served |
+| `INSIGHT_RAG_*` | n/a | any set: startup fails and names the `PLUMBLINE_*` replacement |
 
 ## Data model and migrations
 

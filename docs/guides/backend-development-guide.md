@@ -63,10 +63,13 @@ import psycopg
 
 *Enforced by* `tests/test_boundaries.py`.
 
-**1.4 Configuration has owners.** Environment variables are read only in
-`models.py`, `db.py`, `config.py` (the legacy-variable check) and the two
-composition roots. *Enforced by*
-`tests/test_boundaries.py`.
+**1.4 One environment reader.** Environment variables are read only in
+`core/settings.py` (`Settings.from_env()`). Routes take `Cfg` from
+`api/deps.py`; the eval runner builds `Settings` once. Error messages name a
+variable, never its value. The variables and what fails when are listed in
+the Settings table of `docs/architecture/overview.md`. The vector dimension
+(`PLUMBLINE_EMBEDDING_DIM`) is the one read outside it, in migration `0001`.
+*Enforced by* `tests/test_boundaries.py`.
 
 **1.5 Sync routes, one connection per request.** Routes are plain `def`,
 so FastAPI runs them in a threadpool, and `get_conn` opens one psycopg
@@ -270,7 +273,7 @@ silently change the judge that grades it.
 
 ```python
 # ✅ models.py
-    base_url = os.environ.get("PLUMBLINE_MODEL_BASE_URL")
+    base_url = Settings.from_env().model_base_url
     return {"base_url": base_url} if base_url else {}
 ```
 
@@ -287,8 +290,8 @@ one.
 `PLUMBLINE_EMBEDDING_DIM`, with no default. A different embedding model
 means a new migration and re-ingestion (ADR 0002).
 
-**7.4 One default database location:** `db.database_url()`. Don't
-hard-code a URL anywhere else.
+**7.4 One default database location:** `core/settings.py`
+(`db.database_url()` returns it). Don't hard-code a URL anywhere else.
 
 **7.5 A new revision also updates `datamodel/models/plumbline/`** in the
 same PR. The `plumbline-drift` CI job applies Alembic head and the generated

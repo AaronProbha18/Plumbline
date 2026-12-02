@@ -14,4 +14,4 @@
 ## 4. Boundary and docs
 
 - [x] 4.1 `test_boundaries.py`: only `core/settings.py` uses `os.environ` / `os.getenv`; remove `CONFIG_READERS`. Show it fails on a deliberate read elsewhere, then remove it.
-- [ ] 4.2 `docs/architecture/overview.md` and the backend guide: `core/settings.py` is the only environment reader; list the variables and what fails when.
+- [x] 4.2 `docs/architecture/overview.md` and the backend guide: `core/settings.py` is the only environment reader; list the variables and what fails when.
