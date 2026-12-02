@@ -150,3 +150,59 @@ def test_app_py_defines_no_route_handler():
     }
     # `spa` is the UI fallback, not a feature route.
     assert decorated <= {"spa"}, decorated
+
+
+# Per-file rules of ADR 0005 for features that have their service layer.
+# Each migration PR adds its feature here.
+FEATURE_PACKAGES = ["collections"]
+
+
+def _feature_file(feature: str, name: str) -> Path:
+    return PKG / "features" / feature / f"{name}.py"
+
+
+def _plumbline_imports(path: Path) -> set[str]:
+    return {m for m in _internal_imports(path) if m.startswith("plumbline")}
+
+
+def test_feature_service_imports_no_http_api_or_infra():
+    for feature in FEATURE_PACKAGES:
+        path = _feature_file(feature, "service")
+        forbidden = {
+            m
+            for m in _internal_imports(path) | _imports(path)
+            if m.split(".")[0] == "fastapi"
+            or m.startswith(("plumbline.api", "plumbline.infra"))
+        }
+        assert not forbidden, f"{feature}/service.py imports {sorted(forbidden)}"
+
+
+def test_feature_repo_imports_only_psycopg_and_core():
+    for feature in FEATURE_PACKAGES:
+        path = _feature_file(feature, "repo")
+        extra = {
+            m for m in _plumbline_imports(path) if not m.startswith("plumbline.core")
+        }
+        assert not extra, f"{feature}/repo.py imports {sorted(extra)}"
+
+
+def test_feature_schemas_import_no_sql_or_repo():
+    for feature in FEATURE_PACKAGES:
+        path = _feature_file(feature, "schemas")
+        bad = {
+            m
+            for m in _internal_imports(path)
+            if m.split(".")[0] == "psycopg" or m.endswith(".repo")
+        }
+        assert not bad, f"{feature}/schemas.py imports {sorted(bad)}"
+
+
+def test_no_feature_imports_another_features_repo():
+    for path in PKG.glob("features/*/*.py"):
+        own = path.parent.name
+        for module in _internal_imports(path):
+            parts = module.split(".")
+            if parts[:2] == ["plumbline", "features"] and len(parts) >= 4:
+                assert not (parts[3] == "repo" and parts[2] != own), (
+                    f"{path.relative_to(PKG).as_posix()} imports {module}"
+                )

@@ -10,7 +10,7 @@
 ## 3. Wiring
 
 - [x] 3.1 Routes call the service only (no `HTTPException`), `api/deps.py` and `features/documents/routes.py` use the service, `plumbline/collections.py` is deleted, tests switch imports. Full suite and the OpenAPI fixture pass unchanged; API tests assert both 404 body texts.
-- [ ] 3.2 `test_boundaries.py`: drop the #92 allowlist entry, rename the documents entry to `features.collections.service` (#96), and enforce ADR 0005's per-file rules for `features/collections/` and that no other feature imports its `repo.py`. Show each failure once with a deliberate bad import.
+- [x] 3.2 `test_boundaries.py`: drop the #92 allowlist entry, rename the documents entry to `features.collections.service` (#96), and enforce ADR 0005's per-file rules for `features/collections/` and that no other feature imports its `repo.py`. Show each failure once with a deliberate bad import.
 
 ## 4. Docs
 
