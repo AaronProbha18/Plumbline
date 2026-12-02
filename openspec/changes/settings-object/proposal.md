@@ -29,7 +29,7 @@ Ten environment variables are read across `api/app.py`, `models.py`, `model_stat
 
 ### Modified
 
-- none (behaviour-preserving refactor; archived with `--skip-specs`)
+- `product-naming`: removes "Legacy env vars stop startup"; "Old names only where allowed" no longer lists the legacy env check.
 
 ## Risk
 

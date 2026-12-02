@@ -3,11 +3,7 @@ from pathlib import Path
 import pytest
 
 from plumbline import graph
-from plumbline.core.settings import (
-    InvalidSettingError,
-    LegacyConfigError,
-    Settings,
-)
+from plumbline.core.settings import InvalidSettingError, Settings
 
 ROOT = Path(__file__).parents[2]
 
@@ -55,16 +51,6 @@ def test_values_are_read():
 
 def test_empty_model_values_count_as_unset():
     assert Settings.from_env({"PLUMBLINE_LLM": ""}).llm is None
-
-
-def test_legacy_variable_text_is_unchanged():
-    with pytest.raises(LegacyConfigError) as exc:
-        Settings.from_env({"INSIGHT_RAG_LLM": "x", "INSIGHT_RAG_UI_DIR": "y"})
-
-    assert str(exc.value) == (
-        "Old environment variables are no longer read. Rename: "
-        "INSIGHT_RAG_LLM -> PLUMBLINE_LLM, INSIGHT_RAG_UI_DIR -> PLUMBLINE_UI_DIR"
-    )
 
 
 def test_non_numeric_threshold_names_the_variable_not_the_value():

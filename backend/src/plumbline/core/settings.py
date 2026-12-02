@@ -5,7 +5,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-LEGACY_PREFIX = "INSIGHT_RAG_"
 NEW_PREFIX = "PLUMBLINE_"
 
 # Matches the docker-compose `db` service defaults; local development only.
@@ -16,25 +15,8 @@ DEFAULT_ABSTAIN_THRESHOLD = 0.3
 _ROOT = Path(__file__).parents[4]
 
 
-class LegacyConfigError(RuntimeError): ...
-
-
 class InvalidSettingError(ValueError):
     """An environment variable has an unusable value; the message never includes it."""
-
-
-def check_legacy_env(environ: Mapping[str, str] = os.environ) -> None:
-    """Raise LegacyConfigError naming PLUMBLINE_<X> for each INSIGHT_RAG_<X> set."""
-    renames = [
-        f"{name} -> {NEW_PREFIX}{name.removeprefix(LEGACY_PREFIX)}"
-        for name in sorted(environ)
-        if name.startswith(LEGACY_PREFIX)
-    ]
-    if renames:
-        raise LegacyConfigError(
-            "Old environment variables are no longer read. Rename: "
-            + ", ".join(renames)
-        )
 
 
 @dataclass(frozen=True)
@@ -51,7 +33,6 @@ class Settings:
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] = os.environ) -> "Settings":
-        check_legacy_env(environ)
         raw = environ.get("PLUMBLINE_ABSTAIN_THRESHOLD", DEFAULT_ABSTAIN_THRESHOLD)
         try:
             threshold = float(raw)

@@ -25,11 +25,7 @@ from psycopg import sql
 
 from plumbline import models
 from plumbline.connectors.registry import load_connectors
-from plumbline.core.settings import (
-    InvalidSettingError,
-    LegacyConfigError,
-    Settings,
-)
+from plumbline.core.settings import InvalidSettingError, Settings
 from plumbline.evals.golden import load_golden, load_labelled
 from plumbline.evals.judge import JudgeNotValidated, validate_judge
 from plumbline.evals.scoring import aggregate, gate, score_question
@@ -269,7 +265,7 @@ def run(
 def main(argv: list[str] | None = None) -> int:
     try:
         settings = Settings.from_env()
-    except (LegacyConfigError, InvalidSettingError) as exc:
+    except InvalidSettingError as exc:
         print(f"NO GATE RESULT: {exc}", file=sys.stderr)
         return 2
     for name, value in (

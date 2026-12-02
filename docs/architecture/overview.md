@@ -323,8 +323,7 @@ fails CI.
   through `api/deps.get_settings`, `create_app()` builds it once at startup,
   and `evals/runner.py` builds it once and passes it down. The one exception
   is the vector dimension, which migration `0001` reads from
-  `PLUMBLINE_EMBEDDING_DIM`. `config.py` re-exports the legacy-variable
-  check. `tests/test_boundaries.py` enforces the rule. `database_url` is
+  `PLUMBLINE_EMBEDDING_DIM`. `tests/test_boundaries.py` enforces the rule. `database_url` is
   hidden from `repr`, and error messages name a variable, never its value.
 - **`core/` is the bottom layer.** It does no I/O and imports no `psycopg`,
   `fastapi`, `httpx` or other `plumbline` package, so every module can use it.
@@ -342,7 +341,6 @@ fails CI.
 | `PLUMBLINE_ABSTAIN_THRESHOLD` | `0.3` | not a number: `PLUMBLINE_ABSTAIN_THRESHOLD must be a number`, at startup (API) or runner start |
 | `PLUMBLINE_EVAL_SUMMARY`, `PLUMBLINE_SAMPLES_DIR` | `evals/reports/latest.summary.json`, `evals/connectors/pdf/corpus` | a missing summary shows quality as not measured; a missing samples directory returns 404 from `POST /documents/samples` |
 | `PLUMBLINE_UI_DIR` | unset | unset or not a directory: the UI is not served |
-| Legacy-prefixed variables (the pre-rename prefix) | n/a | any set: startup fails and names the `PLUMBLINE_*` replacement |
 
 ## Data model and migrations
 

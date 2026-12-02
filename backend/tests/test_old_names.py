@@ -1,4 +1,4 @@
-"""The pre-rename names may live only in the legacy checks, their tests, the product-naming spec and history."""
+"""The pre-rename names may live only in the legacy connector-group warning, this test, the product-naming spec and history."""
 
 import re
 import subprocess
@@ -7,11 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).parents[2]
 OLD_NAME = re.compile(r"insight[-_]rag", re.IGNORECASE)
 ALLOWED_FILES = {
-    "backend/src/plumbline/core/settings.py",  # the legacy env check
     "backend/src/plumbline/connectors/registry.py",  # the legacy group warning
-    "backend/tests/test_config.py",
-    "backend/tests/test_migrations.py",
-    "backend/tests/test_settings.py",
     "backend/tests/test_old_names.py",
     "openspec/specs/product-naming/spec.md",  # the spec names what it rejects
 }
