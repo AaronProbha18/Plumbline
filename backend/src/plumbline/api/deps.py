@@ -7,10 +7,11 @@ from typing import Annotated
 import psycopg
 from fastapi import Depends
 
-from plumbline import collections, conversations, models
+from plumbline import conversations, models
 from plumbline.connectors import FileConnector
 from plumbline.connectors.registry import load_connectors
 from plumbline.core.settings import Settings
+from plumbline.features.collections import service as collections_service
 from plumbline.feedback import record_answer
 from plumbline.retrieval import retrieve
 
@@ -86,7 +87,7 @@ def get_retriever(conn: Conn, embeddings: Annotated[object, Depends(get_embeddin
 
 
 def get_scoper(conn: Conn):
-    return lambda public_ids: collections.resolve_scope(conn, public_ids)
+    return lambda public_ids: collections_service.resolve_scope(conn, public_ids)
 
 
 # ponytail: chat logic, not a provider; moves to features/chat/service.py in #98

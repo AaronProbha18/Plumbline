@@ -16,7 +16,7 @@ flowchart LR
   API --> G[graph.build_graph]
   API --> CONV[conversations.py] --> DB
   API --> UNA[unanswered.py] --> DB
-  API --> COL[collections.py] --> DB
+  API --> COL[features/collections: service -> repo] --> DB
   ING --> C[connectors via entry points]
   ING --> DB[(Postgres + pgvector)]
   G --> R[retrieval.retrieve] --> DB
@@ -45,7 +45,7 @@ goes:
 | the list of loaded connectors | `features/quality/routes.py` (`GET /connectors`, over the registry) |
 | saved conversations (list, open, rename, delete) | `backend/src/plumbline/conversations.py`, called by the `/conversations` routes and by `POST /chat` through the `Recorder` in `api/deps.py` |
 | the unanswered list (refused and wrong-marked questions), dismiss and restore | `backend/src/plumbline/unanswered.py`, called by `GET /unanswered` and `POST /unanswered/{id}/dismiss`, `/restore` and `/recheck`; the Unanswered page and the sidebar count use them; `feedback.py` creates each question's row when it writes |
-| collections (create, rename, delete, membership) | `backend/src/plumbline/collections.py`, called by the `/collections` routes and by `POST /documents` when it gets a `collection_id` |
+| collections (create, rename, delete, membership) | `backend/src/plumbline/features/collections/`: `routes.py` calls `service.py` (name rules, not-found and duplicate errors), which calls `repo.py` (SQL). `POST /documents` and `GET /documents` call `service.py`, and `api/deps.py` calls its `resolve_scope` |
 | answer feedback and its export | `backend/src/plumbline/feedback.py` (`plumbline-feedback-export`) |
 | public ids (`new_public_id`) and the request error bases (`PlumblineError`, `NotFound`, `Conflict`, `InvalidInput`, `Unsupported`) | `backend/src/plumbline/core/` (`ids.py`, `errors.py`); the bottom layer ([ADR 0005](../adr/0005-backend-feature-packages.md)) |
 | an eval set | `evals/connectors/<name>/{corpus/,golden.yaml}` |
@@ -98,7 +98,7 @@ the steps above apply to each file. Unreadable or unsupported files go into
    builds the graph with an injected retriever and LLM. The request may
    carry a `conversation_id`; an unknown one is **404** before anything
    runs, so no model call and no row. It may also carry `scope`, a list of
-   `col_` ids; `collections.resolve_scope` drops unknown ids, and `null` or
+   `col_` ids; `features/collections/service.py` `resolve_scope` drops unknown ids, and `null` or
    `[]` means All documents. If the resolved scope holds no documents, the
    stream is `scope_empty` then `done` (no `answer_id`), with no graph run
    and nothing recorded.
@@ -133,7 +133,7 @@ the steps above apply to each file. Unreadable or unsupported files go into
 
 ### Collections: `/collections`
 
-Each route calls one function in `collections.py`. Collections organise
+Each route calls one function in `features/collections/service.py`. Collections organise
 documents; retrieval ignores them.
 
 1. `GET /collections` lists them by name, each with `id` (`col_<ULID>`),

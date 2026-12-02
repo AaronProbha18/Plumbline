@@ -122,7 +122,7 @@ confidence or a retrieval score. Trust comes from citations and evals.
 the other **in the same PR**. The request may carry `conversation_id`
 (`conv_<ULID>`): an unknown one is a 404 before the graph runs. It may also carry
 `scope`, a list of `col_` ids (`null` or `[]` is All documents):
-`collections.resolve_scope` drops unknown ids, retrieval filters in SQL to
+`features/collections/service.py` `resolve_scope` drops unknown ids, retrieval filters in SQL to
 the documents in those collections, and the resolved `[{id, name}]` is
 recorded on the answer and the conversation. A scope whose collections hold
 no documents gets `scope_empty` then `done` with a null `answer_id`, no graph

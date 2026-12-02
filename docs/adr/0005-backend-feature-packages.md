@@ -48,12 +48,51 @@ layer.
 | File | Holds | May import | Must not import |
 | --- | --- | --- | --- |
 | `routes.py` | an `APIRouter`; validates input, calls the service, returns schemas | `fastapi`, its own `service` and `schemas`, `api.deps` | `psycopg`, any `repo.py` |
-| `service.py` | the rules; owns transactions; raises `core.errors` | its own `repo`, other features' `service`, `answering`, `ingest`, `core` | `fastapi`, `api`, `infra` |
+| `service.py` | the rules; owns transactions; raises `core.errors` | its own `repo`, other features' `service`, `answering`, `ingest`, `core`, `psycopg` (type hints only) | `fastapi`, `api`, `infra` |
 | `repo.py` | plain SQL, one function per query; takes a connection; returns dataclasses with internal ids | `psycopg`, `core` | anything else in `plumbline` |
 | `schemas.py` | Pydantic request and response models, public ids only | `pydantic`, `core` | `psycopg`, `repo` |
 
+**Temporary exception.** Routes return schemas, but until issue #109
+(response models for every feature's routes) lands, routes may return plain
+dicts for response bodies. Request models in `schemas.py` are not excepted.
+Remove this paragraph when #109 closes.
+
 A feature never imports another feature's `repo.py`. When it needs another
 feature, it calls that feature's service.
+
+**Anatomy of a feature package.** The first feature package,
+`features/collections/`, sets the pattern the others follow.
+
+- `routes.py` has one function per route. It calls the service and returns
+  its result. It has no `try`/`except` and raises no `HTTPException`; a
+  missing row is a `NotFound` raised by the service.
+- `service.py` holds the rules and owns the errors the feature adds
+  (`InvalidName(InvalidInput, ValueError)`, `DuplicateName(Conflict,
+  ValueError)`). It calls the repo as `repo.<function>(conn, ...)` through
+  the module, never `from repo import f`, so a test can replace the module.
+- `repo.py` is one function per query, taking a connection and returning
+  frozen dataclasses (internal id included) or plain values. It has no rules
+  beyond translating a database error.
+- `schemas.py` holds the request models.
+
+*`DuplicateKey`.* A repo defines `class DuplicateKey(Exception)` and catches
+`psycopg.errors.UniqueViolation` in the functions that can hit a unique
+index. If `exc.diag.constraint_name` is the feature's own index (for
+collections, `collections_name_lower`), it raises `DuplicateKey from exc`;
+any other unique violation propagates unchanged, so an unrelated constraint
+is never reported as a duplicate name. The service catches `DuplicateKey` and
+raises the `Conflict` subtype. An update that matches no row also yields
+nothing, so a `None` return cannot signal a duplicate.
+
+*Tests.* The repo's SQL is covered by the Postgres-backed API tests. The
+service is covered without Postgres by replacing its module attribute:
+`monkeypatch.setattr(service, "repo", FakeRepo())` with a dummy connection.
+The fake only checks the service's rules.
+
+*Autocommit.* Connections are autocommit, so each statement commits alone and
+services open no transactions yet. Once a service opens `conn.transaction()`,
+a caught `UniqueViolation` inside it aborts the transaction, so that first
+change must use a savepoint or check before inserting.
 
 **Errors are raised by services and mapped once.** Services raise
 `core.errors` types (`NotFound`, `Conflict`, `InvalidInput`, `Unsupported`)
