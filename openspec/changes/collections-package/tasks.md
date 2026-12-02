@@ -4,7 +4,7 @@
 
 ## 2. Repo and service
 
-- [ ] 2.1 `features/collections/repo.py`: today's SQL, one function per query, dataclass rows, `DuplicateKey` raised only for `collections_name_lower` violations. Covered by the existing Postgres-backed tests plus one asserting an unrelated unique violation is not translated.
+- [x] 2.1 `features/collections/repo.py`: today's SQL, one function per query, dataclass rows, `DuplicateKey` raised only for `collections_name_lower` violations. Covered by the existing Postgres-backed tests plus one asserting an unrelated unique violation is not translated.
 - [ ] 2.2 `features/collections/service.py`: name rules, `InvalidName` / `DuplicateName` (same bases and default message), `NotFound` with "Collection not found" and "Not found", `resolve_scope`, `of_documents`, `exists`. Unit tests with a fake `repo` module and no Postgres.
 
 ## 3. Wiring
