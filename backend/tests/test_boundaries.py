@@ -6,19 +6,6 @@ from pathlib import Path
 
 BACKEND = Path(__file__).parents[1]
 PKG = BACKEND / "src" / "plumbline"
-CONFIG_READERS = {
-    "config.py",
-    "core/settings.py",
-    "models.py",
-    "model_status.py",
-    "db.py",
-    "api/app.py",
-    "api/deps.py",
-    "features/system/routes.py",
-    "features/quality/routes.py",
-    "features/documents/routes.py",
-    "evals/runner.py",
-}
 
 
 def _imports(path: Path) -> set[str]:
@@ -43,15 +30,32 @@ def test_builtin_connectors_use_only_the_public_contract():
         assert internal <= {"plumbline.connectors.contract"}, path.name
 
 
-def test_only_config_owners_read_the_environment():
+def _reads_environment(tree: ast.AST) -> bool:
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "os"
+            and node.attr in {"environ", "getenv"}
+        ):
+            return True
+        if (
+            isinstance(node, ast.ImportFrom)
+            and node.module == "os"
+            and {a.name for a in node.names} & {"environ", "getenv"}
+        ):
+            return True
+    return False
+
+
+def test_only_core_settings_reads_the_environment():
     readers = {
         p.relative_to(PKG).as_posix()
         for p in PKG.rglob("*.py")
-        if "os.environ" in p.read_text(encoding="utf-8")
-        or "os.getenv" in p.read_text(encoding="utf-8")
+        if _reads_environment(ast.parse(p.read_text(encoding="utf-8")))
     }
 
-    assert readers <= CONFIG_READERS, readers - CONFIG_READERS
+    assert readers == {"core/settings.py"}, readers
 
 
 def test_core_imports_no_io_or_other_plumbline_package():
