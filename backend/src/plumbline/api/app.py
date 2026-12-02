@@ -6,12 +6,20 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Response, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    FastAPI,
+    Form,
+    HTTPException,
+    Response,
+    UploadFile,
+)
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
-from plumbline import collections, conversations, model_status, unanswered
+from plumbline import collections, unanswered
 from plumbline.api.deps import (
     Conn,
     get_connectors,
@@ -24,59 +32,18 @@ from plumbline.api.deps import (
 from plumbline.api.errors import register
 from plumbline.config import check_legacy_env
 from plumbline.connectors import FileConnector, ParseError
-from plumbline.feedback import FeedbackRequest, save_feedback
+from plumbline.features.conversations import routes as conversations_routes
+from plumbline.features.feedback import routes as feedback
+from plumbline.features.quality import routes as quality
+from plumbline.features.system import routes as system
 from plumbline.graph import DEFAULT_THRESHOLD, build_graph
 from plumbline.ingestion import UnsupportedFileType, delete_document, ingest
-from plumbline.quality import load_quality
 
-check_legacy_env()
-app = FastAPI(title="Plumbline")
-register(app)
 log = logging.getLogger(__name__)
+router = APIRouter()  # remaining routes; moved to features/*/routes.py in 2.3
 
 
-@app.get("/health")
-def health() -> dict[str, str | None]:
-    return {"status": "ok", "chat_model": os.environ.get("PLUMBLINE_LLM") or None}
-
-
-@app.get("/models/chat/status")
-def chat_model_status(refresh: bool = False) -> dict[str, str | None]:
-    return model_status.chat_status(refresh)
-
-
-@app.get("/quality")
-def quality() -> dict:
-    default = Path(__file__).parents[3].parent / "evals/reports/latest.summary.json"
-    path = os.environ.get("PLUMBLINE_EVAL_SUMMARY", default)
-    return load_quality(
-        Path(path),
-        {
-            "llm": os.environ.get("PLUMBLINE_LLM", ""),
-            "embeddings": os.environ.get("PLUMBLINE_EMBEDDINGS", ""),
-            "threshold": os.environ.get(
-                "PLUMBLINE_ABSTAIN_THRESHOLD", DEFAULT_THRESHOLD
-            ),
-        },
-    )
-
-
-@app.get("/connectors")
-def connectors(
-    connectors: Annotated[dict[str, FileConnector], Depends(get_connectors)],
-) -> list[dict]:
-    return [
-        {
-            "name": c.name,
-            "extensions": list(c.extensions),
-            "contract_version": c.contract_version,
-            "builtin": type(c).__module__.startswith("plumbline.connectors.builtin."),
-        }
-        for c in sorted(connectors.values(), key=lambda c: c.name)
-    ]
-
-
-@app.post("/documents", status_code=201)
+@router.post("/documents", status_code=201)
 def upload_document(
     file: UploadFile,
     response: Response,
@@ -95,7 +62,7 @@ def upload_document(
     return asdict(result)
 
 
-@app.post("/documents/samples")
+@router.post("/documents/samples")
 def index_samples(
     conn: Conn,
     connectors: Annotated[dict[str, FileConnector], Depends(get_connectors)],
@@ -116,7 +83,7 @@ def index_samples(
     return {"indexed": indexed, "failed": failed}
 
 
-@app.get("/documents")
+@router.get("/documents")
 def list_documents(conn: Conn) -> list[dict]:
     rows = conn.execute(
         "SELECT public_id, title, connector, created_at FROM documents"
@@ -135,7 +102,7 @@ def list_documents(conn: Conn) -> list[dict]:
     ]
 
 
-@app.delete("/documents/{document_id}", status_code=204)
+@router.delete("/documents/{document_id}", status_code=204)
 def remove_document(document_id: str, conn: Conn) -> Response:
     if not delete_document(conn, document_id):
         raise HTTPException(404, "Document not found")
@@ -172,7 +139,7 @@ def _sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
-@app.post("/chat")
+@router.post("/chat")
 def chat(
     request: ChatRequest,
     retriever: Annotated[object, Depends(get_retriever)],
@@ -234,30 +201,21 @@ def chat(
     return StreamingResponse(iter(events), media_type="text/event-stream")
 
 
-class RenameRequest(BaseModel):
-    title: str
-
-
-@app.get("/conversations")
-def list_conversations(conn: Conn) -> list[dict]:
-    return conversations.list_all(conn)
-
-
 class CollectionRequest(BaseModel):
     name: str
 
 
-@app.get("/collections")
+@router.get("/collections")
 def list_collections(conn: Conn) -> list[dict]:
     return collections.list_all(conn)
 
 
-@app.post("/collections", status_code=201)
+@router.post("/collections", status_code=201)
 def create_collection(request: CollectionRequest, conn: Conn) -> dict:
     return collections.create(conn, request.name)
 
 
-@app.patch("/collections/{collection_id}")
+@router.patch("/collections/{collection_id}")
 def rename_collection(
     collection_id: str, request: CollectionRequest, conn: Conn
 ) -> dict:
@@ -267,21 +225,21 @@ def rename_collection(
     return renamed
 
 
-@app.delete("/collections/{collection_id}", status_code=204)
+@router.delete("/collections/{collection_id}", status_code=204)
 def delete_collection(collection_id: str, conn: Conn) -> Response:
     if not collections.delete(conn, collection_id):
         raise HTTPException(404, "Collection not found")
     return Response(status_code=204)
 
 
-@app.put("/collections/{collection_id}/documents/{document_id}", status_code=204)
+@router.put("/collections/{collection_id}/documents/{document_id}", status_code=204)
 def add_to_collection(collection_id: str, document_id: str, conn: Conn) -> Response:
     if not collections.add_document(conn, collection_id, document_id):
         raise HTTPException(404, "Not found")
     return Response(status_code=204)
 
 
-@app.delete("/collections/{collection_id}/documents/{document_id}", status_code=204)
+@router.delete("/collections/{collection_id}/documents/{document_id}", status_code=204)
 def remove_from_collection(
     collection_id: str, document_id: str, conn: Conn
 ) -> Response:
@@ -290,7 +248,7 @@ def remove_from_collection(
     return Response(status_code=204)
 
 
-@app.get("/unanswered")
+@router.get("/unanswered")
 def list_unanswered(
     conn: Conn, days: int | None = None, dismissed: bool = False
 ) -> dict:
@@ -299,7 +257,7 @@ def list_unanswered(
     return unanswered.list_groups(conn, days, dismissed)
 
 
-@app.post("/unanswered/{unanswered_id}/dismiss", status_code=204)
+@router.post("/unanswered/{unanswered_id}/dismiss", status_code=204)
 def dismiss_unanswered(
     unanswered_id: str, conn: Conn, request: unanswered.DismissRequest | None = None
 ) -> Response:
@@ -311,14 +269,14 @@ def dismiss_unanswered(
     return Response(status_code=204)
 
 
-@app.post("/unanswered/{unanswered_id}/restore", status_code=204)
+@router.post("/unanswered/{unanswered_id}/restore", status_code=204)
 def restore_unanswered(unanswered_id: str, conn: Conn) -> Response:
     if not unanswered.restore(conn, unanswered_id):
         raise HTTPException(404, "Not found")
     return Response(status_code=204)
 
 
-@app.post("/unanswered/{unanswered_id}/recheck")
+@router.post("/unanswered/{unanswered_id}/recheck")
 def recheck_unanswered(
     unanswered_id: str,
     conn: Conn,
@@ -335,45 +293,29 @@ def recheck_unanswered(
     return result
 
 
-@app.get("/conversations/{conversation_id}")
-def get_conversation(conversation_id: str, conn: Conn) -> dict:
-    conversation = conversations.get(conn, conversation_id)
-    if conversation is None:
-        raise HTTPException(404, "Conversation not found")
-    return conversation
+def create_app() -> FastAPI:
+    check_legacy_env()
+    app = FastAPI(title="Plumbline")
+    register(app)
+    for r in (
+        system.router,
+        quality.router,
+        feedback.router,
+        conversations_routes.router,
+        router,
+    ):
+        app.include_router(r)
+    # Production image: serve the built UI on the same origin. Mounted last so API routes win.
+    _ui_dir = os.environ.get("PLUMBLINE_UI_DIR")
+    if _ui_dir and os.path.isdir(_ui_dir):
+        # Client-side pages live under /app/, so a shared link loads the SPA. Only this
+        # prefix falls back to index.html; mistyped API paths still 404.
+        @app.get("/app/{path:path}", include_in_schema=False)
+        def spa(path: str) -> FileResponse:
+            return FileResponse(Path(_ui_dir) / "index.html")
+
+        app.mount("/", StaticFiles(directory=_ui_dir, html=True), name="ui")
+    return app
 
 
-@app.patch("/conversations/{conversation_id}")
-def rename_conversation(
-    conversation_id: str, request: RenameRequest, conn: Conn
-) -> dict:
-    renamed = conversations.rename(conn, conversation_id, request.title)
-    if renamed is None:
-        raise HTTPException(404, "Conversation not found")
-    return renamed
-
-
-@app.delete("/conversations/{conversation_id}", status_code=204)
-def delete_conversation(conversation_id: str, conn: Conn) -> Response:
-    if not conversations.delete(conn, conversation_id):
-        raise HTTPException(404, "Conversation not found")
-    return Response(status_code=204)
-
-
-@app.post("/feedback", status_code=204)
-def post_feedback(request: FeedbackRequest, conn: Conn) -> Response:
-    if not save_feedback(conn, request):
-        raise HTTPException(404, "Answer not found")
-    return Response(status_code=204)
-
-
-# Production image: serve the built UI on the same origin. Mounted last so API routes win.
-_ui_dir = os.environ.get("PLUMBLINE_UI_DIR")
-if _ui_dir and os.path.isdir(_ui_dir):
-    # Client-side pages live under /app/, so a shared link loads the SPA. Only this
-    # prefix falls back to index.html; mistyped API paths still 404.
-    @app.get("/app/{path:path}", include_in_schema=False)
-    def spa(path: str) -> FileResponse:
-        return FileResponse(Path(_ui_dir) / "index.html")
-
-    app.mount("/", StaticFiles(directory=_ui_dir, html=True), name="ui")
+app = create_app()
