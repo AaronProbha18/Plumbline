@@ -48,7 +48,7 @@ layer.
 | File | Holds | May import | Must not import |
 | --- | --- | --- | --- |
 | `routes.py` | an `APIRouter`; validates input, calls the service, returns schemas | `fastapi`, its own `service` and `schemas`, `api.deps` | `psycopg`, any `repo.py` |
-| `service.py` | the rules; owns transactions; raises `core.errors` | its own `repo`, other features' `service`, `answering`, `ingest`, `core` | `fastapi`, `api`, `infra` |
+| `service.py` | the rules; owns transactions; raises `core.errors` | its own `repo`, other features' `service`, `answering`, `ingest`, `core`, `psycopg` (type hints only) | `fastapi`, `api`, `infra` |
 | `repo.py` | plain SQL, one function per query; takes a connection; returns dataclasses with internal ids | `psycopg`, `core` | anything else in `plumbline` |
 | `schemas.py` | Pydantic request and response models, public ids only | `pydantic`, `core` | `psycopg`, `repo` |
 
@@ -60,8 +60,8 @@ Remove this paragraph when #109 closes.
 A feature never imports another feature's `repo.py`. When it needs another
 feature, it calls that feature's service.
 
-**Anatomy of a feature package.** Written down by the first feature
-package, `features/collections/`, so the others follow it.
+**Anatomy of a feature package.** The first feature package,
+`features/collections/`, sets the pattern the others follow.
 
 - `routes.py` has one function per route. It calls the service and returns
   its result. It has no `try`/`except` and raises no `HTTPException`; a
@@ -81,8 +81,8 @@ index. If `exc.diag.constraint_name` is the feature's own index (for
 collections, `collections_name_lower`), it raises `DuplicateKey from exc`;
 any other unique violation propagates unchanged, so an unrelated constraint
 is never reported as a duplicate name. The service catches `DuplicateKey` and
-raises the `Conflict` subtype. Returning `None` instead is not enough: an
-update that matches no row also yields nothing.
+raises the `Conflict` subtype. An update that matches no row also yields
+nothing, so a `None` return cannot signal a duplicate.
 
 *Tests.* The repo's SQL is covered by the Postgres-backed API tests. The
 service is covered without Postgres by replacing its module attribute:
