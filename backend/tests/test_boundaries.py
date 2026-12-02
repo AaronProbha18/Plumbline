@@ -1,6 +1,7 @@
 """Enforce the boundary rules in docs/architecture/overview.md."""
 
 import ast
+import re
 from pathlib import Path
 
 BACKEND = Path(__file__).parents[1]
@@ -11,6 +12,10 @@ CONFIG_READERS = {
     "model_status.py",
     "db.py",
     "api/app.py",
+    "api/deps.py",
+    "features/system/routes.py",
+    "features/quality/routes.py",
+    "features/documents/routes.py",
     "evals/runner.py",
 }
 
@@ -60,7 +65,6 @@ _CORE_ERRORS = {"PlumblineError", "NotFound", "Conflict", "InvalidInput", "Unsup
 
 
 def test_app_maps_no_core_error_by_hand():
-    tree = ast.parse((PKG / "api" / "app.py").read_text(encoding="utf-8"))
     mapped = {"ParseError"}
     for path in PKG.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -69,12 +73,92 @@ def test_app_maps_no_core_error_by_hand():
             ):
                 mapped.add(node.name)
     mapped |= _CORE_ERRORS
-    for fn in tree.body:
-        if isinstance(fn, ast.FunctionDef) and fn.name != "index_samples":
-            for node in ast.walk(fn):
-                if isinstance(node, ast.ExceptHandler) and node.type:
-                    named = {
-                        getattr(n, "id", getattr(n, "attr", ""))
-                        for n in ast.walk(node.type)
-                    }
-                    assert not named & mapped, fn.name
+    files = [PKG / "api" / "app.py", *PKG.glob("features/*/routes.py")]
+    assert len(files) > 1, "no routes files found"
+    for path in files:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in tree.body:
+            if isinstance(fn, ast.FunctionDef) and fn.name != "index_samples":
+                for node in ast.walk(fn):
+                    if isinstance(node, ast.ExceptHandler) and node.type:
+                        named = {
+                            getattr(n, "id", getattr(n, "attr", ""))
+                            for n in ast.walk(node.type)
+                        }
+                        assert not named & mapped, f"{path.name}: {fn.name}"
+
+
+# Routes may import fastapi, their own service and schemas, and api.deps (ADR 0005).
+# Until a feature's service exists, its routes call the flat module below; each entry
+# names the issue that removes it. The check fails on a stale entry or a missing "#N".
+LEGACY_ROUTE_IMPORTS = {
+    "features/chat/routes.py": {("plumbline.graph", "#98")},
+    "features/collections/routes.py": {("plumbline.collections", "#92")},
+    "features/conversations/routes.py": {("plumbline.conversations", "#93")},
+    "features/documents/routes.py": {
+        ("plumbline.collections", "#96"),
+        ("plumbline.connectors", "#96"),
+        ("plumbline.ingestion", "#96"),
+    },
+    "features/feedback/routes.py": {("plumbline.feedback", "#95")},
+    "features/quality/routes.py": {
+        ("plumbline.connectors", "#97"),
+        ("plumbline.graph", "#97"),
+        ("plumbline.quality", "#97"),
+    },
+    "features/system/routes.py": {("plumbline.model_status", "#102")},
+    "features/unanswered/routes.py": {("plumbline.unanswered", "#94")},
+}
+
+
+def _internal_imports(path: Path) -> set[str]:
+    """Dotted plumbline modules (and psycopg) a file imports, `from plumbline import x` as plumbline.x."""
+    names = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names.update(a.name for a in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            if node.module == "plumbline":
+                names.update(f"plumbline.{a.name}" for a in node.names)
+            else:
+                names.add(node.module)
+    return {n for n in names if n.split(".")[0] in {"plumbline", "psycopg"}}
+
+
+def _route_files():
+    return {p.relative_to(PKG).as_posix(): p for p in PKG.glob("features/*/routes.py")}
+
+
+def test_routes_import_only_what_adr_0005_allows():
+    for rel, path in _route_files().items():
+        feature = rel.split("/")[1]
+        allowed = {f"plumbline.features.{feature}.{m}" for m in ("service", "schemas")}
+        allowed.add("plumbline.api.deps")
+        legacy = {m for m, _ in LEGACY_ROUTE_IMPORTS.get(rel, set())}
+        unlisted = _internal_imports(path) - allowed - legacy
+        assert not unlisted, f"{rel} imports {sorted(unlisted)}"
+
+
+def test_legacy_route_imports_have_no_stale_entry():
+    files = _route_files()
+    for rel, entries in LEGACY_ROUTE_IMPORTS.items():
+        assert rel in files, f"{rel} does not exist"
+        stale = {m for m, _ in entries} - _internal_imports(files[rel])
+        assert not stale, f"{rel} no longer imports {sorted(stale)}"
+
+
+def test_legacy_route_imports_name_an_issue():
+    for rel, entries in LEGACY_ROUTE_IMPORTS.items():
+        for module, issue in entries:
+            assert re.fullmatch(r"#\d+", issue), f"{rel}: {module} has no #<number>"
+
+
+def test_app_py_defines_no_route_handler():
+    tree = ast.parse((PKG / "api" / "app.py").read_text(encoding="utf-8"))
+    decorated = {
+        n.name
+        for n in ast.walk(tree)
+        if isinstance(n, ast.FunctionDef) and n.decorator_list
+    }
+    # `spa` is the UI fallback, not a feature route.
+    assert decorated <= {"spa"}, decorated

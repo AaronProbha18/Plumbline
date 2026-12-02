@@ -2,7 +2,8 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from plumbline.api.app import app, get_conn, get_llm, get_retriever
+from plumbline.api.app import app
+from plumbline.api.deps import get_conn, get_llm, get_retriever
 from plumbline.feedback import FeedbackRequest, record_answer, save_feedback
 
 pytestmark = pytest.mark.db

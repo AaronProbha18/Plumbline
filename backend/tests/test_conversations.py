@@ -2,7 +2,7 @@ import psycopg
 import pytest
 
 from plumbline import conversations
-from plumbline.api.app import Recorder
+from plumbline.api.deps import Recorder
 from plumbline.feedback import record_answer
 
 pytestmark = pytest.mark.db

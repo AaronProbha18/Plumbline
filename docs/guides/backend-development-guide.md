@@ -30,9 +30,18 @@ Logic lives in `ingestion.py`, `retrieval.py`, `graph.py` and so on, where it
 can be tested without HTTP.
 
 ```python
-# ✅ api/app.py: the route calls the module; no try/except for mapped errors
+# ✅ features/documents/routes.py: the route calls the module; no try/except for mapped errors
     result = ingest(conn, file.file.read(), file.filename or "", connectors, embeddings)
 ```
+
+To add a route: put it in `features/<name>/routes.py` on that file's
+`router`, import providers from `api/deps.py`, and (for a new feature)
+include the router in `create_app()` in `api/app.py`. A routes file imports
+only `fastapi`, its own `service` and `schemas`, and `api.deps`; a flat
+module not yet behind a service goes in `LEGACY_ROUTE_IMPORTS` in
+`tests/test_boundaries.py` with the `#<issue>` that removes it. Keep the
+OpenAPI fixture (`tests/fixtures/openapi.json`) in step when the contract
+changes on purpose.
 
 **1.2 Two composition roots.** Only `api/app.py` and `evals/runner.py`
 wire together the database, models, connectors and graph. Every other
@@ -42,7 +51,7 @@ module receives what it needs as arguments.
 *function* and an LLM, so its tests need no database and no model:
 
 ```python
-# ✅ api/app.py
+# ✅ api/deps.py
 def get_retriever(conn: Conn, embeddings: Annotated[object, Depends(get_embeddings)]):
     return lambda question, top_k: retrieve(conn, embeddings, question, top_k)
 ```
@@ -194,7 +203,7 @@ except Exception:
 exception and sends the client only a fixed message:
 
 ```python
-# ✅ api/app.py
+# ✅ features/chat/routes.py
     except Exception:
         log.exception("answer generation failed")
         events = [_sse("error", {"message": "answer generation failed"})]
