@@ -14,6 +14,7 @@ from plumbline.features.collections import routes as collections
 from plumbline.features.conversations import routes as conversations
 from plumbline.features.documents import routes as documents
 from plumbline.features.feedback import routes as feedback
+from plumbline.features.jobs import routes as jobs
 from plumbline.features.quality import routes as quality
 from plumbline.features.system import routes as system
 from plumbline.features.unanswered import routes as unanswered
@@ -74,6 +75,7 @@ def create_app() -> FastAPI:
         collections,
         unanswered,
         feedback,
+        jobs,
     ):
         app.include_router(feature.router)
     # Production image: serve the built UI on the same origin. Mounted last so API routes win.
