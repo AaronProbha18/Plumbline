@@ -5,7 +5,7 @@
 
 ## 2. Wiring
 
-- [ ] 2.1 Routes call the service only; connectors annotated `dict[str, Any]`; delete `plumbline/quality.py`. Full suite, `test_connectors_api.py` and the OpenAPI fixture pass unchanged.
+- [x] 2.1 Routes call the service only; connectors annotated `dict[str, Any]`; delete `plumbline/quality.py`. Full suite, `test_connectors_api.py` and the OpenAPI fixture pass unchanged.
 - [ ] 2.2 `test_boundaries.py`: drop both quality route entries; add `quality` to `FEATURE_PACKAGES`; the repo rule skips a missing `repo.py`; a feature without `repo.py` may not import `psycopg` in `service.py`. Show each failure once with a deliberate bad import, including `import psycopg` in `features/quality/service.py`.
 
 ## 3. Docs
