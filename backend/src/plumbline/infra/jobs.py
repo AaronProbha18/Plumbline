@@ -1,0 +1,120 @@
+"""Background jobs: rows in `jobs`, run one at a time by a worker thread in this process."""
+
+import logging
+import threading
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+
+from psycopg import Connection
+from psycopg.types.json import Jsonb
+from psycopg_pool import ConnectionPool
+
+from plumbline.core.ids import new_public_id
+
+log = logging.getLogger(__name__)
+
+Progress = Callable[[int, int], None]
+Handler = Callable[[Connection, dict, Progress], dict]
+
+# The only texts a job's `error` ever holds; exception text can carry paths.
+FAILED = "job failed"
+INTERRUPTED = "interrupted by restart"
+
+_ACTIVE = "state IN ('queued', 'running')"
+_PUBLIC = (
+    "kind", "state", "done", "total", "result", "error",
+    "created_at", "started_at", "finished_at",
+)  # fmt: skip
+
+
+class _Stopping(Exception):
+    """Raised inside a handler's progress call once the runner is shutting down."""
+
+
+class InProcessJobRunner:
+    """Implements `core.protocols.JobRunner`. One API process only: `recover_interrupted`
+    fails every active job, so it must not run next to another process's live job."""
+
+    def __init__(self, pool: ConnectionPool, handlers: dict[str, Handler]):
+        self._pool = pool
+        self._handlers = handlers
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="job")
+        self._stopping = threading.Event()
+
+    def submit(self, kind: str, payload: dict) -> tuple[str, bool]:
+        with self._pool.connection() as conn:
+            while True:
+                row = conn.execute(
+                    "INSERT INTO jobs (public_id, kind, payload) VALUES (%s, %s, %s)"
+                    f" ON CONFLICT (kind) WHERE {_ACTIVE} DO NOTHING RETURNING public_id",
+                    (new_public_id("job"), kind, Jsonb(payload)),
+                ).fetchone()
+                if row:
+                    self._executor.submit(self._run, row[0])
+                    return row[0], True
+                row = conn.execute(
+                    f"SELECT public_id FROM jobs WHERE kind = %s AND {_ACTIVE}", (kind,)
+                ).fetchone()
+                if row:
+                    return row[0], False
+                # The active job finished between the two statements: insert again.
+
+    def status(self, job_id: str) -> dict | None:
+        with self._pool.connection() as conn:
+            row = conn.execute(
+                f"SELECT public_id, {', '.join(_PUBLIC)} FROM jobs WHERE public_id = %s",
+                (job_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return dict(zip(("id", *_PUBLIC), row, strict=True))
+
+    def recover_interrupted(self) -> None:
+        with self._pool.connection() as conn:
+            conn.execute(
+                "UPDATE jobs SET state = 'failed', error = %s, finished_at = now(),"
+                f" updated_at = now() WHERE {_ACTIVE}",
+                (INTERRUPTED,),
+            )
+
+    def shutdown(self) -> None:
+        """Stop the worker without waiting for a long job: the job stops at its next
+        progress call and stays `running`, so the next start marks it failed."""
+        self._stopping.set()
+        self._executor.shutdown(wait=False, cancel_futures=True)
+
+    def _run(self, job_id: str) -> None:
+        with self._pool.connection() as conn:
+            row = conn.execute(
+                "UPDATE jobs SET state = 'running', started_at = now(), updated_at = now()"
+                " WHERE public_id = %s RETURNING kind, payload",
+                (job_id,),
+            ).fetchone()
+            kind, payload = row
+
+            def progress(done: int, total: int) -> None:
+                if self._stopping.is_set():
+                    raise _Stopping
+                conn.execute(
+                    "UPDATE jobs SET done = %s, total = %s, updated_at = now()"
+                    " WHERE public_id = %s",
+                    (done, total, job_id),
+                )
+
+            try:
+                result = self._handlers[kind](conn, payload, progress)
+            except _Stopping:
+                return
+            except Exception:
+                log.exception("job %s (%s) failed", job_id, kind)
+                self._finish(conn, job_id, "failed", None, FAILED)
+            else:
+                self._finish(conn, job_id, "succeeded", result, None)
+
+    @staticmethod
+    def _finish(conn: Connection, job_id: str, state: str, result, error) -> None:
+        conn.execute(
+            "UPDATE jobs SET state = %s, result = %s, error = %s, finished_at = now(),"
+            " updated_at = now() WHERE public_id = %s",
+            (state, None if result is None else Jsonb(result), error, job_id),
+        )
