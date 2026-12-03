@@ -47,7 +47,7 @@ def test_parse_error_422(client):
     r = client.post("/documents", files={"file": ("bad.pdf", b"not a pdf")})
 
     assert r.status_code == 422
-    assert r.json() == {"detail": "unreadable PDF: Stream has ended unexpectedly"}
+    assert r.json() == {"detail": "unreadable PDF"}
     _no_internals(r.text)
 
 
