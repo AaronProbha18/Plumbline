@@ -1,6 +1,6 @@
 ## Context
 
-`api/deps.get_conn(settings)` yields `psycopg.connect(settings.database_url, autocommit=True, connect_timeout=5)` per request. `create_app()` has no lifespan; `infra/` does not exist. Every API test that touches the database overrides `get_conn` and builds `TestClient(app)` without `with`, so the lifespan never runs in the existing suite. Production runs `fastapi run src/plumbline/api/app.py`, which runs the lifespan.
+`api/deps.get_conn(settings)` yields `psycopg.connect(settings.database_url, autocommit=True, connect_timeout=5)` per request. `create_app()` has no lifespan; `infra/` does not exist. Every API test that touches the database overrides `get_conn` and builds `TestClient(app)` without `with`, so the lifespan never runs in the existing suite. One exception: `tests/test_chat_api.py::test_invalid_request_422` overrides `get_retriever`, `get_scoper` and `get_llm` but not `get_recorder`, so FastAPI resolves `get_recorder` -> `get_conn` before returning the 422 and the test silently opens a real connection. Production runs `fastapi run src/plumbline/api/app.py`, which runs the lifespan.
 
 ## Decisions
 
@@ -24,7 +24,7 @@ def make_pool(settings: Settings) -> ConnectionPool:
     )
 ```
 
-- `create_app()` gains a lifespan: `pool = make_pool(settings)`, `pool.open(wait=False)`, `app.state.pool = pool`, `yield`, `pool.close()`. `open(wait=False)` keeps "the app starts while Postgres is down".
+- `create_app()` gains a lifespan: `pool = make_pool(settings)`, `pool.open(wait=False)`, `app.state.pool = pool`, `try: yield`, `finally: pool.close()`. `open(wait=False)` keeps "the app starts while Postgres is down".
 - `api/app.py` is a composition root, so it may import `infra` (ADR 0005). Nothing is opened at import time, so `app = create_app()` and the existing tests are unaffected.
 
 ### `get_conn` borrows (triage decisions 2, 3)
@@ -55,7 +55,7 @@ Each test builds its own app with `create_app()` and `DATABASE_URL` / pool setti
 - **Shutdown**: after the `with` block exits, `app.state.pool.closed` is true.
 - **Unavailable**: `DATABASE_URL` points at a closed local port; a request through `get_conn` returns 500 within about 6 s.
 - **Settings**: `from_env` rejects `min=0`, `min > max` and non-integers; the defaults are 1 and 5.
-- No existing test changes.
+- One existing test changes: `test_invalid_request_422` also overrides `get_recorder`, because a validation test must not need the database. No other existing test changes.
 
 ## Interfaces
 
