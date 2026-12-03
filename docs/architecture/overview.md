@@ -114,8 +114,8 @@ the steps above apply to each file. Unreadable or unsupported files go into
    must answer only from them and cite every claim. A reply of
    `NOT_IN_SOURCES`, or one with no valid citation, becomes an
    abstention.
-5. The result is recorded as one `answers` row (`features.feedback.service.record_answer`),
-   through the `Recorder` (`features/conversations/service.py`) that
+5. The result is recorded as one `answers` row
+   (`features.feedback.service.record_answer`), through the `Recorder` (`features/conversations/service.py`) that
    `get_recorder` builds. In one transaction it also
    creates the conversation, titled from the question, when the request
    named none, stores the answer's `conversation_id` and sets the
@@ -173,8 +173,8 @@ A conversation is a title plus the `answers` rows that point at it, in
 
 1. The UI shows thumbs up and down on a recorded answer (answers and
    abstentions alike); thumbs down can add a reason and comment.
-2. `features.feedback.service.save_feedback` upserts the one `feedback` row for that answer,
-   so a change replaces the earlier rating: **204**. An unknown `answer_id`
+2. `features.feedback.service.save_feedback` upserts the one `feedback` row for
+   that answer, so a change replaces the earlier rating: **204**. An unknown `answer_id`
    is **404**, an invalid body **422**.
 
 ### List unanswered questions: `GET /unanswered`
@@ -247,8 +247,8 @@ A conversation is a title plus the `answers` rows that point at it, in
 
 ### Review feedback: `plumbline-feedback-export`
 
-`features.feedback.service.export_candidates` turns every feedback row into a candidate in
-the `golden.yaml` shape and writes it to `evals/feedback/candidates.yaml`
+`features.feedback.service.export_candidates` turns every feedback row into a
+candidate in the `golden.yaml` shape and writes it to `evals/feedback/candidates.yaml`
 (git-ignored). A maintainer reviews it and copies entries into a golden set
 by hand; nothing is added automatically ([evals README](https://github.com/AaronProbha18/Plumbline/blob/main/evals/README.md#feedback-candidates)).
 

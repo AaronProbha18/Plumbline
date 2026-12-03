@@ -47,8 +47,8 @@ OpenAPI fixture (`tests/fixtures/openapi.json`) in step when the contract
 changes on purpose.
 
 **1.2 Composition roots.** Only `api/app.py`, `evals/runner.py` and a
-feature's `cli.py` (a command's entry point) wire together the database, models, connectors and graph. Every other
-module receives what it needs as arguments.
+feature's `cli.py` (a command's entry point) wire together the database,
+models, connectors and graph. Every other module receives what it needs as arguments.
 
 **1.3 Inject dependencies; don't import them.** The graph gets a retriever
 *function* and an LLM, so its tests need no database and no model:
@@ -135,8 +135,8 @@ for answers and abstentions, and is absent on the error path. An answer is
 recorded before it streams, by the `Recorder` (`features/conversations/service.py`)
 that `get_recorder` returns:
 in one transaction it creates the conversation when the request named none,
-inserts the answer (`features.feedback.service.record_answer`) and touches the conversation.
-If recording fails the client gets `error`, never an answer it cannot
+inserts the answer (`features.feedback.service.record_answer`) and touches the
+conversation. If recording fails the client gets `error`, never an answer it cannot
 rate, and no conversation is created. `/chat` still answers only the last
 message; a conversation groups answers and does not give the model history.
 

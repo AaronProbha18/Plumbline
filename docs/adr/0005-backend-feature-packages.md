@@ -41,8 +41,8 @@ for Scale" (outside the repo, so this ADR states every rule in full).
 | `infra/` | database, model factories, the pgvector retriever, job runner. Implements interfaces declared in `core`. | `core` |
 
 Only the composition roots (`api/app.py`, `evals/runner.py` and a feature's
-`features/<name>/cli.py`) import `infra/`. `connectors/` keeps its public contract (ADR 0001) and is not a
-layer.
+`features/<name>/cli.py`) import `infra/`. `connectors/` keeps its public
+contract (ADR 0001) and is not a layer.
 
 **Feature files.** Every feature package has the same four files.
 
