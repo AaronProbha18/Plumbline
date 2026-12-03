@@ -12,4 +12,4 @@
 
 ## 3. Docs
 
-- [ ] 3.1 ADR 0005: `Unavailable` → 503 in the error-map paragraph; a note that a feature repo may read other features' tables in read-only joins but never writes them. `docs/architecture/overview.md`: line 18 (diagram node `unanswered.py`) and line 47 (module table) point at `features/unanswered/`. Grep for any other reference to `plumbline/unanswered.py` or `plumbline.unanswered` and fix it.
+- [x] 3.1 ADR 0005: `Unavailable` → 503 in the error-map paragraph; a note that a feature repo may read other features' tables in read-only joins but never writes them. `docs/architecture/overview.md`: line 18 (diagram node `unanswered.py`) and line 47 (module table) point at `features/unanswered/`. Grep for any other reference to `plumbline/unanswered.py` or `plumbline.unanswered` and fix it.
