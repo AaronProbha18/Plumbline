@@ -7,7 +7,7 @@
 ## 2. API
 
 - [x] 2.1 Lifespan: build the runner after the pool with the `recheck_all` handler, `recover_interrupted` (logged and skipped if Postgres is down), `app.state.job_runner`; shut the runner down then close the pool in `finally`. `api/deps.get_job_runner`.
-- [ ] 2.2 `features/unanswered`: `recheck_all` (loops the existing `recheck`, failed ids, progress) and `start_recheck_all` (snapshot ids with the list's range rule and cap into `payload`); `POST /unanswered/recheck-all` 202/200. Unit tests with fake repo and graph; API tests for 202, then 200 with the same id while running.
+- [x] 2.2 `features/unanswered`: `recheck_all` (loops the existing `recheck`, failed ids, progress) and `start_recheck_all` (snapshot ids with the list's range rule and cap into `payload`); `POST /unanswered/recheck-all` 202/200. Unit tests with fake repo and graph; API tests for 202, then 200 with the same id while running.
 - [ ] 2.3 `features/jobs/` (routes, service, schemas; no `repo.py`): `GET /jobs/{job_id}`, `NotFound("Job not found")`. API tests: shape, unknown id 404 body, and `GET /health` and `GET /unanswered` respond while a job is held mid-run. `test_boundaries.py`: `jobs` in `FEATURE_PACKAGES`, and no file under `features/` imports `plumbline.infra` (shown failing once). The OpenAPI fixture gains the two new paths and nothing else changes.
 
 ## 3. UI

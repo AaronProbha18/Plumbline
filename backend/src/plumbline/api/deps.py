@@ -94,6 +94,9 @@ def get_job_runner(request: Request) -> JobRunner:
     return request.app.state.job_runner
 
 
+Runner = Annotated[JobRunner, Depends(get_job_runner)]
+
+
 def get_scoper(conn: Conn):
     return lambda public_ids: collections_service.resolve_scope(conn, public_ids)
 

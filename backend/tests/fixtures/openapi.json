@@ -197,6 +197,23 @@
         "title": "Message",
         "type": "object"
       },
+      "RecheckAllRequest": {
+        "properties": {
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          }
+        },
+        "title": "RecheckAllRequest",
+        "type": "object"
+      },
       "RenameRequest": {
         "properties": {
           "title": {
@@ -982,6 +999,46 @@
           }
         },
         "summary": "List Unanswered"
+      }
+    },
+    "/unanswered/recheck-all": {
+      "post": {
+        "operationId": "recheck_all_unanswered_unanswered_recheck_all_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecheckAllRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Recheck All Unanswered Unanswered Recheck All Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recheck All Unanswered"
       }
     },
     "/unanswered/{unanswered_id}/dismiss": {

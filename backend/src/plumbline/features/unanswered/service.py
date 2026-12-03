@@ -1,10 +1,12 @@
 """Questions the documents could not answer: listing, dismissing and the re-check."""
 
 import logging
+from collections.abc import Callable
 
 import psycopg
 
 from plumbline.core.errors import InvalidInput, NotFound, Unavailable
+from plumbline.core.protocols import JobRunner
 from plumbline.features.unanswered import repo
 from plumbline.features.unanswered.schemas import DismissRequest
 from plumbline.graph import build_graph
@@ -115,3 +117,44 @@ def recheck(
     if outcome is None:
         raise NotFound("Not found")
     return outcome
+
+
+def start_recheck_all(
+    conn: psycopg.Connection, runner: JobRunner, days: int | None
+) -> tuple[str, bool]:
+    """Submit a Re-check all job for the open groups the list shows now (same range,
+    at most `LIMIT`). Returns `(job_id, created)`; `created` is False when one is
+    already running. Raises InvalidDays."""
+    ids = [g["id"] for g in list_groups(conn, days)["items"]]
+    return runner.submit("recheck_all", {"days": days, "ids": ids})
+
+
+def recheck_all(
+    conn: psycopg.Connection,
+    payload: dict,
+    *,
+    retriever,
+    llm,
+    threshold: float,
+    progress: Callable[[int, int], None],
+) -> dict:
+    """The job: re-check each id of `payload["ids"]` in turn. A group dismissed since
+    the snapshot, or whose re-check fails, is counted in `failed` and the rest go on.
+    Returns `{"resolved", "still", "failed": [public ids]}`."""
+    ids = payload["ids"]
+    total = len(ids)
+    resolved = still = 0
+    failed = []
+    progress(0, total)
+    for done, public_id in enumerate(ids, 1):
+        try:
+            outcome = recheck(conn, public_id, retriever, llm, threshold)
+        except (NotFound, Unavailable):
+            failed.append(public_id)
+        else:
+            if outcome["resolved"]:
+                resolved += 1
+            else:
+                still += 1
+        progress(done, total)
+    return {"resolved": resolved, "still": still, "failed": failed}

@@ -5,11 +5,12 @@ from fastapi import APIRouter, Depends, Response
 from plumbline.api.deps import (
     Cfg,
     Conn,
+    Runner,
     get_llm,
     get_retriever,
 )
 from plumbline.features.unanswered import service
-from plumbline.features.unanswered.schemas import DismissRequest
+from plumbline.features.unanswered.schemas import DismissRequest, RecheckAllRequest
 
 router = APIRouter()
 
@@ -19,6 +20,19 @@ def list_unanswered(
     conn: Conn, days: int | None = None, dismissed: bool = False
 ) -> dict:
     return service.list_groups(conn, days, dismissed)
+
+
+@router.post("/unanswered/recheck-all", status_code=202)
+def recheck_all_unanswered(
+    request: RecheckAllRequest,
+    conn: Conn,
+    runner: Runner,
+    response: Response,
+) -> dict:
+    job_id, created = service.start_recheck_all(conn, runner, request.days)
+    if not created:
+        response.status_code = 200  # the running job, not a new one
+    return {"job_id": job_id}
 
 
 @router.post("/unanswered/{unanswered_id}/dismiss", status_code=204)

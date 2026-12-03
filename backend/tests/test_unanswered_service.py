@@ -257,3 +257,82 @@ def test_recheck_failing_lookup_is_unavailable(monkeypatch, graph):
 
     with pytest.raises(Unavailable, match="^Re-check failed$"):
         service.recheck(None, "uq_a", None, None, 0.3)
+
+
+class FakeRunner:
+    def __init__(self, created=True):
+        self.created, self.submitted = created, []
+
+    def submit(self, kind, payload):
+        self.submitted.append((kind, payload))
+        return "job_x", self.created
+
+
+def test_start_recheck_all_snapshots_the_listed_open_ids(use):
+    fake = use(list_rows=[_group(1), _group(2, dismissed=True), _group(3)])
+    runner = FakeRunner(created=False)
+
+    assert service.start_recheck_all(None, runner, 30) == ("job_x", False)
+
+    assert fake.calls == [("list_rows", 30)]
+    assert runner.submitted == [("recheck_all", {"days": 30, "ids": ["uq_1", "uq_3"]})]
+
+
+def test_start_recheck_all_caps_the_snapshot_at_the_list_limit(use):
+    use(list_rows=[_group(i) for i in range(service.LIMIT + 1)])
+    runner = FakeRunner()
+
+    service.start_recheck_all(None, runner, None)
+
+    assert len(runner.submitted[0][1]["ids"]) == service.LIMIT
+
+
+def test_start_recheck_all_rejects_invalid_days_and_submits_nothing(use):
+    use()
+    runner = FakeRunner()
+
+    with pytest.raises(service.InvalidDays):
+        service.start_recheck_all(None, runner, 5)
+
+    assert runner.submitted == []
+
+
+def test_recheck_all_counts_failed_ids_and_reports_progress(monkeypatch, graph):
+    class Repo(FakeRepo):
+        def find_open_key(
+            self, conn, public_id
+        ):  # uq_gone: dismissed since the snapshot
+            return None if public_id == "uq_gone" else "q?"
+
+    monkeypatch.setattr(service, "repo", Repo(latest_question="Q?"))
+    g = graph(CITED, REFUSED, CITED)
+    ticks = []
+
+    out = service.recheck_all(
+        None,
+        {"ids": ["uq_a", "uq_gone", "uq_b", "uq_c"]},
+        retriever=None,
+        llm=None,
+        threshold=0.3,
+        progress=lambda done, total: ticks.append((done, total)),
+    )
+
+    assert out == {"resolved": 2, "still": 1, "failed": ["uq_gone"]}
+    assert ticks == [(0, 4), (1, 4), (2, 4), (3, 4), (4, 4)]
+    assert len(g.questions) == 3
+
+
+def test_recheck_all_goes_on_after_a_failing_recheck(use, graph):
+    use(find_open_key="q?", latest_question="Q?")
+    graph(fail=True)
+
+    out = service.recheck_all(
+        None,
+        {"ids": ["uq_a", "uq_b"]},
+        retriever=None,
+        llm=None,
+        threshold=0.3,
+        progress=lambda done, total: None,
+    )
+
+    assert out == {"resolved": 0, "still": 0, "failed": ["uq_a", "uq_b"]}
