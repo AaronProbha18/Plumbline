@@ -110,8 +110,10 @@ it, so its insert joins `record_turn`'s instead of nesting a savepoint.
 **Chat and conversations.** `features/conversations/` owns the `conversations`
 table and the write of a turn (`record_turn`, with a thin `Recorder` that binds
 the connection and model ids). `features/chat/` runs the graph and returns the
-SSE stream's events. Chat calls only `features.conversations.service`; chat
-already cannot import the repo (`test_no_feature_imports_another_features_repo`).
+SSE stream's events. Chat records turns only through the conversations service's `Recorder`,
+which `api/deps` builds and passes in. The chat service imports no
+conversations module, and never its repo
+(`test_no_feature_imports_another_features_repo`).
 Values reach the service as arguments (`chat_model`, `embedding_model`,
 `threshold`), not as `Settings`. Chat's check for an unknown `conversation_id`
 raises `NotFound` in `features/chat/service.py`, and `record_turn` raises it too.
