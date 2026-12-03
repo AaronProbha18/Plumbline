@@ -186,7 +186,7 @@ def test_submit_fails_an_active_row_of_another_process(
     _wait(runner, job_id, "succeeded")
 
 
-def test_submit_returns_this_processs_active_job(make_runner):
+def test_submit_returns_the_active_job_of_this_process(make_runner):
     release = threading.Event()
     runner = make_runner(
         {"recheck_all": lambda conn, payload, progress: release.wait(5) and {}}
