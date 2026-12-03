@@ -5,7 +5,7 @@ from functools import cache
 from typing import Annotated
 
 import psycopg
-from fastapi import Depends
+from fastapi import Depends, Request
 
 from plumbline import models
 from plumbline.connectors import FileConnector
@@ -24,10 +24,9 @@ def get_settings() -> Settings:
 Cfg = Annotated[Settings, Depends(get_settings)]
 
 
-def get_conn(settings: Cfg) -> Iterator[psycopg.Connection]:
-    with psycopg.connect(
-        settings.database_url, autocommit=True, connect_timeout=5
-    ) as conn:
+def get_conn(request: Request) -> Iterator[psycopg.Connection]:
+    # Waits at most 5 s for a free connection, then raises PoolTimeout (a 500, as before).
+    with request.app.state.pool.connection(timeout=5) as conn:
         yield conn
 
 

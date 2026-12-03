@@ -161,10 +161,11 @@ def test_provider_error_sends_error_event(chat):
     "messages",
     [[], [{"role": "assistant", "content": "hi"}], [{"role": "user", "content": " "}]],
 )
-def test_invalid_request_422(messages):
+def test_invalid_request_422(messages, recorder):
     app.dependency_overrides[get_retriever] = lambda: lambda q, k: []
     app.dependency_overrides[get_scoper] = lambda: lambda ids: None
     app.dependency_overrides[get_llm] = RecordingLLM
+    app.dependency_overrides[get_recorder] = lambda: recorder
     try:
         r = TestClient(app).post("/chat", json={"messages": messages})
     finally:
