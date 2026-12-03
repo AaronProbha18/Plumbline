@@ -48,7 +48,7 @@ layer.
 | File | Holds | May import | Must not import |
 | --- | --- | --- | --- |
 | `routes.py` | an `APIRouter`; validates input, calls the service, returns schemas | `fastapi`, its own `service` and `schemas`, `api.deps` | `psycopg`, any `repo.py` |
-| `service.py` | the rules; owns transactions; raises `core.errors` | its own `repo`, other features' `service`, `answering`, `ingest`, `core`, `psycopg` (type hints only) | `fastapi`, `api`, `infra` |
+| `service.py` | the rules; owns transactions; raises `core.errors` | its own `repo` and `schemas`, other features' `service`, `answering`, `ingest`, `core`, `psycopg` (type hints only) | `fastapi`, `api`, `infra` |
 | `repo.py` | plain SQL, one function per query; takes a connection; returns dataclasses with internal ids | `psycopg`, `core` | anything else in `plumbline` |
 | `schemas.py` | Pydantic request and response models, public ids only | `pydantic`, `core` | `psycopg`, `repo` |
 
@@ -57,6 +57,8 @@ layer.
 dicts for response bodies. Request models in `schemas.py` are not excepted.
 Remove this paragraph when #109 closes.
 
+A feature repo may read another feature's tables in read-only joins but never
+writes them (`unanswered/repo.py` reads `answers`, `feedback` and `documents`).
 A feature never imports another feature's `repo.py`. When it needs another
 feature, it calls that feature's service.
 
@@ -110,9 +112,10 @@ Chat's own check for an unknown `conversation_id` stays in its route until #98
 moves it.
 
 **Errors are raised by services and mapped once.** Services raise
-`core.errors` types (`NotFound`, `Conflict`, `InvalidInput`, `Unsupported`)
-and never status codes. One handler table in `api/errors.py` maps them to
-responses. Routes carry no `try`/`except` for domain errors.
+`core.errors` types (`NotFound`, `Conflict`, `InvalidInput`, `Unsupported`,
+`Unavailable`) and never status codes. One handler table in `api/errors.py` maps them to
+responses (`Unavailable` is 503: a dependency outside the app failed). Routes
+carry no `try`/`except` for domain errors.
 
 **Settings are read once.** `core/settings.py` is the only reader of
 environment variables, apart from the migration environment. The
@@ -131,10 +134,11 @@ composition roots build one settings object and pass it down.
 
 **Enforcement.** `tests/test_boundaries.py` (or `import-linter`) checks
 the import tables above. Each migration PR updates it for the rules it
-introduces. A service may import only its own repo, other features' services,
+introduces. A service may import only its own repo and schemas, other features' services,
 `answering`, `ingest`, `core` and `psycopg`; a flat module it still needs is
 listed in `LEGACY_SERVICE_IMPORTS` in `tests/test_boundaries.py` (today
-`features/conversations/service.py` -> `plumbline.feedback`, #95), beside
+`features/conversations/service.py` -> `plumbline.feedback`, #95, and
+`features/unanswered/service.py` -> `plumbline.graph`, #99), beside
 `LEGACY_ROUTE_IMPORTS` for routes. Both lists follow the same three rules: an
 unlisted import fails, a stale entry fails (so removing the import forces
 removing the entry), and every entry names `#<issue>`.

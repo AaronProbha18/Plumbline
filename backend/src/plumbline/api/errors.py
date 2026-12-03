@@ -4,13 +4,20 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from plumbline.connectors import ParseError
-from plumbline.core.errors import Conflict, InvalidInput, NotFound, Unsupported
+from plumbline.core.errors import (
+    Conflict,
+    InvalidInput,
+    NotFound,
+    Unavailable,
+    Unsupported,
+)
 
 ERROR_STATUS: dict[type[Exception], int] = {
     InvalidInput: 422,
     Conflict: 409,
     Unsupported: 415,
     NotFound: 404,
+    Unavailable: 503,
     ParseError: 422,
 }
 

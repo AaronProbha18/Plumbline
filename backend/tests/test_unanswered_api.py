@@ -121,6 +121,12 @@ def test_invalid_days_is_422(client, days):
     assert client.get(f"/unanswered?days={days}").status_code == 422
 
 
+def test_days_5_names_the_allowed_values(client):
+    r = client.get("/unanswered?days=5")
+
+    assert (r.status_code, r.json()) == (422, {"detail": "days must be 7, 30 or 90"})
+
+
 def _uid(db, key):
     return db.execute(
         "SELECT public_id FROM unanswered_questions WHERE key = %s", (key,)
@@ -212,7 +218,7 @@ def recheck(client, db, monkeypatch):
     app.dependency_overrides[get_llm] = lambda: None
 
     def run(graph, uid):
-        monkeypatch.setattr("plumbline.unanswered.build_graph", graph)
+        monkeypatch.setattr("plumbline.features.unanswered.service.build_graph", graph)
         return client.post(f"/unanswered/{uid}/recheck")
 
     return run

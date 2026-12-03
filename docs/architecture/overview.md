@@ -15,7 +15,7 @@ flowchart LR
   API --> ING[ingestion.ingest]
   API --> G[graph.build_graph]
   API --> CONV[features/conversations: service -> repo] --> DB
-  API --> UNA[unanswered.py] --> DB
+  API --> UNA[features/unanswered: service -> repo] --> DB
   API --> COL[features/collections: service -> repo] --> DB
   ING --> C[connectors via entry points]
   ING --> DB[(Postgres + pgvector)]
@@ -44,7 +44,7 @@ goes:
 | the chat model's status (active or unavailable, with a fixed reason) | `backend/src/plumbline/model_status.py`, called by `GET /models/chat/status[?refresh=true]`. An `ollama:` model is looked up with `GET {base}/api/tags` (2 s timeout); any other provider gets one tiny prompt. The result is cached in memory for 30 s per process and `refresh=true` skips the cache. Reasons are fixed ("Model server not reachable", "Model not installed", "Model check failed", "No model configured"); no URL, key or exception text reaches the client. `GET /health` is unchanged and never calls the model |
 | the list of loaded connectors | `features/quality/routes.py` (`GET /connectors`, over the registry) |
 | saved conversations (list, open, rename, delete) | `backend/src/plumbline/features/conversations/`: `routes.py` calls `service.py` (title rules, not-found and invalid-title errors, and `record_turn`, one transaction that creates or resolves the conversation, calls `feedback.record_answer` and touches the conversation), which calls `repo.py` (SQL). `POST /chat` records through the `Recorder` that `get_recorder` in `api/deps.py` builds |
-| the unanswered list (refused and wrong-marked questions), dismiss and restore | `backend/src/plumbline/unanswered.py`, called by `GET /unanswered` and `POST /unanswered/{id}/dismiss`, `/restore` and `/recheck`; the Unanswered page and the sidebar count use them; `feedback.py` creates each question's row when it writes |
+| the unanswered list (refused and wrong-marked questions), dismiss and restore | `backend/src/plumbline/features/unanswered/`: `routes.py` calls `service.py` (days, reason and not-found rules, the re-check, `ensure_row`), which calls `repo.py` (SQL), for `GET /unanswered` and `POST /unanswered/{id}/dismiss`, `/restore` and `/recheck`; the Unanswered page and the sidebar count use them; `feedback.py` creates each question's row when it writes |
 | collections (create, rename, delete, membership) | `backend/src/plumbline/features/collections/`: `routes.py` calls `service.py` (name rules, not-found and duplicate errors), which calls `repo.py` (SQL). `POST /documents` and `GET /documents` call `service.py`, and `api/deps.py` calls its `resolve_scope` |
 | answer feedback and its export | `backend/src/plumbline/feedback.py` (`plumbline-feedback-export`) |
 | public ids (`new_public_id`) and the request error bases (`PlumblineError`, `NotFound`, `Conflict`, `InvalidInput`, `Unsupported`) | `backend/src/plumbline/core/` (`ids.py`, `errors.py`); the bottom layer ([ADR 0005](../adr/0005-backend-feature-packages.md)) |
@@ -182,7 +182,7 @@ A conversation is a title plus the `answers` rows that point at it, in
 1. `days` is 7, 30 or 90, or absent for all time; any other value is **422**.
    `dismissed` is `false` by default (dismissed groups are hidden) or `true`
    (only dismissed groups).
-2. `unanswered.list_groups` reads `answers LEFT JOIN feedback` for events that
+2. `service.list_groups` reads `answers LEFT JOIN feedback` for events that
    are a refusal (`abstained`) or a thumbs down, skipping refusals that had a
    scope (the answer may sit in a collection that was not searched; a thumbs
    down on a scoped answer still counts), keeps those created in the
@@ -229,7 +229,7 @@ A conversation is a title plus the `answers` rows that point at it, in
 
 ### Re-check a question: `POST /unanswered/{id}/recheck`
 
-1. `unanswered.recheck` takes the group's latest question text and runs it
+1. `service.recheck` takes the group's latest question text and runs it
    through `build_graph` with the chat's retriever and model, without the
    recorder: no answer, conversation or turn is written, so the ask count does
    not change. An unknown or dismissed id is **404** `Not found`.

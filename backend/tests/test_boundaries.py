@@ -49,7 +49,14 @@ def test_core_imports_no_io_or_other_plumbline_package():
             assert root != "plumbline" or module.startswith("plumbline.core"), path.name
 
 
-_CORE_ERRORS = {"PlumblineError", "NotFound", "Conflict", "InvalidInput", "Unsupported"}
+_CORE_ERRORS = {
+    "PlumblineError",
+    "NotFound",
+    "Conflict",
+    "InvalidInput",
+    "Unsupported",
+    "Unavailable",
+}
 
 
 def test_app_maps_no_core_error_by_hand():
@@ -92,7 +99,6 @@ LEGACY_ROUTE_IMPORTS = {
         ("plumbline.quality", "#97"),
     },
     "features/system/routes.py": {("plumbline.model_status", "#102")},
-    "features/unanswered/routes.py": {("plumbline.unanswered", "#94")},
 }
 
 
@@ -153,7 +159,7 @@ def test_app_py_defines_no_route_handler():
 
 # Per-file rules of ADR 0005 for features that have their service layer.
 # Each migration PR adds its feature here.
-FEATURE_PACKAGES = ["collections", "conversations"]
+FEATURE_PACKAGES = ["collections", "conversations", "unanswered"]
 
 
 # A service may import its own repo, other features' services, answering, ingest and
@@ -161,6 +167,7 @@ FEATURE_PACKAGES = ["collections", "conversations"]
 # issue that removes it. The check fails on a stale entry or a missing "#N".
 LEGACY_SERVICE_IMPORTS = {
     "features/conversations/service.py": {("plumbline.feedback", "#95")},
+    "features/unanswered/service.py": {("plumbline.graph", "#99")},
 }
 
 
@@ -197,6 +204,7 @@ def test_feature_service_imports_only_what_adr_0005_allows():
                     ("plumbline.core", "plumbline.answering", "plumbline.ingest")
                 )
                 or m == f"plumbline.features.{feature}.repo"
+                or m == f"plumbline.features.{feature}.schemas"
                 or re.fullmatch(r"plumbline\.features\.\w+\.service", m)
                 or m in legacy
             )
