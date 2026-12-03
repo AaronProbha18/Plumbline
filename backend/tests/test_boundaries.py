@@ -155,6 +155,7 @@ FEATURE_PACKAGES = [
     "unanswered",
     "documents",
     "quality",
+    "chat",
 ]
 
 
@@ -166,6 +167,7 @@ LEGACY_SERVICE_IMPORTS = {
         ("plumbline.ingestion", "#99"),
         ("plumbline.connectors", "#99"),
     },
+    "features/chat/service.py": {("plumbline.graph", "#99")},
     "features/unanswered/service.py": {("plumbline.graph", "#99")},
 }
 

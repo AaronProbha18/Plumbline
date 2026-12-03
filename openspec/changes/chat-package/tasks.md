@@ -6,7 +6,7 @@
 ## 2. Wiring
 
 - [x] 2.1 `routes.py`: one call to `service.answer`, `_sse` formatting, `StreamingResponse`; same dependencies, values passed in. Full suite, `test_chat_api.py` (unchanged) and the OpenAPI fixture pass.
-- [ ] 2.2 `test_boundaries.py`: remove `("plumbline.graph", "#98")` from the chat routes; add `"features/chat/service.py": {("plumbline.graph", "#99")}`; add `chat` to `FEATURE_PACKAGES`. Show each failure once with a deliberate bad import, including `import psycopg` in `features/chat/service.py`.
+- [x] 2.2 `test_boundaries.py`: remove `("plumbline.graph", "#98")` from the chat routes; add `"features/chat/service.py": {("plumbline.graph", "#99")}`; add `chat` to `FEATURE_PACKAGES`. Show each failure once with a deliberate bad import, including `import psycopg` in `features/chat/service.py`.
 
 ## 3. Docs
 
