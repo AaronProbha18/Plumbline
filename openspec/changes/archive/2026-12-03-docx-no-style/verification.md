@@ -46,6 +46,8 @@ N/A per eval-plan. The golden-corpus before/after comparison above replaces a fu
 
 - Reported by the reviewer: clean `main` (`067dd42`) passes all 55 test files (464 tests) after `npm ci` on Node 22.23.5. Node 24 could not be tried there (download blocked). CI (`.github/workflows/ci.yml`) runs `npm test` in `frontend/` on Node 24, so CI is the deciding check. Merge condition: the CI frontend job is green on this PR. If it fails the same way, it is a Node 24/vitest problem affecting every PR; open a separate issue.
 
+- Update: CI on PR #132 ran green, including the frontend job (`npm test`, Node 24). The local failure was this machine, not the change.
+
 ## Verdict
 
-FAIL. The frontend test run is a failed check (55/55 files fail to load). The backend checks and the change's own evidence all pass. This is an environment problem outside the diff; the verdict stands until the frontend suite runs green here or you tell me to accept it.
+FAIL (as run locally; see the CI update above). The frontend test run is a failed check (55/55 files fail to load). The backend checks and the change's own evidence all pass. This is an environment problem outside the diff; the verdict stands until the frontend suite runs green here or you tell me to accept it.
