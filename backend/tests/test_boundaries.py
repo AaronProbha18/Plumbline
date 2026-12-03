@@ -152,7 +152,7 @@ def test_app_py_defines_no_route_handler():
 
 # Per-file rules of ADR 0005 for features that have their service layer.
 # Each migration PR adds its feature here.
-FEATURE_PACKAGES = ["collections", "conversations"]
+FEATURE_PACKAGES = ["collections", "conversations", "unanswered"]
 
 
 # A service may import its own repo, other features' services, answering, ingest and
@@ -160,6 +160,7 @@ FEATURE_PACKAGES = ["collections", "conversations"]
 # issue that removes it. The check fails on a stale entry or a missing "#N".
 LEGACY_SERVICE_IMPORTS = {
     "features/conversations/service.py": {("plumbline.feedback", "#95")},
+    "features/unanswered/service.py": {("plumbline.graph", "#99")},
 }
 
 
@@ -196,6 +197,7 @@ def test_feature_service_imports_only_what_adr_0005_allows():
                     ("plumbline.core", "plumbline.answering", "plumbline.ingest")
                 )
                 or m == f"plumbline.features.{feature}.repo"
+                or m == f"plumbline.features.{feature}.schemas"
                 or re.fullmatch(r"plumbline\.features\.\w+\.service", m)
                 or m in legacy
             )

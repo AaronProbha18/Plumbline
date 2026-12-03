@@ -8,7 +8,7 @@
 ## 2. Wiring
 
 - [x] 2.1 Routes call the service only (no `try`, no `HTTPException`); `feedback.py` imports `ensure_row` from the service; delete `plumbline/unanswered.py`; tests switch imports (including the `monkeypatch.setattr("plumbline.unanswered.build_graph", ...)` path string in `test_unanswered_api.py`, now `plumbline.features.unanswered.service.build_graph`), and `test_unanswered.py` changes only the six assertions named in `design.md`. Add the exact body `{"detail": "days must be 7, 30 or 90"}` to `test_invalid_days_is_422` for `days=5`. Full suite and the OpenAPI fixture pass unchanged; `test_recheck_pipeline_failure_is_503_and_writes_nothing` passes unchanged.
-- [ ] 2.2 `test_boundaries.py`: drop the `features/unanswered/routes.py` routes entry, add `"features/unanswered/service.py": {("plumbline.graph", "#99")}` to `LEGACY_SERVICE_IMPORTS`, and add `unanswered` to `FEATURE_PACKAGES`. Show each failure once with a deliberate bad import.
+- [x] 2.2 `test_boundaries.py`: drop the `features/unanswered/routes.py` routes entry, add `"features/unanswered/service.py": {("plumbline.graph", "#99")}` to `LEGACY_SERVICE_IMPORTS`, and add `unanswered` to `FEATURE_PACKAGES`. Show each failure once with a deliberate bad import.
 
 ## 3. Docs
 
