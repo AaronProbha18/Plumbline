@@ -12,7 +12,8 @@ page at a time: the chat, a Documents page, a Connectors page and an Unanswered 
 ```mermaid
 flowchart LR
   UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}; GET /quality; GET /models/chat/status; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck| API[FastAPI create_app in api/app.py]
-  API --> ING[ingestion.ingest]
+  API --> DOCS[features/documents: service -> repo] --> DB
+  DOCS --> ING[ingestion.ingest]
   API --> G[graph.build_graph]
   API --> CONV[features/conversations: service -> repo] --> DB
   API --> UNA[features/unanswered: service -> repo] --> DB
@@ -54,8 +55,8 @@ goes:
 
 ### Ingest: `POST /documents`
 
-1. `features/documents/routes.py` `upload_document` passes the bytes and filename to
-   `ingestion.ingest`.
+1. `features/documents/routes.py` `upload_document` calls `features/documents/service.py`
+   `upload`, which passes the bytes and filename to `ingestion.ingest`.
 2. SHA-256 of the bytes. If that hash is already stored, return the
    existing document (**200**, `created: false`), with no other work.
 3. Pick the connector by file extension. If none matches:
@@ -68,7 +69,7 @@ goes:
 7. Insert the document and all chunks in **one transaction** → **201**.
 
 **Into a collection.** `POST /documents` also takes an optional
-`collection_id` form field. `upload_document` resolves it first (**404**
+`collection_id` form field. The service's `upload` resolves it first (**404**
 for an unknown id, before any parsing or embedding), ingests as above, then
 adds the document to the collection, whether it is new or already indexed
 (`INSERT ... ON CONFLICT DO NOTHING`). Ingestion itself does not know about
@@ -76,14 +77,16 @@ collections.
 
 ### Index the samples: `POST /documents/samples`
 
-`features/documents/routes.py` `index_samples` runs `ingestion.ingest` on each file directly
+`features/documents/routes.py` `index_samples` calls `features/documents/service.py`
+`index_samples`, which runs `ingestion.ingest` on each file
 in `PLUMBLINE_SAMPLES_DIR` (`/app/samples` in the image), in name order, so
 the steps above apply to each file. Unreadable or unsupported files go into
 `failed`; the rest go into `indexed`. A missing directory returns **404**.
 
 ### Delete: `DELETE /documents/{document_id}`
 
-1. `features/documents/routes.py` `remove_document` calls `ingestion.delete_document`: one
+1. `features/documents/routes.py` `remove_document` calls `features/documents/service.py`
+   `delete`, which calls `features/documents/repo.py` `delete_document`: one
    `DELETE` by `public_id`. The chunks go with it through
    `ON DELETE CASCADE`.
 2. Deleted → **204**. Unknown or already deleted → **404**

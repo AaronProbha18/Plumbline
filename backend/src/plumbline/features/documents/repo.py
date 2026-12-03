@@ -1,0 +1,35 @@
+"""Plain SQL for documents: one function per query, public-id rows."""
+
+from dataclasses import dataclass
+from datetime import datetime
+
+import psycopg
+
+
+@dataclass(frozen=True)
+class DocumentRow:
+    public_id: str
+    title: str
+    connector: str
+    created_at: datetime
+
+
+def list_documents(conn: psycopg.Connection) -> list[DocumentRow]:
+    """Every document, newest first."""
+    return [
+        DocumentRow(*r)
+        for r in conn.execute(
+            "SELECT public_id, title, connector, created_at FROM documents"
+            " ORDER BY created_at DESC, id DESC"
+        ).fetchall()
+    ]
+
+
+def delete_document(conn: psycopg.Connection, public_id: str) -> bool:
+    """Delete by public id; chunks go via ON DELETE CASCADE. False if absent."""
+    return (
+        conn.execute(
+            "DELETE FROM documents WHERE public_id = %s", (public_id,)
+        ).rowcount
+        > 0
+    )

@@ -26,7 +26,7 @@ def test_graph_knows_nothing_about_http_or_db():
 
 def test_builtin_connectors_use_only_the_public_contract():
     for path in (PKG / "connectors" / "builtin").glob("*.py"):
-        internal = {m for m in _imports(path) if m.startswith("plumbline")}
+        internal = {m for m in _imports(path) if _in(m, "plumbline")}
         assert internal <= {"plumbline.connectors.contract"}, path.name
 
 
@@ -46,7 +46,7 @@ def test_core_imports_no_io_or_other_plumbline_package():
         for module in _imports(path):
             root = module.split(".")[0]
             assert root not in {"psycopg", "fastapi", "httpx"}, path.name
-            assert root != "plumbline" or module.startswith("plumbline.core"), path.name
+            assert root != "plumbline" or _in(module, "plumbline.core"), path.name
 
 
 _CORE_ERRORS = {
@@ -73,7 +73,7 @@ def test_app_maps_no_core_error_by_hand():
     for path in files:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for fn in tree.body:
-            if isinstance(fn, ast.FunctionDef) and fn.name != "index_samples":
+            if isinstance(fn, ast.FunctionDef):
                 for node in ast.walk(fn):
                     if isinstance(node, ast.ExceptHandler) and node.type:
                         named = {
@@ -88,11 +88,6 @@ def test_app_maps_no_core_error_by_hand():
 # names the issue that removes it. The check fails on a stale entry or a missing "#N".
 LEGACY_ROUTE_IMPORTS = {
     "features/chat/routes.py": {("plumbline.graph", "#98")},
-    "features/documents/routes.py": {
-        ("plumbline.features.collections.service", "#96"),
-        ("plumbline.connectors", "#96"),
-        ("plumbline.ingestion", "#96"),
-    },
     "features/quality/routes.py": {
         ("plumbline.connectors", "#97"),
         ("plumbline.quality", "#97"),
@@ -158,13 +153,23 @@ def test_app_py_defines_no_route_handler():
 
 # Per-file rules of ADR 0005 for features that have their service layer.
 # Each migration PR adds its feature here.
-FEATURE_PACKAGES = ["collections", "conversations", "feedback", "unanswered"]
+FEATURE_PACKAGES = [
+    "collections",
+    "conversations",
+    "feedback",
+    "unanswered",
+    "documents",
+]
 
 
 # A service may import its own repo, other features' services, answering, ingest and
 # core (ADR 0005). Until a dependency is behind a service, each entry below names the
 # issue that removes it. The check fails on a stale entry or a missing "#N".
 LEGACY_SERVICE_IMPORTS = {
+    "features/documents/service.py": {
+        ("plumbline.ingestion", "#99"),
+        ("plumbline.connectors", "#99"),
+    },
     "features/unanswered/service.py": {("plumbline.graph", "#99")},
 }
 
@@ -179,7 +184,7 @@ def _in(module: str, *packages: str) -> bool:
 
 
 def _plumbline_imports(path: Path) -> set[str]:
-    return {m for m in _internal_imports(path) if m.startswith("plumbline")}
+    return {m for m in _internal_imports(path) if _in(m, "plumbline")}
 
 
 def test_feature_service_imports_no_http_api_or_infra():

@@ -167,6 +167,8 @@ removing the entry), and every entry names `#<issue>`.
 
 ## Known gaps
 
+- Until #99, two layers write `documents` and `chunks`: the ingest pipeline
+  (`ingestion.py`) inserts them and `features/documents/repo.py` deletes them.
 - `service.py` may import `psycopg` "for type hints only" (table above), but
   `tests/test_boundaries.py` only checks that the import is allowed, not how it
   is used. Both services today use a plain `import psycopg` for annotations.
