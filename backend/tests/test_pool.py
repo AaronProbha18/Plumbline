@@ -65,9 +65,12 @@ def _closed_port_url():
 def test_unavailable_postgres_times_out_after_the_borrow_timeout(monkeypatch):
     app = _app(monkeypatch, _closed_port_url())
 
-    start = time.monotonic()
-    with TestClient(app) as client, pytest.raises(PoolTimeout):
-        client.get("/_pid")
-    elapsed = time.monotonic() - start
+    with TestClient(app) as client:
+        # Timed from the request: startup (job recovery gives up after 1 s) and the
+        # pool's shutdown (it joins a connect attempt of up to 5 s) are not the borrow.
+        start = time.monotonic()
+        with pytest.raises(PoolTimeout):
+            client.get("/_pid")
+        elapsed = time.monotonic() - start
 
     assert 4.5 <= elapsed < 8  # the 5 s borrow timeout ended the request

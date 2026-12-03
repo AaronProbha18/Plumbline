@@ -20,6 +20,9 @@ Handler = Callable[[Connection, dict, Progress], dict]
 FAILED = "job failed"
 INTERRUPTED = "interrupted by restart"
 
+_WAIT = 5  # seconds to wait for a pool connection, as `get_conn` does
+# Startup must not hang while Postgres is down: recovery gives up quickly.
+_RECOVERY_WAIT = 1
 _ACTIVE = "state IN ('queued', 'running')"
 _PUBLIC = (
     "kind", "state", "done", "total", "result", "error",
@@ -42,7 +45,7 @@ class InProcessJobRunner:
         self._stopping = threading.Event()
 
     def submit(self, kind: str, payload: dict) -> tuple[str, bool]:
-        with self._pool.connection() as conn:
+        with self._pool.connection(timeout=_WAIT) as conn:
             while True:
                 row = conn.execute(
                     "INSERT INTO jobs (public_id, kind, payload) VALUES (%s, %s, %s)"
@@ -60,7 +63,7 @@ class InProcessJobRunner:
                 # The active job finished between the two statements: insert again.
 
     def status(self, job_id: str) -> dict | None:
-        with self._pool.connection() as conn:
+        with self._pool.connection(timeout=_WAIT) as conn:
             row = conn.execute(
                 f"SELECT public_id, {', '.join(_PUBLIC)} FROM jobs WHERE public_id = %s",
                 (job_id,),
@@ -70,7 +73,7 @@ class InProcessJobRunner:
         return dict(zip(("id", *_PUBLIC), row, strict=True))
 
     def recover_interrupted(self) -> None:
-        with self._pool.connection() as conn:
+        with self._pool.connection(timeout=_RECOVERY_WAIT) as conn:
             conn.execute(
                 "UPDATE jobs SET state = 'failed', error = %s, finished_at = now(),"
                 f" updated_at = now() WHERE {_ACTIVE}",
@@ -84,7 +87,7 @@ class InProcessJobRunner:
         self._executor.shutdown(wait=False, cancel_futures=True)
 
     def _run(self, job_id: str) -> None:
-        with self._pool.connection() as conn:
+        with self._pool.connection(timeout=_WAIT) as conn:
             row = conn.execute(
                 "UPDATE jobs SET state = 'running', started_at = now(), updated_at = now()"
                 " WHERE public_id = %s RETURNING kind, payload",

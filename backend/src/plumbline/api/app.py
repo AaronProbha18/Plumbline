@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -5,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from plumbline.api.deps import get_embeddings, get_llm, make_retriever
 from plumbline.api.errors import register
 from plumbline.core.settings import Settings
 from plumbline.features.chat import routes as chat
@@ -15,7 +17,28 @@ from plumbline.features.feedback import routes as feedback
 from plumbline.features.quality import routes as quality
 from plumbline.features.system import routes as system
 from plumbline.features.unanswered import routes as unanswered
+from plumbline.features.unanswered import service as unanswered_service
 from plumbline.infra.db import make_pool
+from plumbline.infra.jobs import Handler, InProcessJobRunner
+
+log = logging.getLogger(__name__)
+
+
+def _recheck_all_handler(settings: Settings) -> Handler:
+    """Re-check all, run on the job's own connection with the models the routes use."""
+    embeddings, llm = get_embeddings(settings), get_llm(settings)
+
+    def handler(conn, payload, progress):
+        return unanswered_service.recheck_all(
+            conn,
+            payload,
+            retriever=make_retriever(conn, embeddings),
+            llm=llm,
+            threshold=settings.abstain_threshold,
+            progress=progress,
+        )
+
+    return handler
 
 
 def create_app() -> FastAPI:
@@ -26,9 +49,18 @@ def create_app() -> FastAPI:
         pool = make_pool(settings)
         pool.open(wait=False)  # the app still starts while Postgres is down
         app.state.pool = pool
+        runner = InProcessJobRunner(
+            pool, {"recheck_all": _recheck_all_handler(settings)}
+        )
+        try:
+            runner.recover_interrupted()
+        except Exception:  # Postgres down: start anyway, recover on the next start
+            log.exception("could not recover interrupted jobs; skipped")
+        app.state.job_runner = runner
         try:
             yield
         finally:
+            runner.shutdown()
             pool.close()
 
     app = FastAPI(title="Plumbline", lifespan=lifespan)
