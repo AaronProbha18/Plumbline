@@ -1,13 +1,13 @@
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Response
 
 from plumbline.api.deps import Conn
-from plumbline.feedback import FeedbackRequest, save_feedback
+from plumbline.features.feedback import service
+from plumbline.features.feedback.schemas import FeedbackRequest
 
 router = APIRouter()
 
 
 @router.post("/feedback", status_code=204)
 def post_feedback(request: FeedbackRequest, conn: Conn) -> Response:
-    if not save_feedback(conn, request):
-        raise HTTPException(404, "Answer not found")
+    service.save_feedback(conn, request)
     return Response(status_code=204)

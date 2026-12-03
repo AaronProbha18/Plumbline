@@ -6,7 +6,8 @@ import pytest
 import yaml
 
 from plumbline.features.feedback import cli, service
-from plumbline.feedback import FeedbackRequest, record_answer, save_feedback
+from plumbline.features.feedback.schemas import FeedbackRequest
+from plumbline.features.feedback.service import record_answer, save_feedback
 
 pytestmark = pytest.mark.db
 
@@ -40,7 +41,7 @@ def _give(conn, result, rating, reason=None, comment=None):
         threshold=0.3,
     )
     req = FeedbackRequest(answer_id=aid, rating=rating, reason=reason, comment=comment)
-    assert save_feedback(conn, req)
+    save_feedback(conn, req)
     return aid
 
 

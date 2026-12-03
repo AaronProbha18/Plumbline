@@ -7,8 +7,8 @@
 ## 2. Wiring
 
 - [x] 2.1 `features/feedback/cli.py` (`main` via `Settings.from_env().database_url`, `DEFAULT_OUT` via `parents[5]`); `pyproject.toml` entry point `plumbline.features.feedback.cli:main`; re-sync the editable install. Test: `DEFAULT_OUT` equals the repo's `evals/feedback/candidates.yaml`. `test_feedback_export.py` switches to `cli.main` and `service.export_candidates` and passes.
-- [ ] 2.2 Routes call the service only (no `HTTPException`); `features/conversations/service.py` imports `record_answer` from `features.feedback.service`; delete `plumbline/feedback.py`; tests switch imports, plus only the three changes named in `design.md`. Full suite, the OpenAPI fixture and `test_conversations_record_turn.py::test_recorder_failure_leaves_no_conversation` pass.
-- [ ] 2.3 `test_boundaries.py`: drop the feedback routes entry and the conversations service entry (both #95), add `feedback` to `FEATURE_PACKAGES`. Show each failure once with a deliberate bad import.
+- [x] 2.2 Routes call the service only (no `HTTPException`); `features/conversations/service.py` imports `record_answer` from `features.feedback.service`; delete `plumbline/feedback.py`; tests switch imports, plus only the three changes named in `design.md`. Full suite, the OpenAPI fixture and `test_conversations_record_turn.py::test_recorder_failure_leaves_no_conversation` pass.
+- [x] 2.3 `test_boundaries.py`: drop the feedback routes entry and the conversations service entry (both #95), add `feedback` to `FEATURE_PACKAGES`. Show each failure once with a deliberate bad import.
 
 ## 3. Docs
 

@@ -208,15 +208,14 @@ RESULT = {"answer": "a", "citations": [], "abstained": False}
 
 @pytest.fixture
 def answers(monkeypatch):
-    """Replace record_answer; like the real one it nests its own transaction."""
+    """Replace record_answer; like the real one it opens no transaction, it runs in the caller's."""
     calls = []
     outcome = {"raises": None}
 
     def fake(conn, question, result, **kwargs):
         calls.append((question, result, kwargs))
-        with conn.transaction():
-            if outcome["raises"]:
-                raise outcome["raises"]
+        if outcome["raises"]:
+            raise outcome["raises"]
         return "ans_1"
 
     monkeypatch.setattr(service, "record_answer", fake)
@@ -261,12 +260,7 @@ def test_record_turn_new_conversation(use, answers):
     ]
     assert fake.calls[1:] == [("touch", 7, scope)]
     assert 7 not in (answer_id, conv)
-    assert conn.events == [
-        ("enter", 1),
-        ("enter", 2),
-        ("exit", 2, None),
-        ("exit", 1, None),
-    ]
+    assert conn.events == [("enter", 1), ("exit", 1, None)]
 
 
 def test_record_turn_resumes_without_inserting(use, answers):
@@ -305,12 +299,7 @@ def test_record_turn_failure_skips_touch_and_rolls_back_the_outer_transaction(
         _turn(conn)
 
     assert [c[0] for c in fake.calls] == ["insert"]
-    assert conn.events == [
-        ("enter", 1),
-        ("enter", 2),
-        ("exit", 2, RuntimeError),
-        ("exit", 1, RuntimeError),
-    ]
+    assert conn.events == [("enter", 1), ("exit", 1, RuntimeError)]
 
 
 def test_recorder_binds_models_and_resolves(use, answers):
