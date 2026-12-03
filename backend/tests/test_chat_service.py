@@ -75,7 +75,7 @@ def graph(monkeypatch):
     return _use
 
 
-def _run(recorder=None, scoper=None, request=None, search=None, **kw):
+def _run(recorder=None, scoper=None, request=None, search=None):
     return service.answer(
         request or _request(),
         search=search or (lambda q, k, pks=None: []),
@@ -83,7 +83,6 @@ def _run(recorder=None, scoper=None, request=None, search=None, **kw):
         recorder=recorder or FakeRecorder(),
         scoper=scoper or Scoper(),
         threshold=0.3,
-        **kw,
     )
 
 
