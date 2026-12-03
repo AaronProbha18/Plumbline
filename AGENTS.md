@@ -29,7 +29,7 @@ Versions are not pinned here; check the lockfiles.
 backend/                   Python package `plumbline` (uv project)
   src/plumbline/
     api/app.py             create_app(): includes the routers, serves the built UI in Docker
-    api/deps.py            dependency providers, model caches, Recorder
+    api/deps.py            dependency providers, model caches
     features/<name>/routes.py  one APIRouter per feature (ADR 0005)
     connectors/            contract.py (v1), registry.py (entry points),
                            builtin/ (pdf, docx), testing/ (conformance kit)

@@ -1,7 +1,7 @@
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Response
 
-from plumbline import conversations
 from plumbline.api.deps import Conn
+from plumbline.features.conversations import service
 from plumbline.features.conversations.schemas import RenameRequest
 
 router = APIRouter()
@@ -9,29 +9,22 @@ router = APIRouter()
 
 @router.get("/conversations")
 def list_conversations(conn: Conn) -> list[dict]:
-    return conversations.list_all(conn)
+    return service.list_all(conn)
 
 
 @router.get("/conversations/{conversation_id}")
 def get_conversation(conversation_id: str, conn: Conn) -> dict:
-    conversation = conversations.get(conn, conversation_id)
-    if conversation is None:
-        raise HTTPException(404, "Conversation not found")
-    return conversation
+    return service.get(conn, conversation_id)
 
 
 @router.patch("/conversations/{conversation_id}")
 def rename_conversation(
     conversation_id: str, request: RenameRequest, conn: Conn
 ) -> dict:
-    renamed = conversations.rename(conn, conversation_id, request.title)
-    if renamed is None:
-        raise HTTPException(404, "Conversation not found")
-    return renamed
+    return service.rename(conn, conversation_id, request.title)
 
 
 @router.delete("/conversations/{conversation_id}", status_code=204)
 def delete_conversation(conversation_id: str, conn: Conn) -> Response:
-    if not conversations.delete(conn, conversation_id):
-        raise HTTPException(404, "Conversation not found")
+    service.delete(conn, conversation_id)
     return Response(status_code=204)

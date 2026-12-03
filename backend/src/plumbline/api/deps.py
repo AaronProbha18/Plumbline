@@ -7,12 +7,12 @@ from typing import Annotated
 import psycopg
 from fastapi import Depends
 
-from plumbline import conversations, models
+from plumbline import models
 from plumbline.connectors import FileConnector
 from plumbline.connectors.registry import load_connectors
 from plumbline.core.settings import Settings
 from plumbline.features.collections import service as collections_service
-from plumbline.feedback import record_answer
+from plumbline.features.conversations import service as conversations_service
 from plumbline.retrieval import retrieve
 
 
@@ -90,44 +90,7 @@ def get_scoper(conn: Conn):
     return lambda public_ids: collections_service.resolve_scope(conn, public_ids)
 
 
-# ponytail: chat logic, not a provider; moves to features/chat/service.py in #98
-class Recorder:
-    """Records an answer in a conversation; model ids come from Settings."""
-
-    def __init__(self, conn: psycopg.Connection, settings: Settings):
-        self.conn = conn
-        self.settings = settings
-
-    def resolve(self, conversation_id: str) -> bool:
-        return conversations.resolve(self.conn, conversation_id) is not None
-
-    def __call__(
-        self,
-        question,
-        result,
-        threshold,
-        conversation_id: str | None = None,
-        scope: list[dict] | None = None,
-    ) -> tuple[str, str]:
-        """Return (answer_id, conversation_id); a new conversation if none is given."""
-        with self.conn.transaction():
-            if conversation_id is None:
-                conv_id, conversation_id = conversations.create(self.conn, question)
-            else:
-                conv_id = conversations.resolve(self.conn, conversation_id)
-            answer_id = record_answer(
-                self.conn,
-                question,
-                result,
-                chat_model=self.settings.llm or "",
-                embedding_model=self.settings.embeddings or "",
-                threshold=threshold,
-                conversation_id=conv_id,
-                scope=scope,
-            )
-            conversations.touch(self.conn, conv_id, scope)
-        return answer_id, conversation_id
-
-
-def get_recorder(conn: Conn, settings: Cfg) -> Recorder:
-    return Recorder(conn, settings)
+def get_recorder(conn: Conn, settings: Cfg) -> conversations_service.Recorder:
+    return conversations_service.Recorder(
+        conn, settings.llm or "", settings.embeddings or ""
+    )
