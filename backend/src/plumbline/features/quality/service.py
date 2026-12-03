@@ -80,14 +80,18 @@ def load_quality(path: Path, running: dict) -> dict:
 _BUILTIN = "plumbline.connectors.builtin"
 
 
+def _is_builtin(c: Any) -> bool:
+    m = type(c).__module__
+    return m == _BUILTIN or m.startswith(_BUILTIN + ".")
+
+
 def list_connectors(connectors: dict[str, Any]) -> list[dict]:
     return [
         {
             "name": c.name,
             "extensions": list(c.extensions),
             "contract_version": c.contract_version,
-            "builtin": type(c).__module__ == _BUILTIN
-            or type(c).__module__.startswith(_BUILTIN + "."),
+            "builtin": _is_builtin(c),
         }
         for c in sorted(connectors.values(), key=lambda c: c.name)
     ]

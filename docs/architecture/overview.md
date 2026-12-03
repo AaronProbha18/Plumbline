@@ -269,8 +269,8 @@ by hand; nothing is added automatically ([evals README](https://github.com/Aaron
 1. The route reads the runner's summary file on every request:
    `PLUMBLINE_EVAL_SUMMARY`, default `evals/reports/latest.summary.json`.
    It uses no database and no model.
-2. `features/quality/service.py` `load_quality` returns `not_measured` (with the eval command) when
-   the file is missing or invalid, the run stopped at the judge gate (exit 2)
+2. `load_quality` in `features/quality/service.py` returns `not_measured` (with
+   the eval command) when the file is missing or invalid, the run stopped at the judge gate (exit 2)
    or was sampled. Otherwise it returns allowlisted fields only: PASS/FAIL per
    connector as the runner wrote it, the three gated metrics, run date, model
    ids and threshold. Each connector also carries its answerable and
