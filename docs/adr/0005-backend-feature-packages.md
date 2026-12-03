@@ -109,13 +109,15 @@ it, so its insert joins `record_turn`'s instead of nesting a savepoint.
 
 **Chat and conversations.** `features/conversations/` owns the `conversations`
 table and the write of a turn (`record_turn`, with a thin `Recorder` that binds
-the connection and model ids). `features/chat/` runs the graph and the SSE
-stream. Chat will call only `features.conversations.service` once #98 removes its
-legacy entry; chat already cannot import the repo
-(`test_no_feature_imports_another_features_repo`). Values reach the service as
-arguments (`chat_model`, `embedding_model`, `threshold`), not as `Settings`.
-Chat's own check for an unknown `conversation_id` stays in its route until #98
-moves it.
+the connection and model ids). `features/chat/` runs the graph and returns the
+SSE stream's events. Chat calls only `features.conversations.service`; chat
+already cannot import the repo (`test_no_feature_imports_another_features_repo`).
+Values reach the service as arguments (`chat_model`, `embedding_model`,
+`threshold`), not as `Settings`. Chat's check for an unknown `conversation_id`
+raises `NotFound` in `features/chat/service.py`, and `record_turn` raises it too.
+If chat ever streams tokens as they are generated (a generator, not a list), that
+`NotFound` must still be raised before the first event, or an unknown
+conversation becomes a 200 with a broken stream.
 
 **Errors are raised by services and mapped once.** Services raise
 `core.errors` types (`NotFound`, `Conflict`, `InvalidInput`, `Unsupported`,

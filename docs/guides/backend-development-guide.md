@@ -206,14 +206,14 @@ except Exception:
     vectors = []
 ```
 
-**3.3 Log details; send generic messages.** The chat route logs the
+**3.3 Log details; send generic messages.** The chat service logs the
 exception and sends the client only a fixed message:
 
 ```python
-# ✅ features/chat/routes.py
+# ✅ features/chat/service.py
     except Exception:
         log.exception("answer generation failed")
-        events = [_sse("error", {"message": "answer generation failed"})]
+        return [("error", {"message": "answer generation failed"})]
 ```
 
 ## 4. Ingestion invariants
@@ -310,7 +310,7 @@ recording or scripted LLMs that keep the prompts they receive.
 
 **8.1a `/chat` tests inject a fake recorder** through the `get_recorder`
 dependency (`FakeRecorder` in `tests/test_chat_api.py`), so they need no
-database. The fake has the same two members as `Recorder`: `resolve(conversation_id)`
+database; the turn's rules run with fakes in `tests/test_chat_service.py`. The fake has the same two members as `Recorder`: `resolve(conversation_id)`
 and a call that returns `(answer_id, conversation_id)`. The real `Recorder` is
 tested without a database in `tests/test_conversations_service.py` and on real
 tables in `tests/test_conversations_record_turn.py`; `tests/test_feedback.py` checks the stored row against real tables.

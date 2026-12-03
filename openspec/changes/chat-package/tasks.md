@@ -10,4 +10,4 @@
 
 ## 3. Docs
 
-- [ ] 3.1 ADR 0005 "Chat and conversations": "Chat calls only `features.conversations.service`" (drop "once #98 removes its legacy entry"); drop "Chat's own check … stays in its route until #98 moves it"; add that a future generator-based stream must still raise `NotFound` before the first event. `docs/architecture/overview.md` "Ask: `POST /chat`" (steps 1 and 5) for the service and `record_turn`'s `NotFound`; `docs/guides/backend-development-guide.md` line 97 if the wording changes. Grep for other `features/chat/routes.py` references.
+- [x] 3.1 ADR 0005 "Chat and conversations": "Chat calls only `features.conversations.service`" (drop "once #98 removes its legacy entry"); drop "Chat's own check … stays in its route until #98 moves it"; add that a future generator-based stream must still raise `NotFound` before the first event. `docs/architecture/overview.md` "Ask: `POST /chat`" (steps 1 and 5) for the service and `record_turn`'s `NotFound`; `docs/guides/backend-development-guide.md` line 97 if the wording changes. Grep for other `features/chat/routes.py` references.
