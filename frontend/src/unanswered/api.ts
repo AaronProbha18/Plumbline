@@ -57,9 +57,9 @@ export async function restoreUnanswered(id: string): Promise<void> {
 /** The outcome of a re-check: resolved with the first cited document's title, or still unanswered. */
 export type RecheckResult = { resolved: boolean; document_title?: string }
 
-/** POST /unanswered/{id}/recheck. Throws on anything but 200 (404 unknown or dismissed, 503 model failure) or when `signal` aborts. */
-export async function recheckUnanswered(id: string, signal?: AbortSignal): Promise<RecheckResult> {
-  const response = await fetch(path(id, 'recheck'), { method: 'POST', signal })
+/** POST /unanswered/{id}/recheck. Throws on anything but 200 (404 unknown or dismissed, 503 model failure). */
+export async function recheckUnanswered(id: string): Promise<RecheckResult> {
+  const response = await fetch(path(id, 'recheck'), { method: 'POST' })
   if (!response.ok) throw new Error(`recheck unanswered failed (${response.status})`)
   return response.json()
 }

@@ -26,9 +26,9 @@ export async function changeUnanswered(call: () => Promise<void>): Promise<strin
 }
 
 /** A re-check as data: the result, or null when it failed (the row shows the error). */
-export async function runRecheck(id: string, signal?: AbortSignal): Promise<RecheckResult | null> {
+export async function runRecheck(id: string): Promise<RecheckResult | null> {
   try {
-    return await recheckUnanswered(id, signal)
+    return await recheckUnanswered(id)
   } catch {
     return null
   }
@@ -71,8 +71,8 @@ export function useUnanswered(days: Range, dismissed = false) {
 
   /** Re-check one group, then reload the list (a resolved row leaves, a refused one loses its mark). Null on failure. */
   const recheck = useCallback(
-    async (id: string, signal?: AbortSignal) => {
-      const result = await runRecheck(id, signal)
+    async (id: string) => {
+      const result = await runRecheck(id)
       if (result) refresh()
       return result
     },

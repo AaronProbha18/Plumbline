@@ -13,7 +13,7 @@ const finished = (job: Job) => job.state === 'succeeded' || job.state === 'faile
  * resumed on mount. `lost` is set when starting or polling failed, so the page can say the run stopped.
  */
 export function useRecheckAllJob(onFinish: (job: Job) => void) {
-  const [jobId, setJobId] = useState<string | null>(() => sessionStorage.getItem(JOB_KEY))
+  const [jobId, setJobId] = useState<string | null>(() => (typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem(JOB_KEY))) // no storage in a server render
   const [job, setJob] = useState<Job | null>(null)
   const [starting, setStarting] = useState(false)
   const [lost, setLost] = useState(false)
