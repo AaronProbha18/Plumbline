@@ -4,22 +4,38 @@ from plumbline.api.deps import (
     Conn,
 )
 from plumbline.features.collections import service
-from plumbline.features.collections.schemas import CollectionRequest
+from plumbline.features.collections.schemas import (
+    CollectionRequest,
+    CollectionResponse,
+)
 
 router = APIRouter()
 
 
-@router.get("/collections")
+@router.get(
+    "/collections",
+    response_model=list[CollectionResponse],
+    response_model_exclude_unset=True,
+)
 def list_collections(conn: Conn) -> list[dict]:
     return service.list_all(conn)
 
 
-@router.post("/collections", status_code=201)
+@router.post(
+    "/collections",
+    status_code=201,
+    response_model=CollectionResponse,
+    response_model_exclude_unset=True,
+)
 def create_collection(request: CollectionRequest, conn: Conn) -> dict:
     return service.create(conn, request.name)
 
 
-@router.patch("/collections/{collection_id}")
+@router.patch(
+    "/collections/{collection_id}",
+    response_model=CollectionResponse,
+    response_model_exclude_unset=True,
+)
 def rename_collection(
     collection_id: str, request: CollectionRequest, conn: Conn
 ) -> dict:

@@ -80,6 +80,267 @@
         "title": "CollectionRequest",
         "type": "object"
       },
+      "CollectionResponse": {
+        "properties": {
+          "document_count": {
+            "title": "Document Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "document_count"
+        ],
+        "title": "CollectionResponse",
+        "type": "object"
+      },
+      "ConnectorMetrics": {
+        "properties": {
+          "abstention": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Abstention"
+          },
+          "correctness": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Correctness"
+          },
+          "faithfulness": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Faithfulness"
+          }
+        },
+        "required": [
+          "correctness",
+          "faithfulness",
+          "abstention"
+        ],
+        "title": "ConnectorMetrics",
+        "type": "object"
+      },
+      "ConnectorQuality": {
+        "properties": {
+          "answerable_questions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerable Questions"
+          },
+          "failed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/ConnectorMetrics"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "unanswerable_questions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unanswerable Questions"
+          }
+        },
+        "required": [
+          "result",
+          "failed",
+          "metrics"
+        ],
+        "title": "ConnectorQuality",
+        "type": "object"
+      },
+      "ConnectorResponse": {
+        "properties": {
+          "builtin": {
+            "title": "Builtin",
+            "type": "boolean"
+          },
+          "contract_version": {
+            "title": "Contract Version",
+            "type": "integer"
+          },
+          "extensions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Extensions",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "extensions",
+          "contract_version",
+          "builtin"
+        ],
+        "title": "ConnectorResponse",
+        "type": "object"
+      },
+      "ConversationResponse": {
+        "properties": {
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ScopeCollection"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationTurn"
+            },
+            "title": "Turns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "conversation_id",
+          "title",
+          "scope",
+          "turns"
+        ],
+        "title": "ConversationResponse",
+        "type": "object"
+      },
+      "ConversationSummaryResponse": {
+        "properties": {
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversation_id",
+          "title",
+          "updated_at"
+        ],
+        "title": "ConversationSummaryResponse",
+        "type": "object"
+      },
+      "ConversationTurn": {
+        "properties": {
+          "abstained": {
+            "title": "Abstained",
+            "type": "boolean"
+          },
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "answer_id": {
+            "title": "Answer Id",
+            "type": "string"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/TurnCitation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ScopeCollection"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          }
+        },
+        "required": [
+          "answer_id",
+          "question",
+          "answer",
+          "abstained",
+          "scope",
+          "citations"
+        ],
+        "title": "ConversationTurn",
+        "type": "object"
+      },
       "DismissRequest": {
         "properties": {
           "note": {
@@ -112,6 +373,79 @@
           }
         },
         "title": "DismissRequest",
+        "type": "object"
+      },
+      "DocumentCollection": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "DocumentCollection",
+        "type": "object"
+      },
+      "DocumentResponse": {
+        "properties": {
+          "collections": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentCollection"
+            },
+            "title": "Collections",
+            "type": "array"
+          },
+          "connector": {
+            "title": "Connector",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "connector",
+          "created_at",
+          "collections"
+        ],
+        "title": "DocumentResponse",
+        "type": "object"
+      },
+      "FailedSample": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "reason"
+        ],
+        "title": "FailedSample",
         "type": "object"
       },
       "FeedbackRequest": {
@@ -179,6 +513,220 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HealthResponse": {
+        "properties": {
+          "chat_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Model"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "chat_model"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "IndexedSample": {
+        "properties": {
+          "chunks": {
+            "title": "Chunks",
+            "type": "integer"
+          },
+          "connector": {
+            "title": "Connector",
+            "type": "string"
+          },
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "document_id",
+          "title",
+          "connector",
+          "chunks",
+          "created"
+        ],
+        "title": "IndexedSample",
+        "type": "object"
+      },
+      "JobResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "done",
+          "total",
+          "result",
+          "error",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "JobResponse",
+        "type": "object"
+      },
+      "Measured": {
+        "properties": {
+          "config_differences": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Config Differences",
+            "type": "array"
+          },
+          "config_matches": {
+            "title": "Config Matches",
+            "type": "boolean"
+          },
+          "connectors": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ConnectorQuality"
+            },
+            "title": "Connectors",
+            "type": "object"
+          },
+          "models": {
+            "$ref": "#/components/schemas/QualityModels"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "run_at": {
+            "title": "Run At",
+            "type": "string"
+          },
+          "state": {
+            "const": "measured",
+            "title": "State",
+            "type": "string"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Threshold"
+          }
+        },
+        "required": [
+          "state",
+          "result",
+          "run_at",
+          "models",
+          "threshold",
+          "config_matches",
+          "config_differences",
+          "connectors"
+        ],
+        "title": "Measured",
+        "type": "object"
+      },
       "Message": {
         "properties": {
           "content": {
@@ -195,6 +743,73 @@
           "content"
         ],
         "title": "Message",
+        "type": "object"
+      },
+      "ModelStatus": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason"
+        ],
+        "title": "ModelStatus",
+        "type": "object"
+      },
+      "NotMeasured": {
+        "properties": {
+          "eval_command": {
+            "title": "Eval Command",
+            "type": "string"
+          },
+          "state": {
+            "const": "not_measured",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "eval_command"
+        ],
+        "title": "NotMeasured",
+        "type": "object"
+      },
+      "QualityModels": {
+        "properties": {
+          "chat": {
+            "title": "Chat",
+            "type": "string"
+          },
+          "embeddings": {
+            "title": "Embeddings",
+            "type": "string"
+          },
+          "judge": {
+            "title": "Judge",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chat",
+          "embeddings",
+          "judge"
+        ],
+        "title": "QualityModels",
         "type": "object"
       },
       "RecheckAllRequest": {
@@ -214,6 +829,43 @@
         "title": "RecheckAllRequest",
         "type": "object"
       },
+      "RecheckAllResponse": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "RecheckAllResponse",
+        "type": "object"
+      },
+      "RecheckResponse": {
+        "properties": {
+          "document_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Title"
+          },
+          "resolved": {
+            "title": "Resolved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "resolved"
+        ],
+        "title": "RecheckResponse",
+        "type": "object"
+      },
       "RenameRequest": {
         "properties": {
           "title": {
@@ -225,6 +877,228 @@
           "title"
         ],
         "title": "RenameRequest",
+        "type": "object"
+      },
+      "SamplesResponse": {
+        "properties": {
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/FailedSample"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "indexed": {
+            "items": {
+              "$ref": "#/components/schemas/IndexedSample"
+            },
+            "title": "Indexed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "indexed",
+          "failed"
+        ],
+        "title": "SamplesResponse",
+        "type": "object"
+      },
+      "ScopeCollection": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ScopeCollection",
+        "type": "object"
+      },
+      "TurnCitation": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "indexed": {
+            "title": "Indexed",
+            "type": "boolean"
+          },
+          "locator": {
+            "title": "Locator",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "locator",
+          "indexed"
+        ],
+        "title": "TurnCitation",
+        "type": "object"
+      },
+      "UnansweredCounts": {
+        "properties": {
+          "dismissed": {
+            "title": "Dismissed",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open",
+          "dismissed"
+        ],
+        "title": "UnansweredCounts",
+        "type": "object"
+      },
+      "UnansweredItem": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "count_since_dismissed": {
+            "title": "Count Since Dismissed",
+            "type": "integer"
+          },
+          "dismissal_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismissal Reason"
+          },
+          "dismissed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismissed At"
+          },
+          "feedback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback Reason"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_asked_at": {
+            "format": "date-time",
+            "title": "Last Asked At",
+            "type": "string"
+          },
+          "may_be_answered": {
+            "title": "May Be Answered",
+            "type": "boolean"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "count",
+          "last_asked_at",
+          "reason",
+          "feedback_reason",
+          "dismissal_reason",
+          "dismissed_at",
+          "count_since_dismissed",
+          "may_be_answered"
+        ],
+        "title": "UnansweredItem",
+        "type": "object"
+      },
+      "UnansweredListResponse": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/UnansweredCounts"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UnansweredItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "counts"
+        ],
+        "title": "UnansweredListResponse",
+        "type": "object"
+      },
+      "UploadResponse": {
+        "properties": {
+          "chunks": {
+            "title": "Chunks",
+            "type": "integer"
+          },
+          "connector": {
+            "title": "Connector",
+            "type": "string"
+          },
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "connector",
+          "chunks",
+          "created"
+        ],
+        "title": "UploadResponse",
         "type": "object"
       },
       "ValidationError": {
@@ -320,8 +1194,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/CollectionResponse"
                   },
                   "title": "Response List Collections Collections Get",
                   "type": "array"
@@ -350,9 +1223,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Create Collection Collections Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CollectionResponse"
                 }
               }
             },
@@ -431,9 +1302,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Rename Collection Collections  Collection Id  Patch",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CollectionResponse"
                 }
               }
             },
@@ -542,8 +1411,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/ConnectorResponse"
                   },
                   "title": "Response Connectors Connectors Get",
                   "type": "array"
@@ -565,8 +1433,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/ConversationSummaryResponse"
                   },
                   "title": "Response List Conversations Conversations Get",
                   "type": "array"
@@ -628,9 +1495,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Conversation Conversations  Conversation Id  Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ConversationResponse"
                 }
               }
             },
@@ -677,9 +1542,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Rename Conversation Conversations  Conversation Id  Patch",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ConversationSummaryResponse"
                 }
               }
             },
@@ -708,8 +1571,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/DocumentResponse"
                   },
                   "title": "Response List Documents Documents Get",
                   "type": "array"
@@ -738,9 +1600,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Upload Document Documents Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/UploadResponse"
                 }
               }
             },
@@ -768,9 +1628,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Index Samples Documents Samples Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SamplesResponse"
                 }
               }
             },
@@ -851,18 +1709,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "title": "Response Health Health Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/HealthResponse"
                 }
               }
             },
@@ -891,9 +1738,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Job Jobs  Job Id  Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/JobResponse"
                 }
               }
             },
@@ -933,18 +1778,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "title": "Response Chat Model Status Models Chat Status Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ModelStatus"
                 }
               }
             },
@@ -972,9 +1806,22 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Quality Quality Get",
-                  "type": "object"
+                  "discriminator": {
+                    "mapping": {
+                      "measured": "#/components/schemas/Measured",
+                      "not_measured": "#/components/schemas/NotMeasured"
+                    },
+                    "propertyName": "state"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/NotMeasured"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Measured"
+                    }
+                  ],
+                  "title": "Response Quality Quality Get"
                 }
               }
             },
@@ -1020,9 +1867,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Unanswered Unanswered Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/UnansweredListResponse"
                 }
               }
             },
@@ -1060,9 +1905,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Recheck All Unanswered Unanswered Recheck All Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/RecheckAllResponse"
                 }
               }
             },
@@ -1150,9 +1993,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Recheck Unanswered Unanswered  Unanswered Id  Recheck Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/RecheckResponse"
                 }
               }
             },

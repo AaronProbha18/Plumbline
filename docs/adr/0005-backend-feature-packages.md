@@ -54,11 +54,6 @@ contract (ADR 0001) and is not a layer.
 | `repo.py` | plain SQL, one function per query; takes a connection; returns dataclasses with internal ids | `psycopg`, `core` | anything else in `plumbline` |
 | `schemas.py` | Pydantic request and response models, public ids only | `pydantic`, `core` | `psycopg`, `repo` |
 
-**Temporary exception.** Routes return schemas, but until issue #109
-(response models for every feature's routes) lands, routes may return plain
-dicts for response bodies. Request models in `schemas.py` are not excepted.
-Remove this paragraph when #109 closes.
-
 A feature repo may read another feature's tables in read-only joins but never
 writes them (`unanswered/repo.py` reads `answers`, `feedback` and `documents`).
 A feature never imports another feature's `repo.py`. When it needs another
@@ -77,7 +72,7 @@ feature, it calls that feature's service.
 - `repo.py` is one function per query, taking a connection and returning
   frozen dataclasses (internal id included) or plain values. It has no rules
   beyond translating a database error.
-- `schemas.py` holds the request models.
+- `schemas.py` holds the request and response models.
 - A feature with no SQL has no `repo.py`; file reads at a trust boundary stay
   in the service (`features/quality/` reads the eval summary file). Such a
   service imports no `psycopg` at all, not even for type hints;

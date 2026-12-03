@@ -10,19 +10,34 @@ from plumbline.api.deps import (
     get_retriever,
 )
 from plumbline.features.unanswered import service
-from plumbline.features.unanswered.schemas import DismissRequest, RecheckAllRequest
+from plumbline.features.unanswered.schemas import (
+    DismissRequest,
+    RecheckAllRequest,
+    RecheckAllResponse,
+    RecheckResponse,
+    UnansweredListResponse,
+)
 
 router = APIRouter()
 
 
-@router.get("/unanswered")
+@router.get(
+    "/unanswered",
+    response_model=UnansweredListResponse,
+    response_model_exclude_unset=True,
+)
 def list_unanswered(
     conn: Conn, days: int | None = None, dismissed: bool = False
 ) -> dict:
     return service.list_groups(conn, days, dismissed)
 
 
-@router.post("/unanswered/recheck-all", status_code=202)
+@router.post(
+    "/unanswered/recheck-all",
+    status_code=202,
+    response_model=RecheckAllResponse,
+    response_model_exclude_unset=True,
+)
 def recheck_all_unanswered(
     request: RecheckAllRequest,
     conn: Conn,
@@ -49,7 +64,11 @@ def restore_unanswered(unanswered_id: str, conn: Conn) -> Response:
     return Response(status_code=204)
 
 
-@router.post("/unanswered/{unanswered_id}/recheck")
+@router.post(
+    "/unanswered/{unanswered_id}/recheck",
+    response_model=RecheckResponse,
+    response_model_exclude_unset=True,
+)
 def recheck_unanswered(
     unanswered_id: str,
     conn: Conn,
