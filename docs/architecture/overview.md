@@ -37,16 +37,16 @@ goes:
 | Adding… | Goes in |
 | --- | --- |
 | a file connector | its own package, registered under the `plumbline.connectors` entry point ([guide](../guides/connector-development-guide.md)); built-ins in `backend/src/plumbline/connectors/builtin/` |
-| an API route | `backend/src/plumbline/features/<name>/routes.py`, an `APIRouter` that `create_app()` in `api/app.py` includes (thin: validate, call a module; errors are mapped once in `api/errors.py`). Providers (`get_conn`, `get_retriever`, `get_recorder`, ...) and the model caches live in `api/deps.py`. `tests/test_boundaries.py` limits what a routes file may import (ADR 0005); today's flat-module imports sit in its temporary `LEGACY_ROUTE_IMPORTS` allowlist, and a service's (today `features/conversations/service.py` -> `plumbline.feedback`) in `LEGACY_SERVICE_IMPORTS`; each entry names the issue that removes it, and an entry the file no longer needs fails the test |
+| an API route | `backend/src/plumbline/features/<name>/routes.py`, an `APIRouter` that `create_app()` in `api/app.py` includes (thin: validate, call a module; errors are mapped once in `api/errors.py`). Providers (`get_conn`, `get_retriever`, `get_recorder`, ...) and the model caches live in `api/deps.py`. `tests/test_boundaries.py` limits what a routes file may import (ADR 0005); today's flat-module imports sit in its temporary `LEGACY_ROUTE_IMPORTS` allowlist, and a service's (today `features/unanswered/service.py` -> `plumbline.graph`) in `LEGACY_SERVICE_IMPORTS`; each entry names the issue that removes it, and an entry the file no longer needs fails the test |
 | a schema change | a new revision in `backend/migrations/versions/` |
 | a UI page or component | `frontend/src/chat/`, `conversations/`, `documents/`, `collections/`, `connectors/`, `unanswered/` or `shell/` (navigation and layout), or a new folder per feature; vendored kit parts in `frontend/src/components/` ([guide §4.1](../guides/frontend-development-guide.md#4-components)) |
 | the quality summary the UI shows | `backend/src/plumbline/quality.py` (`GET /quality`); the Connectors page reads it |
 | the chat model's status (active or unavailable, with a fixed reason) | `backend/src/plumbline/model_status.py`, called by `GET /models/chat/status[?refresh=true]`. An `ollama:` model is looked up with `GET {base}/api/tags` (2 s timeout); any other provider gets one tiny prompt. The result is cached in memory for 30 s per process and `refresh=true` skips the cache. Reasons are fixed ("Model server not reachable", "Model not installed", "Model check failed", "No model configured"); no URL, key or exception text reaches the client. `GET /health` is unchanged and never calls the model |
 | the list of loaded connectors | `features/quality/routes.py` (`GET /connectors`, over the registry) |
-| saved conversations (list, open, rename, delete) | `backend/src/plumbline/features/conversations/`: `routes.py` calls `service.py` (title rules, not-found and invalid-title errors, and `record_turn`, one transaction that creates or resolves the conversation, calls `feedback.record_answer` and touches the conversation), which calls `repo.py` (SQL). `POST /chat` records through the `Recorder` that `get_recorder` in `api/deps.py` builds |
-| the unanswered list (refused and wrong-marked questions), dismiss and restore | `backend/src/plumbline/features/unanswered/`: `routes.py` calls `service.py` (days, reason and not-found rules, the re-check, `ensure_row`), which calls `repo.py` (SQL), for `GET /unanswered` and `POST /unanswered/{id}/dismiss`, `/restore` and `/recheck`; the Unanswered page and the sidebar count use them; `feedback.py` creates each question's row when it writes |
+| saved conversations (list, open, rename, delete) | `backend/src/plumbline/features/conversations/`: `routes.py` calls `service.py` (title rules, not-found and invalid-title errors, and `record_turn`, one transaction that creates or resolves the conversation, calls `features.feedback.service.record_answer` and touches the conversation), which calls `repo.py` (SQL). `POST /chat` records through the `Recorder` that `get_recorder` in `api/deps.py` builds |
+| the unanswered list (refused and wrong-marked questions), dismiss and restore | `backend/src/plumbline/features/unanswered/`: `routes.py` calls `service.py` (days, reason and not-found rules, the re-check, `ensure_row`), which calls `repo.py` (SQL), for `GET /unanswered` and `POST /unanswered/{id}/dismiss`, `/restore` and `/recheck`; the Unanswered page and the sidebar count use them; `features/feedback/service.py` creates each question's row when it writes |
 | collections (create, rename, delete, membership) | `backend/src/plumbline/features/collections/`: `routes.py` calls `service.py` (name rules, not-found and duplicate errors), which calls `repo.py` (SQL). `POST /documents` and `GET /documents` call `service.py`, and `api/deps.py` calls its `resolve_scope` |
-| answer feedback and its export | `backend/src/plumbline/feedback.py` (`plumbline-feedback-export`) |
+| answer feedback and its export | `backend/src/plumbline/features/feedback/`: `routes.py` calls `service.py` (`record_answer`, `save_feedback`, `export_candidates`), which calls `repo.py` (SQL); `cli.py` is `plumbline-feedback-export` |
 | public ids (`new_public_id`) and the request error bases (`PlumblineError`, `NotFound`, `Conflict`, `InvalidInput`, `Unsupported`) | `backend/src/plumbline/core/` (`ids.py`, `errors.py`); the bottom layer ([ADR 0005](../adr/0005-backend-feature-packages.md)) |
 | an eval set | `evals/connectors/<name>/{corpus/,golden.yaml}` |
 
@@ -114,7 +114,7 @@ the steps above apply to each file. Unreadable or unsupported files go into
    must answer only from them and cite every claim. A reply of
    `NOT_IN_SOURCES`, or one with no valid citation, becomes an
    abstention.
-5. The result is recorded as one `answers` row (`feedback.record_answer`),
+5. The result is recorded as one `answers` row (`features.feedback.service.record_answer`),
    through the `Recorder` (`features/conversations/service.py`) that
    `get_recorder` builds. In one transaction it also
    creates the conversation, titled from the question, when the request
@@ -173,7 +173,7 @@ A conversation is a title plus the `answers` rows that point at it, in
 
 1. The UI shows thumbs up and down on a recorded answer (answers and
    abstentions alike); thumbs down can add a reason and comment.
-2. `feedback.save_feedback` upserts the one `feedback` row for that answer,
+2. `features.feedback.service.save_feedback` upserts the one `feedback` row for that answer,
    so a change replaces the earlier rating: **204**. An unknown `answer_id`
    is **404**, an invalid body **422**.
 
@@ -215,8 +215,9 @@ A conversation is a title plus the `answers` rows that point at it, in
 ### Dismiss and restore: `POST /unanswered/{id}/dismiss`, `/restore`
 
 1. `record_answer` (when the answer abstained) and `save_feedback` (when the
-   rating is down) create the question's `unanswered_questions` row in the
-   same transaction (`ON CONFLICT (key) DO NOTHING`), so every listed group
+   rating is down) create the question's `unanswered_questions` row
+   (`ON CONFLICT (key) DO NOTHING`), `record_answer` in its caller's
+   transaction and `save_feedback` in its own, so every listed group
    has a row. Migration `0004` backfilled the existing ones.
 2. Dismiss stores `dismissed_at`, and optionally `dismissal_reason` (`fixed`,
    `not_a_problem`, `other`) and `dismissal_note` (max 500 characters). When
@@ -246,7 +247,7 @@ A conversation is a title plus the `answers` rows that point at it, in
 
 ### Review feedback: `plumbline-feedback-export`
 
-`feedback.export_candidates` turns every feedback row into a candidate in
+`features.feedback.service.export_candidates` turns every feedback row into a candidate in
 the `golden.yaml` shape and writes it to `evals/feedback/candidates.yaml`
 (git-ignored). A maintainer reviews it and copies entries into a golden set
 by hand; nothing is added automatically ([evals README](https://github.com/AaronProbha18/Plumbline/blob/main/evals/README.md#feedback-candidates)).

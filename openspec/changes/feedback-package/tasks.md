@@ -12,4 +12,4 @@
 
 ## 3. Docs
 
-- [ ] 3.1 ADR 0005: rewrite the autocommit paragraph (`record_answer` opens no transaction; the caller owns it) and add `Amended: #95: record_answer opens no transaction.` under Status in the same edit; name `features/<name>/cli.py` as a composition root beside `api/app.py` and `evals/runner.py`. `docs/architecture/overview.md` lines 40, 46, 49, 117, 176, 217, 247-249; `docs/guides/backend-development-guide.md` line 138. Grep for any other `plumbline/feedback.py`, `plumbline.feedback` or `feedback:main` reference and fix it.
+- [x] 3.1 ADR 0005: rewrite the autocommit paragraph (`record_answer` opens no transaction; the caller owns it) and add `Amended: #95: record_answer opens no transaction.` under Status in the same edit; name `features/<name>/cli.py` as a composition root beside `api/app.py` and `evals/runner.py`. `docs/architecture/overview.md` lines 40, 46, 49, 117, 176, 217, 247-249; `docs/guides/backend-development-guide.md` line 138. Grep for any other `plumbline/feedback.py`, `plumbline.feedback` or `feedback:main` reference and fix it.
