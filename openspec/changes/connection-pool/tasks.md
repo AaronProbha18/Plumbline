@@ -6,7 +6,7 @@
 ## 2. Pool
 
 - [x] 2.1 `infra/db.py` `make_pool`; `create_app()` lifespan (`open(wait=False)`, `app.state.pool`, close on shutdown); `get_conn(request)` borrows with `timeout=5`. Full suite and the OpenAPI fixture pass; the only existing test changed is `test_invalid_request_422`, which overrides `get_recorder` (a validation test must not need the database).
-- [ ] 2.2 New tests from `design.md`: reuse (five sequential requests, one pid, `min=max=1`), concurrency (`pg_sleep(0.2)`, two overlapping requests both succeed), shutdown (pool closed), Postgres unavailable (500 within about 6 s). Each uses its own `create_app()` with a test-only route and `with TestClient(app)`.
+- [x] 2.2 New tests from `design.md`: reuse (five sequential requests, one pid, `min=max=1`), concurrency (`pg_sleep(0.2)`, two overlapping requests both succeed), shutdown (pool closed), Postgres unavailable (500 within about 6 s). Each uses its own `create_app()` with a test-only route and `with TestClient(app)`.
 
 ## 3. Docs
 
