@@ -1,7 +1,8 @@
-"""Read the eval runner's summary file and expose an allowlisted view of it."""
+"""Quality: the eval summary view and the connector listing."""
 
 import json
 from pathlib import Path
+from typing import Any
 
 GATED = ("correctness", "faithfulness", "abstention")
 COUNTS = ("answerable_questions", "unanswerable_questions")
@@ -74,3 +75,19 @@ def load_quality(path: Path, running: dict) -> dict:
         "config_differences": diffs,
         "connectors": connectors,
     }
+
+
+_BUILTIN = "plumbline.connectors.builtin"
+
+
+def list_connectors(connectors: dict[str, Any]) -> list[dict]:
+    return [
+        {
+            "name": c.name,
+            "extensions": list(c.extensions),
+            "contract_version": c.contract_version,
+            "builtin": (m := type(c).__module__) == _BUILTIN
+            or m.startswith(_BUILTIN + "."),
+        }
+        for c in sorted(connectors.values(), key=lambda c: c.name)
+    ]
