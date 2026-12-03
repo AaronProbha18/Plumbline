@@ -38,7 +38,7 @@ class DocxConnector:
             blocks = list(document.iter_inner_content())
             core_title = document.core_properties.title
         except Exception as exc:  # any malformed upload is a ParseError, never a 500
-            raise ParseError(f"unreadable DOCX: {exc}") from exc
+            raise ParseError("unreadable DOCX") from exc
 
         h1 = [
             b.text.strip()

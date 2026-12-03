@@ -32,7 +32,7 @@ class PdfConnector:
             ]
             title = (reader.metadata or {}).get("/Title")
         except Exception as exc:  # any malformed upload is a ParseError, never a 500
-            raise ParseError(f"unreadable PDF: {exc}") from exc
+            raise ParseError("unreadable PDF") from exc
         sections = [
             Section(text=text, locator=f"p. {n}")
             for n, text in enumerate(pages, 1)

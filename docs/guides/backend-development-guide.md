@@ -109,7 +109,7 @@ needs the database either overrides `get_conn` or runs the lifespan with
 | 422 | (also) `POST /unanswered/{id}/dismiss` on a Marked wrong group without a `reason` of `fixed`, `not_a_problem` or `other`, or with a `note` over 500 characters |
 | 200 | `GET /quality` always; no usable summary is `state: "not_measured"`, never an error |
 | 200 | (also) `GET /connectors` always; a connector that failed to load or declares another contract version is not listed |
-| 404 | (also) `POST /documents/samples` when the samples directory is missing; the message names the path |
+| 404 | (also) `POST /documents/samples` when the samples directory is missing; the body is fixed text and the path is logged |
 | 415 | no connector handles the file type; the message lists the supported types |
 | 422 | the connector can't read the file (`ParseError`), or the request body is invalid (for `/feedback`: unknown rating or reason, a reason on thumbs up, a comment over 2000 characters; for `PATCH /conversations/{id}`: a title that is empty or over 200 characters after trimming, or a missing `title`) |
 | 500 | anything else; the client never sees internal details |
@@ -179,9 +179,11 @@ folder). The response is `{"indexed": [...], "failed": [...]}`: each `indexed`
 item is the upload response plus `filename`, each `failed` item is
 `{"filename", "reason"}`. It is 200 even when some files fail, so callers must
 read `failed`; only `ParseError` and `UnsupportedFileType` land there, and
-anything else is a 500 as for upload. A missing directory is a 404 naming the
-path. Calling it again adds nothing (`created: false`), because ingestion
-dedupes on the content hash. *Enforced by* the `test_samples_*` tests in
+anything else is a 500 as for upload. A missing directory is a 404 with fixed
+text (the path is logged, not returned). A `failed` reason is the connector's
+fixed message, or `file could not be parsed` if it contains a path or traceback.
+Calling it again adds nothing (`created: false`), because ingestion dedupes on
+the content hash. *Enforced by* the `test_samples_*` tests in
 `tests/test_documents_api.py`.
 
 ## 3. Errors
@@ -200,7 +202,7 @@ an unknown failure into a contract outcome:
 ```python
 # ✅ connectors/builtin/pdf.py: a malformed upload becomes a 422, never a 500
         except Exception as exc:  # any malformed upload is a ParseError, never a 500
-            raise ParseError(f"unreadable PDF: {exc}") from exc
+            raise ParseError("unreadable PDF") from exc
 ```
 
 ```python

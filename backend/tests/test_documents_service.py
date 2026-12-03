@@ -1,12 +1,14 @@
 """Service rules with fake `repo`, `ingest` and collections service: no Postgres."""
 
+import logging
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
+from fake_connectors import LEAK
 
 from plumbline.connectors import ParseError
-from plumbline.core.errors import NotFound
+from plumbline.core.errors import INTERNALS, NotFound
 from plumbline.features.documents import service
 from plumbline.features.documents.repo import DocumentRow
 from plumbline.ingestion import IngestResult, UnsupportedFileType
@@ -106,6 +108,20 @@ def test_samples_collect_unsupported_and_parse_errors(ingested, tmp_path):
         {"filename": "b.txt", "reason": "unsupported file type '.txt'"},
         {"filename": "c.pdf", "reason": "bad pdf"},
     ]
+    assert not any(INTERNALS.search(f["reason"]) for f in out["failed"])
+
+
+def test_samples_replace_a_path_in_the_reason_and_log_it(ingested, tmp_path, caplog):
+    (tmp_path / "a.pdf").write_bytes(b"x")
+    ingested.fail = {"a.pdf": ParseError(LEAK)}
+
+    with caplog.at_level(logging.WARNING):
+        out = service.index_samples(None, tmp_path, {}, None)
+
+    assert out["failed"] == [
+        {"filename": "a.pdf", "reason": "file could not be parsed"}
+    ]
+    assert LEAK in caplog.text
 
 
 def test_samples_let_other_errors_propagate(ingested, tmp_path):
@@ -116,13 +132,14 @@ def test_samples_let_other_errors_propagate(ingested, tmp_path):
         service.index_samples(None, tmp_path, {}, None)
 
 
-def test_missing_samples_directory_is_not_found(ingested, tmp_path):
+def test_missing_samples_directory_is_not_found(ingested, tmp_path, caplog):
     missing = tmp_path / "nope"
 
-    with pytest.raises(NotFound) as exc:
+    with caplog.at_level(logging.WARNING), pytest.raises(NotFound) as exc:
         service.index_samples(None, missing, {}, None)
 
-    assert str(exc.value) == f"samples directory not found: {missing}"
+    assert str(exc.value) == "samples directory not found"
+    assert str(missing) in caplog.text
     assert ingested.calls == []
 
 
