@@ -10,4 +10,4 @@
 
 ## 3. Docs
 
-- [ ] 3.1 ADR 0005 anatomy: "A feature with no SQL has no `repo.py`; file reads at a trust boundary stay in the service", and the no-`psycopg` rule for such a service. `docs/architecture/overview.md` lines 43 and 269, `docs/guides/backend-development-guide.md` line 143; grep for any other `quality.py` or `plumbline.quality` reference.
+- [x] 3.1 ADR 0005 anatomy: "A feature with no SQL has no `repo.py`; file reads at a trust boundary stay in the service", and the no-`psycopg` rule for such a service. `docs/architecture/overview.md` lines 43 and 269, `docs/guides/backend-development-guide.md` line 143; grep for any other `quality.py` or `plumbline.quality` reference.

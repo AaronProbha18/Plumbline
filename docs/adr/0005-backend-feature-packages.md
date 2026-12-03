@@ -77,6 +77,10 @@ feature, it calls that feature's service.
   frozen dataclasses (internal id included) or plain values. It has no rules
   beyond translating a database error.
 - `schemas.py` holds the request models.
+- A feature with no SQL has no `repo.py`; file reads at a trust boundary stay
+  in the service (`features/quality/` reads the eval summary file). Such a
+  service imports no `psycopg` at all, not even for type hints;
+  `test_boundaries.py` enforces it.
 
 *`DuplicateKey`.* A repo defines `class DuplicateKey(Exception)` and catches
 `psycopg.errors.UniqueViolation` in the functions that can hit a unique

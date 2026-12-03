@@ -41,9 +41,9 @@ goes:
 | an API route | `backend/src/plumbline/features/<name>/routes.py`, an `APIRouter` that `create_app()` in `api/app.py` includes (thin: validate, call a module; errors are mapped once in `api/errors.py`). Providers (`get_conn`, `get_retriever`, `get_recorder`, ...) and the model caches live in `api/deps.py`. `tests/test_boundaries.py` limits what a routes file may import (ADR 0005); today's flat-module imports sit in its temporary `LEGACY_ROUTE_IMPORTS` allowlist, and a service's (today `features/unanswered/service.py` -> `plumbline.graph`) in `LEGACY_SERVICE_IMPORTS`; each entry names the issue that removes it, and an entry the file no longer needs fails the test |
 | a schema change | a new revision in `backend/migrations/versions/` |
 | a UI page or component | `frontend/src/chat/`, `conversations/`, `documents/`, `collections/`, `connectors/`, `unanswered/` or `shell/` (navigation and layout), or a new folder per feature; vendored kit parts in `frontend/src/components/` ([guide §4.1](../guides/frontend-development-guide.md#4-components)) |
-| the quality summary the UI shows | `backend/src/plumbline/quality.py` (`GET /quality`); the Connectors page reads it |
+| the quality summary the UI shows | `backend/src/plumbline/features/quality/service.py` (`GET /quality`); the Connectors page reads it |
 | the chat model's status (active or unavailable, with a fixed reason) | `backend/src/plumbline/model_status.py`, called by `GET /models/chat/status[?refresh=true]`. An `ollama:` model is looked up with `GET {base}/api/tags` (2 s timeout); any other provider gets one tiny prompt. The result is cached in memory for 30 s per process and `refresh=true` skips the cache. Reasons are fixed ("Model server not reachable", "Model not installed", "Model check failed", "No model configured"); no URL, key or exception text reaches the client. `GET /health` is unchanged and never calls the model |
-| the list of loaded connectors | `features/quality/routes.py` (`GET /connectors`, over the registry) |
+| the list of loaded connectors | `features/quality/` (`GET /connectors`: `routes.py` calls `service.list_connectors`, over the registry) |
 | saved conversations (list, open, rename, delete) | `backend/src/plumbline/features/conversations/`: `routes.py` calls `service.py` (title rules, not-found and invalid-title errors, and `record_turn`, one transaction that creates or resolves the conversation, calls `features.feedback.service.record_answer` and touches the conversation), which calls `repo.py` (SQL). `POST /chat` records through the `Recorder` that `get_recorder` in `api/deps.py` builds |
 | the unanswered list (refused and wrong-marked questions), dismiss and restore | `backend/src/plumbline/features/unanswered/`: `routes.py` calls `service.py` (days, reason and not-found rules, the re-check, `ensure_row`), which calls `repo.py` (SQL), for `GET /unanswered` and `POST /unanswered/{id}/dismiss`, `/restore` and `/recheck`; the Unanswered page and the sidebar count use them; `features/feedback/service.py` creates each question's row when it writes |
 | collections (create, rename, delete, membership) | `backend/src/plumbline/features/collections/`: `routes.py` calls `service.py` (name rules, not-found and duplicate errors), which calls `repo.py` (SQL). `POST /documents` and `GET /documents` call `service.py`, and `api/deps.py` calls its `resolve_scope` |
@@ -269,7 +269,7 @@ by hand; nothing is added automatically ([evals README](https://github.com/Aaron
 1. The route reads the runner's summary file on every request:
    `PLUMBLINE_EVAL_SUMMARY`, default `evals/reports/latest.summary.json`.
    It uses no database and no model.
-2. `quality.load_quality` returns `not_measured` (with the eval command) when
+2. `features/quality/service.py` `load_quality` returns `not_measured` (with the eval command) when
    the file is missing or invalid, the run stopped at the judge gate (exit 2)
    or was sampled. Otherwise it returns allowlisted fields only: PASS/FAIL per
    connector as the runner wrote it, the three gated metrics, run date, model

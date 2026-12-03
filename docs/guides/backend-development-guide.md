@@ -140,7 +140,7 @@ conversation. If recording fails the client gets `error`, never an answer it can
 rate, and no conversation is created. `/chat` still answers only the last
 message; a conversation groups answers and does not give the model history.
 
-**2.5 `/quality` is an allowlist.** `quality.load_quality` reads the eval
+**2.5 `/quality` is an allowlist.** `load_quality` in `features/quality/service.py` reads the eval
 runner's summary file (`PLUMBLINE_EVAL_SUMMARY`, default
 `evals/reports/latest.summary.json`) and builds the response from named
 fields only: the three gated metrics, PASS/FAIL and `failed` as the runner
