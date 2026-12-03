@@ -1,6 +1,6 @@
 ## 1. Storage and runner
 
-- [ ] 1.1 Alembic `0008_jobs`: the `jobs` table and `jobs_one_active_per_kind` partial unique index from `design.md`; the same in `datamodel/models/plumbline/domains/rag/tables/jobs.yaml` (`where:` on the index), `make validate` and the drift check. Migration tests: the index refuses a second active job of a kind and allows one after the first finishes; checks refuse an unknown kind or state; downgrade drops the table.
+- [x] 1.1 Alembic `0008_jobs`: the `jobs` table and `jobs_one_active_per_kind` partial unique index from `design.md`; the same in `datamodel/models/plumbline/domains/rag/tables/jobs.yaml` (`where:` on the index), `make validate` and the drift check. Migration tests: the index refuses a second active job of a kind and allows one after the first finishes; checks refuse an unknown kind or state; downgrade drops the table.
 - [ ] 1.2 `core/protocols.py` `JobRunner` (`submit -> (job_id, created)`, `status`). If #99 created the file first, add to it.
 - [ ] 1.3 `infra/jobs.py` `InProcessJobRunner`: `submit` (`ON CONFLICT DO NOTHING` then select the active job), worker (running, progress callback, succeeded/failed with fixed `error`, exception logged), `status`, `recover_interrupted`, `shutdown`. Tests on the test database with fake handlers: progress mid-run then `succeeded`; raising handler gives `failed`/`job failed` and is logged; recovery; **two concurrent submits create one row and return the same id**; `INTERNALS` finds nothing in `error` or `result` when the handler raised with a path.
 
