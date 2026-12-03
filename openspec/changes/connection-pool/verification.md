@@ -16,3 +16,44 @@
 - **Existing test changed (2.1):** `test_invalid_request_422` overrides `get_recorder`. It is a validation test and previously opened a real database connection only because FastAPI resolves `get_recorder` -> `get_conn` before returning the 422. design.md and tasks.md amended first.
 - **Licence:** LGPL-3.0-only accepted; same as `psycopg`, already a dependency.
 - **Lifespan:** `pool.close()` in `finally`, so the pool closes even if shutdown is interrupted by an exception.
+
+## Checks Run
+
+| Command | Result |
+| --- | --- |
+| `uv run ruff check .` (backend/) | All checks passed |
+| `uv run ruff format --check .` (backend/) | 129 files already formatted |
+| `uv run python -m pytest -q -rs` (backend/, Postgres up) | 486 passed, 1 skipped (`tests/test_models.py:67`, needs Ollama; skipped at baseline too) |
+| `openspec validate connection-pool` | Change 'connection-pool' is valid |
+| Old-behaviour check: `get_conn` temporarily switched to a fresh `psycopg.connect(..., autocommit=True, connect_timeout=5)`; `uv run python -m pytest tests/test_pool.py -q -x -k reuse` | FAILED as intended: `assert 5 == 1`, pids `{9810, 9813, 9814, 9815, 9816}` (five different backends) |
+| Revert: `git checkout backend/src/plumbline/api/deps.py`; `git status --porcelain` | Empty (clean tree) |
+| `uv run python -m pytest tests/test_pool.py -q` after the revert | 5 passed |
+
+Not run this session: frontend checks, evals, smoke script, `mkdocs build --strict`, a type checker (AGENTS.md lists none). No `db-change` label and no Alembic revision, so no drift check.
+
+## Scenario Coverage
+
+The change has no `specs/` directory, so there are no `#### Scenario:` entries. Coverage against the design.md Tests section:
+
+| design.md test | Test |
+| --- | --- |
+| Reuse (five requests, one pid, min=max=1) | `tests/test_pool.py::test_sequential_requests_reuse_one_connection` |
+| Concurrency (`pg_sleep(0.2)`, two overlapping requests) | `tests/test_pool.py` concurrency test |
+| Shutdown (pool closed) | `tests/test_pool.py` shutdown test |
+| Unavailable (500 after the borrow timeout) | `tests/test_pool.py::test_unavailable_postgres_is_a_500_after_the_borrow_timeout` (4.5 <= t < 8 s) |
+| Unavailable raises `PoolTimeout` | `tests/test_pool.py::test_unavailable_postgres_raises_pool_timeout` |
+| Settings (defaults, rejections) | `tests/test_settings.py` |
+
+## Eval Results
+
+N/A per eval-plan.
+
+## Deviations
+
+- One existing test changed (`test_invalid_request_422` overrides `get_recorder`); design.md and tasks.md were amended first (commit 7de40c4).
+- Floor `psycopg-pool>=3.2.1` instead of 3.2.0.
+- Lifespan closes the pool in `finally`.
+
+## Verdict
+
+PASS
