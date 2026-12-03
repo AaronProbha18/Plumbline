@@ -171,7 +171,13 @@ removing the entry), and every entry names `#<issue>`.
 - A new feature is a copy of the four-file pattern, not a design decision.
 - OPEN QUESTION: settings library (`pydantic-settings` as a new dependency,
   or a frozen dataclass).
-- OPEN QUESTION: a job runner with a `jobs` table needs its own decision.
+- The job runner is decided (#101): a Postgres `jobs` table, one API
+  process and one worker thread (`infra/jobs.py`, behind the `JobRunner`
+  protocol in `core/protocols.py`), at most one active job per kind enforced by
+  a partial unique index. Startup marks every `queued` or `running` job failed
+  (`interrupted by restart`), so **background jobs assume a single API
+  process**: with several workers, a restarting one would fail another's live
+  job. Whether re-index needs a real queue is decided in F43.
 - The connection pool is decided: `infra/db.py` (`make_pool`) is the layer's
   first file, composed in `api/app.py`. `plumbline/db.py` (`database_url()`,
   used by the eval runner and migrations) converges with it later.

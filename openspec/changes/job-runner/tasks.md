@@ -17,4 +17,4 @@
 
 ## 4. Docs
 
-- [ ] 4.1 ADR 0005: the job-runner OPEN QUESTION becomes a decision (a table, one API process, one worker thread; queues decided in F43); background jobs assume a single API process. `docs/architecture/overview.md`: the jobs table, the two endpoints, the Re-check all flow, and the single-process deployment note. Backend and frontend guides where Re-check all or long work is described.
+- [x] 4.1 ADR 0005: the job-runner OPEN QUESTION becomes a decision (a table, one API process, one worker thread; queues decided in F43); background jobs assume a single API process. `docs/architecture/overview.md`: the jobs table, the two endpoints, the Re-check all flow, and the single-process deployment note. Backend and frontend guides where Re-check all or long work is described.

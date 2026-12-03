@@ -85,6 +85,19 @@ handed out. The pool is per process: N workers hold up to N x
 needs the database either overrides `get_conn` or runs the lifespan with
 `with TestClient(app)`.
 
+**1.6 Long work is a job.** Work that outlasts a request runs through the
+`JobRunner` protocol (`core/protocols.py`), never in a route: a service calls
+`runner.submit(kind, payload)` and returns the job id at once, and the route
+gets the runner from `api/deps.get_job_runner`. `infra/jobs.InProcessJobRunner`
+runs one job at a time on a worker thread with its own pool connection, one
+active job per kind (a partial unique index on `jobs`), and a handler
+`(conn, payload, progress) -> result` registered in `create_app()`. A failed
+job's `error` is fixed text; the exception goes to the log. A feature never
+imports `infra` (`tests/test_boundaries.py`). Startup fails every active job,
+so jobs assume a single API process. To add a kind: add it to the `jobs.kind`
+`CHECK` in a migration and the data model, write the handler, and register it
+in `create_app()`.
+
 ## 2. API conventions
 
 **2.1 Status codes mean one thing each.**
@@ -106,6 +119,8 @@ needs the database either overrides `get_conn` or runs the lifespan with
 | 204 | (also) `POST /unanswered/{id}/restore` showed it again with its full count; 404 "Not found" for an unknown id |
 | 404 | (also) `POST /unanswered/{id}/dismiss` for an unknown id; the message is always "Not found" |
 | 200 | (also) `POST /unanswered/{id}/recheck`: `{resolved, document_title?}`; it records no answer, conversation or turn. 404 "Not found" for an unknown or dismissed id, 503 "Re-check failed" when the pipeline fails (nothing written). A re-check holds the local model for its whole run, so chat requests wait behind it |
+| 202 | (also) `POST /unanswered/recheck-all` with `{"days": 7 \| 30 \| 90 \| null}` started a job: `{job_id}`; 200 with the running job's id when one is already active; 422 for another `days` |
+| 200 | (also) `GET /jobs/{job_id}`: `{id, kind, state, done, total, result, error, created_at, started_at, finished_at}`; 404 "Job not found" for an unknown id; a failed job's `error` is `job failed` or `interrupted by restart` |
 | 422 | (also) `POST /unanswered/{id}/dismiss` on a Marked wrong group without a `reason` of `fixed`, `not_a_problem` or `other`, or with a `note` over 500 characters |
 | 200 | `GET /quality` always; no usable summary is `state: "not_measured"`, never an error |
 | 200 | (also) `GET /connectors` always; a connector that failed to load or declares another contract version is not listed |
