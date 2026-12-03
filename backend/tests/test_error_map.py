@@ -6,7 +6,7 @@ from fake_embeddings import FakeEmbeddings
 from fastapi.testclient import TestClient
 
 from plumbline.api.app import app
-from plumbline.api.deps import get_conn, get_embeddings
+from plumbline.api.deps import get_conn, get_embeddings, get_llm, get_retriever
 from plumbline.features.conversations import service
 from plumbline.feedback import FeedbackRequest, record_answer, save_feedback
 
@@ -101,3 +101,26 @@ def test_invalid_title_422(client, database_url):
 
     assert r.status_code == 422
     assert r.json() == {"detail": "title must be 1-200 characters"}
+
+
+def test_unavailable_503(client, database_url, monkeypatch):
+    result = {"answer": "x", "citations": [], "abstained": True}
+    with psycopg.connect(database_url, autocommit=True) as db:
+        record_answer(
+            db, "Refused?", result, chat_model="m", embedding_model="e", threshold=0.3
+        )
+    uid = client.get("/unanswered").json()["items"][0]["id"]
+
+    def boom(retriever, llm, threshold):
+        raise RuntimeError("model down SECRET")
+
+    app.dependency_overrides[get_retriever] = lambda: None
+    app.dependency_overrides[get_llm] = lambda: None
+    monkeypatch.setattr("plumbline.features.unanswered.service.build_graph", boom)
+
+    r = client.post(f"/unanswered/{uid}/recheck")
+
+    assert r.status_code == 503
+    assert r.json() == {"detail": "Re-check failed"}
+    assert "SECRET" not in r.text
+    _no_internals(r.text)

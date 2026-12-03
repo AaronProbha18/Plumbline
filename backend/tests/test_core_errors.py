@@ -4,6 +4,7 @@ from plumbline.core.errors import (
     Conflict,
     InvalidInput,
     PlumblineError,
+    Unavailable,
     Unsupported,
 )
 from plumbline.features.collections.service import DuplicateName, InvalidName
@@ -20,6 +21,7 @@ from plumbline.ingestion import UnsupportedFileType
         (ReasonRequired, InvalidInput),
         (DuplicateName, Conflict),
         (UnsupportedFileType, Unsupported),
+        (Unavailable, PlumblineError),
     ],
 )
 def test_request_errors_subclass_their_base(error, base):

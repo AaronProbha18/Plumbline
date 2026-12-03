@@ -49,7 +49,14 @@ def test_core_imports_no_io_or_other_plumbline_package():
             assert root != "plumbline" or module.startswith("plumbline.core"), path.name
 
 
-_CORE_ERRORS = {"PlumblineError", "NotFound", "Conflict", "InvalidInput", "Unsupported"}
+_CORE_ERRORS = {
+    "PlumblineError",
+    "NotFound",
+    "Conflict",
+    "InvalidInput",
+    "Unsupported",
+    "Unavailable",
+}
 
 
 def test_app_maps_no_core_error_by_hand():
