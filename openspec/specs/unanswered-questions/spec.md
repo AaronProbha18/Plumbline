@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Showing which questions Plumbline could not answer: refused answers and answers marked wrong are listed by question, on a page reached from the sidebar and from a refusal in the chat, so the owner can see which document is missing. The list is derived from stored answers and feedback on every call; a small table holds each question's opaque id and its dismissal. How answers and refusals are produced is unchanged. Introduced by the `unanswered-questions` change (issue #37); dismiss and restore added by the `dismiss-unanswered` change (issue #60).
+Showing which questions Plumbline could not answer: refused answers and answers marked wrong are listed by question, on a page reached from the sidebar and from a refusal in the chat, so the owner can see which document is missing. The list is derived from stored answers and feedback on every call; a small table holds each question's opaque id and its dismissal. How answers and refusals are produced is unchanged. Introduced by the `unanswered-questions` change (issue #37); dismiss and restore added by the `dismiss-unanswered` change (issue #60); Re-check all became a server job in the `job-runner` change (issue #101).
 
 ## Requirements
 
@@ -200,13 +200,33 @@ The dismiss and restore endpoints SHALL return 404 with no internal details for 
 
 ### Requirement: Re-check all
 
-The Unanswered page SHALL offer Re-check all, which re-checks open rows one at a time from the page, shows and announces progress, shows an error on a row whose re-check fails and continues, and stops when the person leaves the page. The rest of the app SHALL stay usable during the run.
+The Unanswered page SHALL offer Re-check all, which submits one server job for the open rows the page lists (the selected range, at most 100) and returns at once with a job id. The page SHALL poll the job and show and announce its progress, then a summary of how many questions are now answered and how many failed, refresh the list, and mark each failed row. Only one Re-check all SHALL run at a time: starting it while one is running SHALL return the running job's id. Leaving the page SHALL stop polling, not the job; returning to the page in the same tab SHALL resume showing its progress. The rest of the app SHALL stay usable during the run.
+
+Known gap, by design: a second tab, or a browser without the stored job id, shows no progress until the person clicks Re-check all, which returns the running job's id and resumes polling. There is no endpoint for finding the active job.
 
 #### Scenario: One at a time with progress
 
-- **GIVEN** Re-check all
-- **WHEN** it runs
-- **THEN** questions are checked one at a time with progress shown, and the person can keep using the app
+- **GIVEN** open questions on the Unanswered page
+- **WHEN** the person starts Re-check all
+- **THEN** the request returns a job id at once, the server re-checks the questions one at a time, and the page shows "Re-checking N of M" until the job finishes, then the summary, while the person can keep using the app
+
+#### Scenario: Leaving and returning
+
+- **GIVEN** a running Re-check all
+- **WHEN** the person leaves the page and comes back in the same tab
+- **THEN** the job kept running and the page shows its current progress
+
+#### Scenario: One run at a time
+
+- **GIVEN** a running Re-check all
+- **WHEN** Re-check all is started again, even by two requests at once
+- **THEN** no second job is created and both get the running job's id
+
+#### Scenario: A row fails
+
+- **GIVEN** a Re-check all in which one question's re-check fails
+- **WHEN** the job finishes
+- **THEN** the other questions were still re-checked, the summary counts one failed, and that row shows its error state
 
 ### Requirement: Resolved questions return only on a new failure
 

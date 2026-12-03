@@ -6,8 +6,10 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from psycopg import sql
+from psycopg_pool import ConnectionPool
 
 from plumbline import db
+from plumbline.infra.jobs import InProcessJobRunner
 
 
 @pytest.fixture(scope="session")
@@ -43,3 +45,21 @@ def migrate(database_url, monkeypatch):
     cfg = Config(Path(__file__).parents[1] / "alembic.ini")
     yield lambda rev="head": command.upgrade(cfg, rev)
     command.downgrade(cfg, "base")
+
+
+@pytest.fixture
+def job_handlers():
+    """The handlers `job_runner` runs; a test sets its kind before submitting."""
+    return {}
+
+
+@pytest.fixture
+def job_runner(migrate, database_url, job_handlers):
+    """A real runner on the test database, for tests that run jobs end to end."""
+    migrate()
+    with ConnectionPool(
+        database_url, min_size=1, max_size=5, kwargs={"autocommit": True}
+    ) as pool:
+        runner = InProcessJobRunner(pool, job_handlers)
+        yield runner
+        runner.shutdown()

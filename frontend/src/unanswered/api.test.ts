@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { dismissUnanswered, listUnanswered, recheckUnanswered, restoreUnanswered } from './api'
+import { dismissUnanswered, getJob, listUnanswered, recheckUnanswered, restoreUnanswered, startRecheckAll } from './api'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -65,7 +65,7 @@ describe('dismissUnanswered', () => {
     })
   })
 
-  it.each([404, 422, 500])('throws on %i', async (status) => {
+  it.each([404, 422, 500])('throws an error carrying the status %i', async (status) => {
     stubFetch(status)
     await expect(dismissUnanswered('uq_1')).rejects.toThrow()
   })
@@ -91,8 +91,45 @@ describe('recheckUnanswered', () => {
     expect(fetchMock).toHaveBeenCalledWith('/unanswered/uq_1/recheck', { method: 'POST' })
   })
 
-  it.each([404, 503])('throws on %i', async (status) => {
+  it.each([404, 503])('throws an error carrying the status %i', async (status) => {
     stubFetch(status)
     await expect(recheckUnanswered('uq_1')).rejects.toThrow()
+  })
+})
+
+describe('startRecheckAll', () => {
+  it.each([202, 200])('posts the range and returns the job id on %i', async (status) => {
+    const fetchMock = stubFetch(status, { job_id: 'job_1' })
+    expect(await startRecheckAll(30)).toBe('job_1')
+    expect(fetchMock).toHaveBeenCalledWith('/unanswered/recheck-all', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ days: 30 }),
+    })
+  })
+
+  it('sends null for all time', async () => {
+    const fetchMock = stubFetch(202, { job_id: 'job_1' })
+    await startRecheckAll(null)
+    expect(fetchMock).toHaveBeenCalledWith('/unanswered/recheck-all', expect.objectContaining({ body: '{"days":null}' }))
+  })
+
+  it.each([422, 500])('throws an error carrying the status %i', async (status) => {
+    stubFetch(status)
+    await expect(startRecheckAll(30)).rejects.toThrow()
+  })
+})
+
+describe('getJob', () => {
+  it('gets the job by id', async () => {
+    const job = { id: 'job_1', kind: 'recheck_all', state: 'running', done: 1, total: 3, result: null, error: null }
+    const fetchMock = stubFetch(200, job)
+    expect(await getJob('job_1')).toEqual(job)
+    expect(fetchMock).toHaveBeenCalledWith('/jobs/job_1')
+  })
+
+  it.each([404, 500])('throws an error carrying the status %i', async (status) => {
+    stubFetch(status)
+    await expect(getJob('job_1')).rejects.toMatchObject({ status })
   })
 })

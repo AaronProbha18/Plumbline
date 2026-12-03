@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import { REASONS } from '../feedback/reasons'
 import { PageBody, PageHeader } from '../shell/PageHeader'
 import { isPlainClick, navigate } from '../shell/route'
-import type { DismissalReason, Range, UnansweredCounts, UnansweredItem } from './api'
+import type { DismissalReason, Job, Range, UnansweredCounts, UnansweredItem } from './api'
+import { useRecheckAllJob } from './useRecheckAllJob'
 import { useUnanswered } from './useUnanswered'
 
 const DISMISS_REASONS: { value: DismissalReason; label: string; hint: string }[] = [
@@ -144,7 +145,7 @@ type ViewProps = {
   onRestore: (id: string) => void
   onRecheck: (item: UnansweredItem) => void
   onRecheckAll?: () => void
-  /** Re-check all is running or has finished: "Re-checking 2 of 5", announced politely. */
+  /** Re-check all is running or has finished: "Re-checking 2 of 5", then its summary, announced politely. */
   progress?: string
   running?: boolean
   rowState?: Record<string, RowState>
@@ -302,6 +303,15 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
   )
 }
 
+/** What the polite live region says about Re-check all: progress, then the summary, or that it stopped. */
+function progressText(job: Job | null, lost: boolean): string {
+  if (lost || job?.state === 'failed') return 'Re-check all stopped. Try again.'
+  if (!job) return ''
+  if (job.state === 'succeeded' && job.result)
+    return `Re-checked ${job.total} ${job.total === 1 ? 'question' : 'questions'}: ${job.result.resolved} now answered, ${job.result.failed.length} failed`
+  return job.total > 0 ? `Re-checking ${job.done} of ${job.total}` : 'Re-checking…'
+}
+
 /** Unanswered page: refused and wrong-marked questions for a range, default Last 30 days; `onChanged` fires after a dismiss or restore. */
 // ponytail: no loaded flag, so the empty state flashes before the first response; add `loaded` like useDocuments if it matters
 export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
@@ -310,16 +320,20 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
   const [undo, setUndo] = useState<{ id: string; question: string } | null>(null)
   const [rowState, setRowState] = useState<Record<string, RowState>>({})
   const [notice, setNotice] = useState('')
-  const { items, counts, message, dismiss, restore, recheck } = useUnanswered(days, dismissed)
-  const [progress, setProgress] = useState('')
-  const [running, setRunning] = useState(false)
-  const stop = useRef<AbortController | null>(null)
-  useEffect(() => () => stop.current?.abort(), [])
-  const checkRow = async (item: UnansweredItem, signal?: AbortSignal) => {
+  const { items, counts, message, refresh, dismiss, restore, recheck } = useUnanswered(days, dismissed)
+  const [hideProgress, setHideProgress] = useState(false)
+  /** The job is done: mark the rows whose re-check failed and reload the list (a resolved row leaves it). */
+  const finishRecheckAll = (finished: Job) => {
+    if (!finished.result) return
+    setRowState((s) => ({ ...s, ...Object.fromEntries(finished.result!.failed.map((id) => [id, 'error' as const])) }))
+    refresh()
+    if (finished.result.resolved > 0) onChanged?.()
+  }
+  const { job, running, lost, start } = useRecheckAllJob(finishRecheckAll)
+  const checkRow = async (item: UnansweredItem) => {
     setNotice('')
     setRowState((s) => ({ ...s, [item.id]: 'busy' }))
-    const result = await recheck(item.id, signal)
-    if (signal?.aborted) return
+    const result = await recheck(item.id)
     setRowState((s) => {
       const next = { ...s, [item.id]: result ? ('still' as const) : ('error' as const) }
       if (result?.resolved) delete next[item.id]
@@ -330,20 +344,7 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
       onChanged?.()
     }
   }
-  /** One request at a time over the listed open rows; a failed row shows its error and the run goes on. */
-  const checkAll = async () => {
-    const controller = new AbortController()
-    stop.current = controller
-    const queue = items.slice()
-    setRunning(true)
-    for (const [i, item] of queue.entries()) {
-      setProgress(`Re-checking ${i + 1} of ${queue.length}`)
-      await checkRow(item, controller.signal)
-      if (controller.signal.aborted) return
-    }
-    setProgress(`Re-checked ${queue.length} ${queue.length === 1 ? 'question' : 'questions'}`)
-    setRunning(false)
-  }
+  const progress = hideProgress ? '' : progressText(job, lost)
   useEffect(() => {
     if (!undo) return
     const timer = setTimeout(() => setUndo(null), 8000)
@@ -372,10 +373,14 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
         if (await restore(id)) onChanged?.()
       }}
       onRecheck={(item) => {
-        setProgress('')
+        setHideProgress(true)
         checkRow(item)
       }}
-      onRecheckAll={checkAll}
+      onRecheckAll={() => {
+        setHideProgress(false)
+        setRowState({})
+        start(days)
+      }}
       progress={progress}
       running={running}
       rowState={rowState}

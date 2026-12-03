@@ -252,6 +252,50 @@ def test_unanswered_questions_key_is_unique(migrate, database_url):
             )
 
 
+_JOB = "INSERT INTO jobs (public_id, kind, state, payload) VALUES (%s, %s, %s, '{}')"
+
+
+def test_jobs_allow_one_active_job_per_kind(migrate, database_url):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        conn.execute(_JOB, ("job_a", "recheck_all", "running"))
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            conn.execute(_JOB, ("job_b", "recheck_all", "queued"))
+        conn.rollback()
+        conn.execute("UPDATE jobs SET state = 'succeeded' WHERE public_id = 'job_a'")
+        conn.execute(_JOB, ("job_c", "recheck_all", "queued"))  # allowed once finished
+        conn.execute(_JOB, ("job_d", "recheck_all", "failed"))  # finished rows pile up
+
+
+def test_jobs_runner_id_is_optional(migrate, database_url):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        conn.execute(_JOB, ("job_n", "recheck_all", "failed"))
+        conn.execute(
+            "INSERT INTO jobs (public_id, kind, state, payload, runner_id)"
+            " VALUES ('job_u', 'recheck_all', 'failed', '{}', 'runner-1')"
+        )
+        assert conn.execute("SELECT count(runner_id) FROM jobs").fetchone() == (1,)
+
+
+@pytest.mark.parametrize("kind, state", [("bogus", "queued"), ("recheck_all", "bogus")])
+def test_jobs_checks_reject(migrate, database_url, kind, state):
+    migrate()
+    with (
+        psycopg.connect(database_url) as conn,
+        pytest.raises(psycopg.errors.CheckViolation),
+    ):
+        conn.execute(_JOB, ("job_x", kind, state))
+
+
+def test_downgrade_0008_drops_jobs(migrate, database_url):
+    migrate()
+    command.downgrade(Config(INI), "0007")
+
+    assert _query(database_url, "SELECT to_regclass('jobs')") == [(None,)]
+    migrate()  # upgrades cleanly again
+
+
 def test_missing_dim_fails_clearly(migrate, monkeypatch):
     monkeypatch.delenv("PLUMBLINE_EMBEDDING_DIM")
 

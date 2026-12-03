@@ -156,6 +156,7 @@ FEATURE_PACKAGES = [
     "documents",
     "quality",
     "chat",
+    "jobs",
 ]
 
 
@@ -228,6 +229,20 @@ def test_legacy_service_imports_name_an_issue():
     for rel, entries in LEGACY_SERVICE_IMPORTS.items():
         for module, issue in entries:
             assert re.fullmatch(r"#\d+", issue), f"{rel}: {module} has no #<number>"
+
+
+def test_no_feature_file_imports_infra():
+    files = list(PKG.glob("features/*/*.py"))
+    assert len(files) > 1, "no feature files found"
+    for path in files:
+        forbidden = {
+            m
+            for m in _internal_imports(path) | _imports(path)
+            if _in(m, "plumbline.infra")
+        }
+        assert not forbidden, (
+            f"{path.relative_to(PKG).as_posix()} imports {sorted(forbidden)}"
+        )
 
 
 def test_feature_repo_imports_only_psycopg_and_core():

@@ -10,6 +10,7 @@ from fastapi import Depends, Request
 from plumbline import models
 from plumbline.connectors import FileConnector
 from plumbline.connectors.registry import load_connectors
+from plumbline.core.protocols import JobRunner
 from plumbline.core.settings import Settings
 from plumbline.features.collections import service as collections_service
 from plumbline.features.conversations import service as conversations_service
@@ -79,10 +80,21 @@ def get_llm(settings: Cfg) -> _LazyLLM:
 Conn = Annotated[psycopg.Connection, Depends(get_conn)]
 
 
-def get_retriever(conn: Conn, embeddings: Annotated[object, Depends(get_embeddings)]):
+def make_retriever(conn: psycopg.Connection, embeddings: object):
     return lambda question, top_k, collection_ids=None: retrieve(
         conn, embeddings, question, top_k, collection_ids
     )
+
+
+def get_retriever(conn: Conn, embeddings: Annotated[object, Depends(get_embeddings)]):
+    return make_retriever(conn, embeddings)
+
+
+def get_job_runner(request: Request) -> JobRunner:
+    return request.app.state.job_runner
+
+
+Runner = Annotated[JobRunner, Depends(get_job_runner)]
 
 
 def get_scoper(conn: Conn):

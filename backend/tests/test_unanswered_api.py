@@ -1,11 +1,15 @@
+import threading
+import time
+
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
 from plumbline.api.app import app
-from plumbline.api.deps import get_conn, get_llm, get_retriever
+from plumbline.api.deps import get_conn, get_job_runner, get_llm, get_retriever
 from plumbline.features.feedback.schemas import FeedbackRequest
 from plumbline.features.feedback.service import record_answer, save_feedback
+from plumbline.features.unanswered import service
 
 pytestmark = pytest.mark.db
 
@@ -301,3 +305,92 @@ def test_recheck_pipeline_failure_is_503_and_writes_nothing(client, db, recheck)
         "SELECT resolved_at, last_rechecked_at FROM unanswered_questions"
     ).fetchone()
     assert row == (None, None)
+
+
+@pytest.fixture
+def runner_client(client, job_runner):
+    app.dependency_overrides[get_job_runner] = lambda: job_runner
+    return client
+
+
+def test_recheck_all_is_202_then_200_with_the_same_id_while_running(
+    runner_client, db, job_handlers
+):
+    release = threading.Event()
+    job_handlers["recheck_all"] = lambda conn, payload, progress: (
+        release.wait(5) and {"resolved": 0, "still": 0, "failed": []}
+    )
+    _add(db, "Refused?", abstained=True)
+
+    first = runner_client.post("/unanswered/recheck-all", json={"days": None})
+    second = runner_client.post("/unanswered/recheck-all", json={"days": 7})
+    release.set()
+
+    assert first.status_code == 202
+    assert first.json()["job_id"].startswith("job_")
+    assert (second.status_code, second.json()) == (200, first.json())
+
+
+def test_recheck_all_snapshots_the_open_rows_in_the_range(
+    runner_client, db, job_handlers
+):
+    seen = {}
+    done = threading.Event()
+
+    def handler(conn, payload, progress):
+        seen.update(payload)
+        done.set()
+        return {}
+
+    job_handlers["recheck_all"] = handler
+    _add(db, "Recent?", abstained=True, age_days=1)
+    _add(db, "Old?", abstained=True, age_days=60)
+    _add(db, "Hidden?", abstained=True, age_days=1)
+    runner_client.post(f"/unanswered/{_uid(db, 'hidden?')}/dismiss")
+
+    r = runner_client.post("/unanswered/recheck-all", json={"days": 30})
+
+    assert r.status_code == 202 and done.wait(5)
+    assert seen == {"days": 30, "ids": [_uid(db, "recent?")]}
+
+
+@pytest.mark.parametrize("body", [{"days": 5}, {"days": "abc"}])
+def test_recheck_all_invalid_days_is_422_and_starts_no_job(runner_client, db, body):
+    assert runner_client.post("/unanswered/recheck-all", json=body).status_code == 422
+    assert db.execute("SELECT count(*) FROM jobs").fetchone() == (0,)
+
+
+def test_recheck_all_job_rechecks_each_row_and_survives_a_failing_one(
+    runner_client, db, job_runner, job_handlers, monkeypatch
+):
+    results = [_cited(db), _REFUSED]
+    _add(db, "First?", abstained=True, age_days=2)
+    _add(db, "Second?", abstained=True, age_days=1)
+    _add(db, "Gone?", abstained=True)
+    gone = _uid(db, "gone?")
+
+    class Graph(_Graph):
+        def invoke(self, state):
+            if state["question"] == "Gone?":
+                raise RuntimeError("model down SECRET")
+            return results.pop(0)
+
+    monkeypatch.setattr("plumbline.features.unanswered.service.build_graph", Graph())
+    job_handlers["recheck_all"] = lambda conn, payload, progress: service.recheck_all(
+        conn,
+        payload,
+        retriever=None,
+        llm=None,
+        threshold=0.3,
+        progress=progress,
+    )
+
+    job_id = runner_client.post("/unanswered/recheck-all", json={}).json()["job_id"]
+    deadline = time.monotonic() + 5
+    while (job := job_runner.status(job_id))["state"] in ("queued", "running"):
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+
+    assert job["state"] == "succeeded"
+    assert job["result"] == {"resolved": 1, "still": 1, "failed": [gone]}
+    assert (job["done"], job["total"]) == (3, 3)
