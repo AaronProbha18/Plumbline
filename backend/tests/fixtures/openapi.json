@@ -103,6 +103,128 @@
         "title": "CollectionResponse",
         "type": "object"
       },
+      "ConnectorMetrics": {
+        "properties": {
+          "abstention": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Abstention"
+          },
+          "correctness": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Correctness"
+          },
+          "faithfulness": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Faithfulness"
+          }
+        },
+        "required": [
+          "correctness",
+          "faithfulness",
+          "abstention"
+        ],
+        "title": "ConnectorMetrics",
+        "type": "object"
+      },
+      "ConnectorQuality": {
+        "properties": {
+          "answerable_questions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerable Questions"
+          },
+          "failed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/ConnectorMetrics"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "unanswerable_questions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unanswerable Questions"
+          }
+        },
+        "required": [
+          "result",
+          "failed",
+          "metrics"
+        ],
+        "title": "ConnectorQuality",
+        "type": "object"
+      },
+      "ConnectorResponse": {
+        "properties": {
+          "builtin": {
+            "title": "Builtin",
+            "type": "boolean"
+          },
+          "contract_version": {
+            "title": "Contract Version",
+            "type": "integer"
+          },
+          "extensions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Extensions",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "extensions",
+          "contract_version",
+          "builtin"
+        ],
+        "title": "ConnectorResponse",
+        "type": "object"
+      },
       "ConversationResponse": {
         "properties": {
           "conversation_id": {
@@ -391,6 +513,31 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HealthResponse": {
+        "properties": {
+          "chat_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Model"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "chat_model"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
       "IndexedSample": {
         "properties": {
           "chunks": {
@@ -519,6 +666,67 @@
         "title": "JobResponse",
         "type": "object"
       },
+      "Measured": {
+        "properties": {
+          "config_differences": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Config Differences",
+            "type": "array"
+          },
+          "config_matches": {
+            "title": "Config Matches",
+            "type": "boolean"
+          },
+          "connectors": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ConnectorQuality"
+            },
+            "title": "Connectors",
+            "type": "object"
+          },
+          "models": {
+            "$ref": "#/components/schemas/QualityModels"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "run_at": {
+            "title": "Run At",
+            "type": "string"
+          },
+          "state": {
+            "const": "measured",
+            "title": "State",
+            "type": "string"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Threshold"
+          }
+        },
+        "required": [
+          "state",
+          "result",
+          "run_at",
+          "models",
+          "threshold",
+          "config_matches",
+          "config_differences",
+          "connectors"
+        ],
+        "title": "Measured",
+        "type": "object"
+      },
       "Message": {
         "properties": {
           "content": {
@@ -535,6 +743,73 @@
           "content"
         ],
         "title": "Message",
+        "type": "object"
+      },
+      "ModelStatus": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason"
+        ],
+        "title": "ModelStatus",
+        "type": "object"
+      },
+      "NotMeasured": {
+        "properties": {
+          "eval_command": {
+            "title": "Eval Command",
+            "type": "string"
+          },
+          "state": {
+            "const": "not_measured",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "eval_command"
+        ],
+        "title": "NotMeasured",
+        "type": "object"
+      },
+      "QualityModels": {
+        "properties": {
+          "chat": {
+            "title": "Chat",
+            "type": "string"
+          },
+          "embeddings": {
+            "title": "Embeddings",
+            "type": "string"
+          },
+          "judge": {
+            "title": "Judge",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chat",
+          "embeddings",
+          "judge"
+        ],
+        "title": "QualityModels",
         "type": "object"
       },
       "RecheckAllRequest": {
@@ -1136,8 +1411,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/ConnectorResponse"
                   },
                   "title": "Response Connectors Connectors Get",
                   "type": "array"
@@ -1435,18 +1709,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "title": "Response Health Health Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/HealthResponse"
                 }
               }
             },
@@ -1515,18 +1778,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "title": "Response Chat Model Status Models Chat Status Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ModelStatus"
                 }
               }
             },
@@ -1554,9 +1806,22 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Quality Quality Get",
-                  "type": "object"
+                  "discriminator": {
+                    "mapping": {
+                      "measured": "#/components/schemas/Measured",
+                      "not_measured": "#/components/schemas/NotMeasured"
+                    },
+                    "propertyName": "state"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/NotMeasured"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Measured"
+                    }
+                  ],
+                  "title": "Response Quality Quality Get"
                 }
               }
             },
