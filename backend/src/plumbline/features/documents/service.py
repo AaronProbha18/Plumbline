@@ -2,6 +2,7 @@
 
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
 import psycopg
 
@@ -16,7 +17,7 @@ def upload(
     conn: psycopg.Connection,
     data: bytes,
     filename: str,
-    connectors: dict,
+    connectors: dict[str, Any],
     embeddings,
     collection_id: str | None = None,
 ) -> dict:
@@ -35,7 +36,7 @@ def upload(
 
 
 def index_samples(
-    conn: psycopg.Connection, directory: Path, connectors: dict, embeddings
+    conn: psycopg.Connection, directory: Path, connectors: dict[str, Any], embeddings
 ) -> dict:
     """Ingest every file in `directory`, sorted by name. `{"indexed", "failed"}`: a
     file with an unsupported type or that cannot be parsed goes into `failed` with its
