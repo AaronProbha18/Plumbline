@@ -26,7 +26,7 @@ def test_graph_knows_nothing_about_http_or_db():
 
 def test_builtin_connectors_use_only_the_public_contract():
     for path in (PKG / "connectors" / "builtin").glob("*.py"):
-        internal = {m for m in _imports(path) if m.startswith("plumbline")}
+        internal = {m for m in _imports(path) if _in(m, "plumbline")}
         assert internal <= {"plumbline.connectors.contract"}, path.name
 
 
@@ -46,7 +46,7 @@ def test_core_imports_no_io_or_other_plumbline_package():
         for module in _imports(path):
             root = module.split(".")[0]
             assert root not in {"psycopg", "fastapi", "httpx"}, path.name
-            assert root != "plumbline" or module.startswith("plumbline.core"), path.name
+            assert root != "plumbline" or _in(module, "plumbline.core"), path.name
 
 
 _CORE_ERRORS = {
@@ -184,7 +184,7 @@ def _in(module: str, *packages: str) -> bool:
 
 
 def _plumbline_imports(path: Path) -> set[str]:
-    return {m for m in _internal_imports(path) if m.startswith("plumbline")}
+    return {m for m in _internal_imports(path) if _in(m, "plumbline")}
 
 
 def test_feature_service_imports_no_http_api_or_infra():
