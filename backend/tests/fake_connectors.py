@@ -50,3 +50,14 @@ class CrashingConnector(GoodConnector):
         if data.startswith(b"\xff"):
             raise ValueError("unexpected byte")
         return super().parse(data, filename)
+
+
+LEAK = r"failed at C:\Users\x\a.pdf"
+
+
+class PathLeakConnector(GoodConnector):
+    name: ClassVar[str] = "leak"
+    extensions: ClassVar[tuple[str, ...]] = (".leak",)
+
+    def parse(self, data, filename):
+        raise ParseError(LEAK)

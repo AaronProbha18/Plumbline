@@ -1,12 +1,22 @@
 """One API test per mapped error: status and exact body, and no internals leak."""
 
+import logging
+
 import psycopg
 import pytest
+from fake_connectors import LEAK, PathLeakConnector
 from fake_embeddings import FakeEmbeddings
 from fastapi.testclient import TestClient
 
 from plumbline.api.app import app
-from plumbline.api.deps import get_conn, get_embeddings, get_llm, get_retriever
+from plumbline.api.deps import (
+    get_conn,
+    get_connectors,
+    get_embeddings,
+    get_llm,
+    get_retriever,
+)
+from plumbline.core.errors import INTERNALS
 from plumbline.features.conversations import service
 from plumbline.features.feedback.schemas import FeedbackRequest
 from plumbline.features.feedback.service import record_answer, save_feedback
@@ -29,8 +39,7 @@ def client(migrate, database_url):
 
 
 def _no_internals(body: str):
-    assert "Traceback" not in body
-    assert "\\" not in body and "/tmp" not in body and "site-packages" not in body
+    assert not INTERNALS.search(body)
 
 
 def test_unsupported_file_type_415(client):
@@ -43,12 +52,33 @@ def test_unsupported_file_type_415(client):
     _no_internals(r.text)
 
 
-def test_parse_error_422(client):
-    r = client.post("/documents", files={"file": ("bad.pdf", b"not a pdf")})
+def test_parse_error_422(client, caplog):
+    with caplog.at_level(logging.WARNING):
+        r = client.post("/documents", files={"file": ("bad.pdf", b"not a pdf")})
 
     assert r.status_code == 422
     assert r.json() == {"detail": "unreadable PDF"}
     _no_internals(r.text)
+    assert "Stream has ended unexpectedly" in caplog.text
+
+
+def test_corrupt_docx_422(client):
+    r = client.post("/documents", files={"file": ("bad.docx", b"not a docx")})
+
+    assert r.status_code == 422
+    assert r.json() == {"detail": "unreadable DOCX"}
+    _no_internals(r.text)
+
+
+def test_parse_error_with_path_gets_fallback_422(client, caplog):
+    app.dependency_overrides[get_connectors] = lambda: {"leak": PathLeakConnector()}
+
+    with caplog.at_level(logging.WARNING):
+        r = client.post("/documents", files={"file": ("a.leak", b"x")})
+
+    assert r.status_code == 422
+    assert r.json() == {"detail": "file could not be parsed"}
+    assert LEAK in caplog.text
 
 
 @pytest.mark.parametrize("method", ["post", "patch"])
