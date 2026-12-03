@@ -263,4 +263,5 @@ def test_samples_dir_missing_404(client, tmp_path, monkeypatch):
 
     r = client.post("/documents/samples")
 
-    assert r.status_code == 404 and str(missing) in r.json()["detail"]
+    assert r.status_code == 404
+    assert r.json() == {"detail": f"samples directory not found: {missing}"}

@@ -6,7 +6,7 @@
 
 ## 2. Wiring
 
-- [ ] 2.1 Routes call the service only (no `try`, no `HTTPException`); 201-or-200 from `created`; connectors annotated `dict[str, Any]`; remove `delete_document` from `ingestion.py`. Add the exact body to `test_samples_dir_missing_404` and `test_unknown_collection_is_404_before_ingestion`. Full suite, the OpenAPI fixture and `test_duplicate_upload_200` pass unchanged.
+- [x] 2.1 Routes call the service only (no `try`, no `HTTPException`); 201-or-200 from `created`; connectors annotated `dict[str, Any]`; remove `delete_document` from `ingestion.py`. Add the exact body to `test_samples_dir_missing_404` and `test_unknown_collection_is_404_before_ingestion`. Full suite, the OpenAPI fixture and `test_duplicate_upload_200` pass unchanged.
 - [ ] 2.2 `test_boundaries.py`: drop the three documents route entries; add `("plumbline.ingestion", "#99")` and `("plumbline.connectors", "#99")` for `features/documents/service.py`; add `documents` to `FEATURE_PACKAGES`; drop the `index_samples` exemption. Fix the service prefix check to match a layer exactly or with a trailing `.`. Show each failure once with a deliberate bad import, including removing the `ingestion` entry.
 
 ## 3. Docs

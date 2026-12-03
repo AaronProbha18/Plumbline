@@ -236,6 +236,7 @@ def test_unknown_collection_is_404_before_ingestion(client, db):
     )
 
     assert r.status_code == 404
+    assert r.json() == {"detail": "Collection not found"}
     assert db.execute("SELECT count(*) FROM documents").fetchone() == (0,)
 
 

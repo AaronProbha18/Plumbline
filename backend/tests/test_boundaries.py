@@ -88,11 +88,6 @@ def test_app_maps_no_core_error_by_hand():
 # names the issue that removes it. The check fails on a stale entry or a missing "#N".
 LEGACY_ROUTE_IMPORTS = {
     "features/chat/routes.py": {("plumbline.graph", "#98")},
-    "features/documents/routes.py": {
-        ("plumbline.features.collections.service", "#96"),
-        ("plumbline.connectors", "#96"),
-        ("plumbline.ingestion", "#96"),
-    },
     "features/quality/routes.py": {
         ("plumbline.connectors", "#97"),
         ("plumbline.quality", "#97"),
