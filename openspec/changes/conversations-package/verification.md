@@ -1,6 +1,6 @@
 ## Checks Run
 
-All run in this session on branch `refactor/93-conversations-package`, on the tree after the review fixes (the fix commit follows `6e6aa5a`), clean working tree before this file was edited.
+All run in this session on branch `refactor/93-conversations-package`, on the tree after the review fixes (the fix commit follows `6e6aa5a`), clean working tree before this file was edited. The three frontend rows come from the first run; no frontend file changed since.
 
 | Command | Result |
 | --- | --- |
@@ -86,7 +86,7 @@ N/A per eval-plan: the eval plan states "N/A - behaviour-preserving move of conv
 | `test_recorder_failure_leaves_no_conversation` | `test_conversations_record_turn.py` (same name; real rollback) |
 | `test_scope_is_copied_...` | `test_conversations_record_turn.py::test_scope_is_copied_on_answers_and_conversations_and_survives_collection_changes` (same body; the old name's "rename and delete" was never exercised, so the name was corrected) |
 
-  Gaps in that mapping, stated openly: the repo-level `get` test reads only one turn, and no Postgres test reads back a whitespace-collapsed title (the collapse is unit-tested in the service).
+  Gaps: the repo-level `get` test reads only one turn, and no Postgres test reads back a whitespace-collapsed title; the service tests cover the collapse.
 - The review fixes (docstring, type hints, test import, comments, doc wording) were applied after the first verification run; the full suite was run again afterwards.
 - `design.md` #95 note reworded (approved): `record_answer` currently opens its own transaction, nested as a savepoint inside `record_turn`'s.
 - Known, accepted: an unknown `conversation_id` reaching `record_turn` records an answer with no conversation (today's behaviour, pinned by a test and a `ponytail:` note; `NotFound` when #98 moves chat's check). "`psycopg` only under `TYPE_CHECKING`" is not enforced (ADR Known gaps).
