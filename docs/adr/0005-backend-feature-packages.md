@@ -175,7 +175,8 @@ removing the entry), and every entry names `#<issue>`.
   process and one worker thread (`infra/jobs.py`, behind the `JobRunner`
   protocol in `core/protocols.py`), at most one active job per kind enforced by
   a partial unique index. Startup marks every `queued` or `running` job failed
-  (`interrupted by restart`), so **background jobs assume a single API
+  (`interrupted by restart`), and `submit` fails an active row whose `runner_id`
+  is not this process's, so **background jobs assume a single API
   process**: with several workers, a restarting one would fail another's live
   job. Whether re-index needs a real queue is decided in F43.
 - The connection pool is decided: `infra/db.py` (`make_pool`) is the layer's

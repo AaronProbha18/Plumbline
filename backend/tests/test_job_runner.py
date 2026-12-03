@@ -2,6 +2,7 @@ import json
 import logging
 import threading
 import time
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -157,3 +158,95 @@ def test_shutdown_stops_a_running_job_at_its_next_progress_call(make_runner):
 
     assert stopped.wait(5)
     assert runner.status(job_id)["state"] == "running"  # failed by the next start
+
+
+def _insert(pool, public_id, state, runner_id):
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO jobs (public_id, kind, state, payload, runner_id)"
+            " VALUES (%s, 'recheck_all', %s, '{}', %s)",
+            (public_id, state, runner_id),
+        )
+
+
+@pytest.mark.parametrize("state", ["queued", "running"])
+@pytest.mark.parametrize("runner_id", [None, str(uuid.uuid4())])
+def test_submit_fails_an_active_row_of_another_process(
+    make_runner, pool, state, runner_id
+):
+    _insert(pool, "job_old", state, runner_id)
+    runner = make_runner({"recheck_all": lambda conn, payload, progress: {}})
+
+    job_id, created = runner.submit("recheck_all", {})
+
+    old = runner.status("job_old")
+    assert (old["state"], old["error"]) == ("failed", "interrupted by restart")
+    assert old["finished_at"] is not None
+    assert created and job_id != "job_old"
+    _wait(runner, job_id, "succeeded")
+
+
+def test_submit_returns_this_processs_active_job(make_runner):
+    release = threading.Event()
+    runner = make_runner(
+        {"recheck_all": lambda conn, payload, progress: release.wait(5) and {}}
+    )
+
+    first, _ = runner.submit("recheck_all", {})
+    again, created = runner.submit("recheck_all", {})  # still queued or running
+    release.set()
+
+    assert again == first and not created
+    assert runner.status(first)["error"] is None
+
+
+def test_submit_gives_up_after_three_attempts():
+    class Conn:
+        def execute(self, *args):
+            return self
+
+        def fetchone(self):
+            return None  # the insert conflicts, then the active row is gone
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    class Pool:
+        calls = 0
+
+        def connection(self, timeout):
+            return Conn()
+
+    runner = InProcessJobRunner(Pool(), {})
+    try:
+        with pytest.raises(RuntimeError, match="kept changing"):
+            runner.submit("recheck_all", {})
+    finally:
+        runner.shutdown()
+
+
+def test_a_failed_final_update_is_logged_and_does_not_raise(make_runner, pool, caplog):
+    def handler(conn, payload, progress):
+        # Break the final update only: the row now violates a CHECK when it is set.
+        conn.execute(
+            "ALTER TABLE jobs ADD CONSTRAINT never CHECK (state <> 'succeeded')"
+        )
+        return {}
+
+    runner = make_runner({"recheck_all": handler})
+    try:
+        with caplog.at_level(logging.ERROR, logger="plumbline.infra.jobs"):
+            job_id, _ = runner.submit("recheck_all", {})
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline and not caplog.records:
+                time.sleep(0.02)
+        assert any(
+            "could not record succeeded" in r.getMessage() for r in caplog.records
+        )
+        assert runner.status(job_id)["state"] == "running"  # heals on the next submit
+    finally:
+        with pool.connection() as conn:
+            conn.execute("ALTER TABLE jobs DROP CONSTRAINT IF EXISTS never")

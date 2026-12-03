@@ -94,7 +94,10 @@ active job per kind (a partial unique index on `jobs`), and a handler
 `(conn, payload, progress) -> result` registered in `create_app()`. A failed
 job's `error` is fixed text; the exception goes to the log. A feature never
 imports `infra` (`tests/test_boundaries.py`). Startup fails every active job,
-so jobs assume a single API process. To add a kind: add it to the `jobs.kind`
+and `submit` fails an active row left by another process (`jobs.runner_id`),
+so jobs assume a single API process. A handler must call `progress()`
+regularly: shutdown stops a job only at its next `progress()` call, so a
+handler that never calls it cannot be stopped. To add a kind: add it to the `jobs.kind`
 `CHECK` in a migration and the data model, write the handler, and register it
 in `create_app()`.
 

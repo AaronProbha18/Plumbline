@@ -24,6 +24,7 @@ def upgrade() -> None:
           payload     jsonb NOT NULL,
           result      jsonb,
           error       text,
+          runner_id   text,
           started_at  timestamptz,
           finished_at timestamptz,
           created_at  timestamptz NOT NULL DEFAULT now(),

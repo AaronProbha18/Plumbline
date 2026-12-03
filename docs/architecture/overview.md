@@ -281,7 +281,10 @@ A conversation is a title plus the `answers` rows that point at it, in
    active job.
 5. **Single API process.** Startup marks every `queued` or `running` job
    `failed` (`interrupted by restart`), so a second API process would fail the
-   first one's live job when it started. Run one API process until a queue is
+   first one's live job when it started. `submit` heals the same way without a
+   restart: each row carries the `runner_id` of the process that queued it, and
+   an active row with another id (or none) is failed before the new job is
+   inserted; this process's own active job is never touched. Run one API process until a queue is
    decided (F43). Other requests are served while a job runs: the work is off
    the request path, on its own thread and connection.
 
@@ -394,7 +397,7 @@ fails CI.
 | `answers` | one row per answer or abstention `/chat` returned | `public_id` is `ans_<ULID>`. Holds the question, answer text, `abstained`, model ids and abstain threshold, and `citations` as JSONB (`document_id`, `title`, `filename`, `locator`) **copied** so a later document delete doesn't lose it. `scope` is JSONB `[{id, name}]` copied at answer time, null for All documents. `conversation_id` points at `conversations` with `ON DELETE SET NULL` (null for answers recorded before conversations existed, or after their chat was deleted). |
 | `conversations` | one row per saved chat | `scope` is the chat's current scope, same shape as `answers.scope`. `public_id` is `conv_<ULID>`. `title` is 1 to 200 characters (`CHECK`); `updated_at` is set when an answer is added or the chat is renamed. Created with the first answer, so there are no empty ones. |
 | `unanswered_questions` | one row per distinct refused or thumbs-down question | `public_id` is `uq_<ULID>`. `key` is unique: the question lower-cased with spaces collapsed, the same expression the list groups by. `dismissed_at`, `dismissal_reason` (`fixed`, `not_a_problem`, `other`) and `dismissal_note` (max 500) hold a dismissal; `CHECK`s enforce the allowed values and length. `resolved_at`, `resolved_document_id` (`ON DELETE SET NULL` from `documents`), `resolved_document_title` and `last_rechecked_at` hold the result of a re-check. |
-| `jobs` | one row per background job | `public_id` is `job_<ULID>`. `kind` is `recheck_all`, `state` is `queued`, `running`, `succeeded` or `failed` (`CHECK`s). `done` and `total` hold progress, `payload` the input (JSONB), `result` the output once it succeeded, `error` fixed text. A partial unique index on `kind` where `state` is `queued` or `running` allows one active job per kind. |
+| `jobs` | one row per background job | `public_id` is `job_<ULID>`. `kind` is `recheck_all`, `state` is `queued`, `running`, `succeeded` or `failed` (`CHECK`s). `done` and `total` hold progress, `payload` the input (JSONB), `result` the output once it succeeded, `error` fixed text, `runner_id` (nullable text, a uuid4 per process start) the API process that queued it. A partial unique index on `kind` where `state` is `queued` or `running` allows one active job per kind. |
 | `collections` | one row per named group of documents | `public_id` is `col_<ULID>`. `name` is trimmed, 1 to 100 characters (`CHECK`), unique on `lower(name)` (unique index). |
 | `document_collections` | which documents are in which collections | Surrogate `id`, unique `(document_id, collection_id)`; `ON DELETE CASCADE` from both `documents` and `collections`. A document with no row is Unsorted; that is not stored. |
 | `feedback` | at most one row per answer | `answer_id` is unique; `ON DELETE CASCADE` from `answers`. `rating` up or down, optional `reason` (down only) and `comment` (max 2000), enforced by `CHECK`s. |

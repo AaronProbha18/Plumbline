@@ -12,6 +12,7 @@ columns:
   - {name: payload, type: jsonb, description: "The job's input, set at submit time (for recheck_all, the range and the public ids of the questions to re-check)."}
   - {name: result, type: jsonb, nullable: true, description: "The job's output once it succeeded; public ids only."}
   - {name: error, type: text, nullable: true, description: "Fixed text when the job failed: 'job failed' or 'interrupted by restart'. Never exception text."}
+  - {name: runner_id, type: text, nullable: true, description: "The API process (one id per start) that queued the job. submit fails an active row with another id, or none, as left by an earlier process."}
   - {name: started_at, type: timestamptz, nullable: true, description: "When the worker picked the job up."}
   - {name: finished_at, type: timestamptz, nullable: true, description: "When the job succeeded or failed."}
 checks:

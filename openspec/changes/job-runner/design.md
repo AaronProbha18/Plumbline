@@ -6,7 +6,7 @@ On `main` after #100: `create_app()` has a lifespan that opens a `psycopg_pool.C
 
 ### Storage: one table, one process, one worker (triage decisions 2, 3)
 
-- `jobs`: `id bigserial`, `public_id text UNIQUE` (`job_<ULID>`), `kind text NOT NULL CHECK (kind IN ('recheck_all'))`, `state text NOT NULL DEFAULT 'queued' CHECK (state IN ('queued', 'running', 'succeeded', 'failed'))`, `done int NOT NULL DEFAULT 0`, `total int NOT NULL DEFAULT 0`, `payload jsonb NOT NULL`, `result jsonb`, `error text`, `created_at`, `started_at`, `finished_at`, `updated_at`.
+- `jobs`: `id bigserial`, `public_id text UNIQUE` (`job_<ULID>`), `kind text NOT NULL CHECK (kind IN ('recheck_all'))`, `state text NOT NULL DEFAULT 'queued' CHECK (state IN ('queued', 'running', 'succeeded', 'failed'))`, `done int NOT NULL DEFAULT 0`, `total int NOT NULL DEFAULT 0`, `payload jsonb NOT NULL`, `result jsonb`, `error text`, `runner_id text` (nullable; one uuid4 per API process start, set at insert; text because the data-model toolkit has no uuid type), `created_at`, `started_at`, `finished_at`, `updated_at`.
 - `CREATE UNIQUE INDEX jobs_one_active_per_kind ON jobs (kind) WHERE state IN ('queued', 'running')`. YAML: `indexes: [{columns: [kind], unique: true, where: "state IN ('queued', 'running')"}]` (`Index.where` exists in `datamodel/tools/schema.py`).
 - ADR 0005's OPEN QUESTION becomes a decision: a Postgres table, one API process, one worker thread; F43 decides whether re-index needs a real queue.
 - **Single-process limit (recorded in ADR 0005 and the overview's deployment notes; noted for F43)**: startup recovery marks every `queued`/`running` job failed, so with several API workers a restarting worker would fail another worker's live job. Background jobs assume one API process.
@@ -23,6 +23,7 @@ class JobRunner(Protocol):
 - `infra/jobs.py` `InProcessJobRunner(pool, handlers: dict[str, Handler])`, `Handler = Callable[[Connection, dict, Callable[[int, int], None]], dict]`.
 - `submit`: `INSERT ... ON CONFLICT DO NOTHING RETURNING public_id` (the conflict target is the partial index: `ON CONFLICT (kind) WHERE state IN ('queued', 'running')`); when nothing is returned, `SELECT public_id FROM jobs WHERE kind = %s AND state IN ('queued', 'running')`. No exception is caught inside a transaction (ADR 0005 savepoint rule). A new row is handed to the executor; an existing one is not resubmitted.
 - Worker: borrows a pool connection, sets `running`/`started_at`, calls the handler with a `progress(done, total)` callback that updates the row, then sets `succeeded` with `result`, or on any `Exception` logs it with the stack trace and sets `failed` with `error = "job failed"`. `error` is always fixed text: `"job failed"` or `"interrupted by restart"`.
+- `submit`: inserts with this process's `runner_id`; on conflict, an active row with another `runner_id` (or NULL) is failed (`interrupted by restart`) and the insert retried, at most 3 attempts, then `RuntimeError`. This process's own active job is returned (`created=False`). The worker logs a failed final update (`log.exception`) and leaves the row `running`; it heals on the next submit or restart.
 - `recover_interrupted()`: `UPDATE jobs SET state = 'failed', error = 'interrupted by restart', finished_at = now() WHERE state IN ('queued', 'running')`.
 - `status(job_id)`: the public fields, or None.
 

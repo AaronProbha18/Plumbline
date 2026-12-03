@@ -18,7 +18,7 @@ COLUMNS = {
     "collections": ["id", "public_id", "name", "created_at", "updated_at"],
     "document_collections": ["id", "document_id", "collection_id"],
     "jobs": ["id", "public_id", "kind", "state", "done", "total", "payload", "result", "error",
-             "started_at", "finished_at", "created_at", "updated_at"],
+             "runner_id", "started_at", "finished_at", "created_at", "updated_at"],
 }
 
 

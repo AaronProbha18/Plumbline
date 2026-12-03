@@ -267,6 +267,17 @@ def test_jobs_allow_one_active_job_per_kind(migrate, database_url):
         conn.execute(_JOB, ("job_d", "recheck_all", "failed"))  # finished rows pile up
 
 
+def test_jobs_runner_id_is_optional(migrate, database_url):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        conn.execute(_JOB, ("job_n", "recheck_all", "failed"))
+        conn.execute(
+            "INSERT INTO jobs (public_id, kind, state, payload, runner_id)"
+            " VALUES ('job_u', 'recheck_all', 'failed', '{}', 'runner-1')"
+        )
+        assert conn.execute("SELECT count(runner_id) FROM jobs").fetchone() == (1,)
+
+
 @pytest.mark.parametrize("kind, state", [("bogus", "queued"), ("recheck_all", "bogus")])
 def test_jobs_checks_reject(migrate, database_url, kind, state):
     migrate()
