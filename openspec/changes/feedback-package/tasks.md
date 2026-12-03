@@ -1,7 +1,7 @@
 ## 1. Repo and service
 
-- [ ] 1.1 Rebase onto `main` after #94 (PR #117) merges; confirm `ensure_row` is in `features/unanswered/service.py` and the suite passes before any change. Grep `record_answer` outside tests, docs and openspec: stop if any production caller other than `record_turn` exists.
-- [ ] 1.2 `features/feedback/repo.py` (`insert_answer`, `upsert_feedback`, `list_feedback_rows`; SQL unchanged) and `schemas.py` (`FeedbackRequest`). Covered by the existing Postgres-backed tests.
+- [x] 1.1 Rebase onto `main` after #94 (PR #117) merges; confirm `ensure_row` is in `features/unanswered/service.py` and the suite passes before any change. Grep `record_answer` outside tests, docs and openspec: stop if any production caller other than `record_turn` exists.
+- [x] 1.2 `features/feedback/repo.py` (`insert_answer`, `upsert_feedback`, `list_feedback_rows`; SQL unchanged) and `schemas.py` (`FeedbackRequest`). Covered by the existing Postgres-backed tests.
 - [ ] 1.3 `features/feedback/service.py`: `record_answer` with no transaction, `save_feedback` in one transaction raising `NotFound("Answer not found")`, `export_candidates`; `ensure_row` through the unanswered service. Unit tests with fake `repo`, fake `ensure_row` and a fake connection, no Postgres: the cases in `design.md`.
 
 ## 2. Wiring
