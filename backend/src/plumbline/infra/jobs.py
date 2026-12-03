@@ -66,9 +66,8 @@ class InProcessJobRunner:
                 ).fetchone()
                 if row and row[1] == self._id:
                     return row[0], False
-                if (
-                    row
-                ):  # left by an earlier process (single-process assumption): fail it
+                # A row of an earlier process (single-process assumption): fail it.
+                if row:
                     conn.execute(
                         "UPDATE jobs SET state = 'failed', error = %s, finished_at = now(),"
                         f" updated_at = now() WHERE public_id = %s AND {_ACTIVE}",

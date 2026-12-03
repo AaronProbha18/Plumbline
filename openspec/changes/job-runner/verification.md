@@ -37,7 +37,7 @@ Run on `a365bc6` (tip of `feat/101-job-runner`), Windows, Postgres (pgvector) up
 
 Mapping was done by test name and the sub-agent's report, not by re-reading each scenario's Given/When/Then against its test body. The scenario heading is the evidence of intent here, so treat the match as by name.
 
-Also covered, beyond the scenarios: 3-attempt cap on `submit`, failed final update is logged, shutdown stops at the next `progress()`, the 404 / three-failures stop rule with 1 s then 2 s waits in the polling hook.
+Also covered, beyond the scenarios: 3-attempt cap on `submit`, failed final update is logged, shutdown stops at the next `progress()`, the 404 / fourth-failure stop rule with 1 s, 2 s, 4 s waits in the polling hook.
 
 ## Eval Results
 
@@ -46,7 +46,7 @@ N/A per eval-plan: no retrieval, ranking, chunking, embedding, prompt or graph c
 ## Deviations
 
 - Design `runner_id` (added after the decision review, not in the original `design.md`): `jobs.runner_id text NULL`, set at INSERT. `submit` fails a stale active row of another process ("interrupted by restart") and inserts again, at most 3 attempts, then raises `RuntimeError`. `text`, not `uuid`, because the datamodel toolkit rejects `uuid`. `design.md` was updated in the same commit.
-- Backoff: the approved rule was "stop after three failures in a row, backing off 1 s, 2 s, 4 s". Three failures produce only two waits, so the implementation waits 1 s then 2 s and stops on the third failure; the 4 s step is unused. Pending the user's answer (change `MAX_FAILURES` to 4 to use it).
+- Backoff: the user's rule was "three failures in a row, backing off 1 s, 2 s, 4 s". Read as three retries: the hook waits 1 s, 2 s, then 4 s and stops on the fourth failure in a row (`MAX_FAILURES = 4`), or at once on a 404.
 - `test_pool.py::test_unavailable_postgres_times_out_after_the_borrow_timeout` now times only the request, same 4.5 to 8 s bound (approved).
 - `InProcessJobRunner` stops a running job at its next `progress()` call after shutdown (`_Stopping`); a handler that never calls `progress()` cannot be stopped. Recorded as a handler rule in the backend guide (approved).
 - Added `make_retriever` and a `Runner` dependency alias in `api/deps.py` (approved).

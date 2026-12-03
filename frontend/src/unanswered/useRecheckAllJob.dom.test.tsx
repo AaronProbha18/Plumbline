@@ -145,7 +145,7 @@ test('one failed poll is retried after 1 s and a success carries on', async () =
   expect(result.current.lost).toBe(false)
 })
 
-test('three failures in a row stop, retrying after 1 s then 2 s', async () => {
+test('four failures in a row stop, retrying after 1 s, 2 s then 4 s', async () => {
   sessionStorage.setItem(JOB_KEY, 'job_1')
   failPolls(500)
   const { result } = renderHook(() => useRecheckAllJob(vi.fn()))
@@ -162,11 +162,16 @@ test('three failures in a row stop, retrying after 1 s then 2 s', async () => {
   await act(() => vi.advanceTimersByTimeAsync(1))
   expect(polls()).toBe(3)
 
+  await act(() => vi.advanceTimersByTimeAsync(3999))
+  expect(polls()).toBe(3)
+  await act(() => vi.advanceTimersByTimeAsync(1))
+  expect(polls()).toBe(4)
+
   expect(result.current.lost).toBe(true)
   expect(result.current.running).toBe(false)
   expect(sessionStorage.getItem(JOB_KEY)).toBeNull()
   await act(() => vi.advanceTimersByTimeAsync(10000))
-  expect(polls()).toBe(3)
+  expect(polls()).toBe(4)
 })
 
 test('a success resets the failure count', async () => {

@@ -4,13 +4,13 @@ import { ApiError, getJob, startRecheckAll, type Job, type Range } from './api'
 /** The running job's id, kept for this tab only so coming back to the page resumes its progress. */
 export const JOB_KEY = 'plumbline.recheckAllJob'
 const POLL_MS = 1000
-const MAX_FAILURES = 3 // consecutive poll failures before giving up; a 404 gives up at once
+const MAX_FAILURES = 4 // consecutive poll failures before giving up; a 404 gives up at once
 
 const finished = (job: Job) => job.state === 'succeeded' || job.state === 'failed'
 
 /**
  * Re-check all as a server job: `start` submits it (or joins the running one) and polls every second until
- * it finishes; a poll that fails is retried after 1 s, then 2 s, and the run stops on the third failure in a
+ * it finishes; a poll that fails is retried after 1 s, 2 s, then 4 s, and the run stops on the fourth failure in a
  * row or on a 404; `onFinish` gets the final job. Leaving the page stops polling, not the job; a stored id is
  * resumed on mount. `lost` is set when starting or polling failed, so the page can say the run stopped.
  */
@@ -29,6 +29,10 @@ export function useRecheckAllJob(onFinish: (job: Job) => void) {
     let stopped = false
     let timer: ReturnType<typeof setTimeout>
     let failures = 0
+    const forget = () => {
+      sessionStorage.removeItem(JOB_KEY)
+      setJobId(null)
+    }
     const poll = async () => {
       try {
         const next = await getJob(jobId)
@@ -36,8 +40,7 @@ export function useRecheckAllJob(onFinish: (job: Job) => void) {
         failures = 0
         setJob(next)
         if (finished(next)) {
-          sessionStorage.removeItem(JOB_KEY)
-          setJobId(null)
+          forget()
           latestOnFinish.current(next)
           return
         }
@@ -45,12 +48,11 @@ export function useRecheckAllJob(onFinish: (job: Job) => void) {
         if (stopped) return
         failures += 1
         if ((error instanceof ApiError && error.status === 404) || failures >= MAX_FAILURES) {
-          sessionStorage.removeItem(JOB_KEY)
-          setJobId(null)
+          forget()
           setLost(true)
           return
         }
-        timer = setTimeout(poll, POLL_MS * 2 ** (failures - 1)) // 1 s, then 2 s
+        timer = setTimeout(poll, POLL_MS * 2 ** (failures - 1)) // 1 s, 2 s, then 4 s
         return
       }
       timer = setTimeout(poll, POLL_MS)
