@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from plumbline.core.errors import InvalidInput, NotFound
+from plumbline.core.errors import InvalidInput, NotFound, PlumblineError, Unavailable
 from plumbline.features.unanswered import service
 from plumbline.features.unanswered.repo import Group
 from plumbline.features.unanswered.schemas import DismissRequest
@@ -36,8 +36,10 @@ def use(monkeypatch):
 
 
 def _group(n, dismissed=False):
-    return Group(f"uq_{n}", f"Q{n}?", 1, WHEN, "not_in_documents", None, None,
-                 WHEN if dismissed else None, 0, False)  # fmt: skip
+    when = WHEN if dismissed else None
+    return Group(
+        f"uq_{n}", f"Q{n}?", 1, WHEN, "not_in_documents", None, None, when, 0, False
+    )
 
 
 def test_errors_are_request_errors():
@@ -140,3 +142,118 @@ def test_ensure_row_is_a_pass_through(use):
     assert service.ensure_row(None, "ans_1") is None
 
     assert fake.calls == [("ensure_row", "ans_1")]
+
+
+class FakeGraph:
+    """Stands in for build_graph: records its arguments and each question asked."""
+
+    def __init__(self, *results, fail=False):
+        self.results = list(results)
+        self.fail = fail
+        self.built = []
+        self.questions = []
+
+    def __call__(self, retriever, llm, threshold):
+        self.built.append((retriever, llm, threshold))
+        return self
+
+    def invoke(self, state):
+        self.questions.append(state["question"])
+        if self.fail:
+            raise RuntimeError("SECRET model error")
+        return self.results.pop(0)
+
+
+REFUSED = {"answer": "no", "citations": [], "abstained": True}
+CITED = {
+    "answer": "x",
+    "citations": [
+        {"document_id": "doc_L", "title": "Leave policy"},
+        {"document_id": "doc_O", "title": "Other"},
+    ],
+    "abstained": False,
+}
+
+
+@pytest.fixture
+def graph(monkeypatch):
+    def _graph(*results, fail=False):
+        fake = FakeGraph(*results, fail=fail)
+        monkeypatch.setattr(service, "build_graph", fake)
+        return fake
+
+    return _graph
+
+
+def _writes(fake):
+    return [c for c in fake.calls if c[0].startswith("mark_")]
+
+
+def test_unavailable_is_a_core_error():
+    assert issubclass(Unavailable, PlumblineError)
+
+
+def test_recheck_cited_answer_resolves_with_the_first_citation(use, graph):
+    fake = use(find_open_key="q?", latest_question="Q?")
+    g = graph(CITED)
+
+    out = service.recheck(None, "uq_a", "retriever", "llm", 0.3)
+
+    assert out == {"resolved": True, "document_title": "Leave policy"}
+    assert g.built == [("retriever", "llm", 0.3)]
+    assert g.questions == ["Q?"]
+    assert _writes(fake) == [("mark_resolved", "uq_a", "doc_L", "Leave policy")]
+
+
+def test_recheck_refusal_stamps_the_group_and_a_later_cited_one_resolves_it(use, graph):
+    fake = use(find_open_key="q?", latest_question="Q?")
+    graph(REFUSED, CITED)
+
+    assert service.recheck(None, "uq_a", None, None, 0.3) == {"resolved": False}
+    assert _writes(fake) == [("mark_rechecked", "uq_a")]
+
+    assert service.recheck(None, "uq_a", None, None, 0.3)["resolved"] is True
+    assert _writes(fake)[-1] == ("mark_resolved", "uq_a", "doc_L", "Leave policy")
+
+
+def test_recheck_unknown_or_dismissed_is_not_found_and_asks_nothing(use, graph):
+    g = graph(CITED)
+    fake = use(find_open_key=None)
+
+    with pytest.raises(NotFound, match="^Not found$"):
+        service.recheck(None, "uq_nope", None, None, 0.3)
+
+    assert g.questions == [] and _writes(fake) == []
+
+
+def test_recheck_group_without_events_is_not_found(use, graph):
+    use(find_open_key="q?", latest_question=None)
+    g = graph(CITED)
+
+    with pytest.raises(NotFound):
+        service.recheck(None, "uq_a", None, None, 0.3)
+
+    assert g.questions == []
+
+
+def test_recheck_failing_graph_is_unavailable_with_no_write(use, graph):
+    fake = use(find_open_key="q?", latest_question="Q?")
+    graph(fail=True)
+
+    with pytest.raises(Unavailable, match="^Re-check failed$") as exc:
+        service.recheck(None, "uq_a", None, None, 0.3)
+
+    assert isinstance(exc.value.__cause__, RuntimeError)
+    assert _writes(fake) == []
+
+
+def test_recheck_failing_lookup_is_unavailable(monkeypatch, graph):
+    class Boom(FakeRepo):
+        def find_open_key(self, conn, public_id):
+            raise RuntimeError("db down")
+
+    graph(CITED)
+    monkeypatch.setattr(service, "repo", Boom())
+
+    with pytest.raises(Unavailable, match="^Re-check failed$"):
+        service.recheck(None, "uq_a", None, None, 0.3)

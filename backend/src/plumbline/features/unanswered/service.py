@@ -1,10 +1,15 @@
 """Questions the documents could not answer: listing, dismissing and the re-check."""
 
+import logging
+
 import psycopg
 
-from plumbline.core.errors import InvalidInput, NotFound
+from plumbline.core.errors import InvalidInput, NotFound, Unavailable
 from plumbline.features.unanswered import repo
 from plumbline.features.unanswered.schemas import DismissRequest
+from plumbline.graph import build_graph
+
+log = logging.getLogger(__name__)
 
 LIMIT = 100
 
@@ -74,3 +79,39 @@ def restore(conn: psycopg.Connection, public_id: str) -> None:
     """Show the group again. Raises NotFound."""
     if not repo.mark_restored(conn, public_id):
         raise NotFound("Not found")
+
+
+def recheck(
+    conn: psycopg.Connection, public_id: str, retriever, llm, threshold: float
+) -> dict:
+    """Ask the group's latest question through the chat pipeline, recording nothing
+    but the outcome on the group. Raises NotFound if the id is unknown or dismissed.
+
+    A cited answer resolves the group with its first citation's document; a refusal
+    only stamps `last_rechecked_at`. Any failure while looking up, asking or recording
+    raises Unavailable.
+    """
+    try:
+        key = repo.find_open_key(conn, public_id)
+        question = None if key is None else repo.latest_question(conn, key)
+        if question is None:
+            outcome = None
+        else:
+            result = build_graph(retriever, llm, threshold).invoke(
+                {"question": question}
+            )
+            if result["abstained"] or not result["citations"]:
+                repo.mark_rechecked(conn, public_id)
+                outcome = {"resolved": False}
+            else:
+                first = result["citations"][0]
+                repo.mark_resolved(
+                    conn, public_id, first["document_id"], first["title"]
+                )
+                outcome = {"resolved": True, "document_title": first["title"]}
+    except Exception as exc:
+        log.exception("re-check failed")
+        raise Unavailable("Re-check failed") from exc
+    if outcome is None:
+        raise NotFound("Not found")
+    return outcome
