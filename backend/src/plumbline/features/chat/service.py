@@ -1,0 +1,60 @@
+"""One chat turn: the ordered stream events, with the rules of the turn."""
+
+import logging
+import re
+
+from plumbline.core.errors import NotFound
+from plumbline.features.chat.schemas import ChatRequest
+from plumbline.graph import build_graph
+
+log = logging.getLogger(__name__)
+
+
+def answer(
+    request: ChatRequest, *, search, llm, recorder, scoper, threshold: float
+) -> list[tuple[str, dict]]:
+    """The (event, data) pairs of the stream, in order. Raises NotFound before anything runs."""
+    if request.conversation_id and not recorder.resolve(request.conversation_id):
+        raise NotFound("Conversation not found")
+    scope = scoper(request.scope)
+    if scope is not None and not scope["has_documents"]:
+        return [
+            ("scope_empty", {"message": "The selected collections have no documents."}),
+            (
+                "done",
+                {"answer_id": None, "conversation_id": request.conversation_id},
+            ),
+        ]
+    scoped = search if scope is None else lambda q, k: search(q, k, scope["pks"])
+    # Option A (design D8): run to completion first, so only verified answers stream.
+    try:
+        question = request.messages[-1].content
+        result = build_graph(scoped, llm, threshold).invoke({"question": question})
+        # An answer that can't be recorded can't be rated, so it is not streamed.
+        if scope is not None and result["abstained"]:
+            names = ", ".join(s["name"] for s in scope["scope"])
+            result["answer"] = f"I can't answer that from {names}."
+        answer_id, conversation_id = recorder(
+            question,
+            result,
+            threshold,
+            request.conversation_id,
+            None if scope is None else scope["scope"],
+        )
+    except Exception:
+        log.exception("answer generation failed")
+        return [("error", {"message": "answer generation failed"})]
+    if result["abstained"]:
+        events = [("abstain", {"message": result["answer"]})]
+    else:
+        events = [
+            ("delta", {"text": t}) for t in re.findall(r"\S+\s*", result["answer"])
+        ]
+        public = [
+            {k: v for k, v in c.items() if k != "filename"} for c in result["citations"]
+        ]
+        events.append(("citations", {"citations": public}))
+    events.append(
+        ("done", {"answer_id": answer_id, "conversation_id": conversation_id})
+    )
+    return events

@@ -1,9 +1,7 @@
 import json
-import logging
-import re
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
 from plumbline.api.deps import (
@@ -13,10 +11,9 @@ from plumbline.api.deps import (
     get_retriever,
     get_scoper,
 )
+from plumbline.features.chat import service
 from plumbline.features.chat.schemas import ChatRequest
-from plumbline.graph import build_graph
 
-log = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -33,55 +30,14 @@ def chat(
     scoper: Annotated[object, Depends(get_scoper)],
     settings: Cfg,
 ) -> StreamingResponse:
-    if request.conversation_id and not recorder.resolve(request.conversation_id):
-        raise HTTPException(404, "Conversation not found")
-    scope = scoper(request.scope)
-    if scope is not None and not scope["has_documents"]:
-        events = [
-            _sse(
-                "scope_empty",
-                {"message": "The selected collections have no documents."},
-            ),
-            _sse(
-                "done",
-                {"answer_id": None, "conversation_id": request.conversation_id},
-            ),
-        ]
-        return StreamingResponse(iter(events), media_type="text/event-stream")
-    search = retriever if scope is None else lambda q, k: retriever(q, k, scope["pks"])
-    threshold = settings.abstain_threshold
-    # Option A (design D8): run to completion first, so only verified answers stream.
-    try:
-        question = request.messages[-1].content
-        result = build_graph(search, llm, threshold).invoke({"question": question})
-        # An answer that can't be recorded can't be rated, so it is not streamed.
-        if scope is not None and result["abstained"]:
-            names = ", ".join(s["name"] for s in scope["scope"])
-            result["answer"] = f"I can't answer that from {names}."
-        answer_id, conversation_id = recorder(
-            question,
-            result,
-            threshold,
-            request.conversation_id,
-            None if scope is None else scope["scope"],
-        )
-    except Exception:
-        log.exception("answer generation failed")
-        events = [_sse("error", {"message": "answer generation failed"})]
-    else:
-        if result["abstained"]:
-            events = [_sse("abstain", {"message": result["answer"]})]
-        else:
-            events = [
-                _sse("delta", {"text": t})
-                for t in re.findall(r"\S+\s*", result["answer"])
-            ]
-            public = [
-                {k: v for k, v in c.items() if k != "filename"}
-                for c in result["citations"]
-            ]
-            events.append(_sse("citations", {"citations": public}))
-        events.append(
-            _sse("done", {"answer_id": answer_id, "conversation_id": conversation_id})
-        )
-    return StreamingResponse(iter(events), media_type="text/event-stream")
+    events = service.answer(
+        request,
+        search=retriever,
+        llm=llm,
+        recorder=recorder,
+        scoper=scoper,
+        threshold=settings.abstain_threshold,
+    )
+    return StreamingResponse(
+        iter(_sse(e, d) for e, d in events), media_type="text/event-stream"
+    )

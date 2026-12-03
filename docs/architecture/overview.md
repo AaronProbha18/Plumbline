@@ -97,8 +97,11 @@ the steps above apply to each file. Unreadable or unsupported files go into
 
 ### Ask: `POST /chat`
 
-1. `features/chat/routes.py` `chat` takes the last user message as the question and
-   builds the graph with an injected retriever and LLM. The request may
+1. `features/chat/routes.py` `chat` passes the request and its injected
+   retriever, LLM, `Recorder`, scoper and threshold to `features/chat/service.py`
+   `answer`, which returns the stream's events in order and the route formats
+   them as SSE. `answer` takes the last user message as the question and
+   builds the graph with the retriever and LLM. The request may
    carry a `conversation_id`; an unknown one is **404** before anything
    runs, so no model call and no row. It may also carry `scope`, a list of
    `col_` ids; `features/collections/service.py` `resolve_scope` drops unknown ids, and `null` or
@@ -122,7 +125,10 @@ the steps above apply to each file. Unreadable or unsupported files go into
    `get_recorder` builds. In one transaction it also
    creates the conversation, titled from the question, when the request
    named none, stores the answer's `conversation_id` and sets the
-   conversation's `updated_at`. Answers are grouped only: the model still
+   conversation's `updated_at`. `record_turn` raises `NotFound` for a
+   `conversation_id` that no longer exists and stores nothing; if the
+   conversation was deleted after step 1's check, the stream is the single
+   `error` of step 6. Answers are grouped only: the model still
    sees just the last message.
 6. The whole result is computed **before** the response starts (D8,
    option A), then streamed as SSE: `delta…`, `citations`, `done`; or

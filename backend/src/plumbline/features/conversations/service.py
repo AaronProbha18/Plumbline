@@ -103,17 +103,17 @@ def record_turn(
     """Record one answer in a conversation, a new one if none is given.
 
     Returns (answer_id, conversation_id). One transaction: if recording fails,
-    no conversation is created and `touch` does not run.
+    no conversation is created and `touch` does not run. Raises NotFound for an
+    unknown `conversation_id`, before anything is recorded.
     """
     with conn.transaction():
         if conversation_id is None:
             conversation_id = new_public_id("conv")
             conv_id = repo.insert(conn, conversation_id, _title_from_question(question))
         else:
-            # ponytail: an unknown id gives conv_id None, so the answer is recorded
-            # with no conversation; only the chat route's 404 check prevents it
-            # today. Raise NotFound here when #98 moves that check.
             conv_id = repo.resolve(conn, conversation_id)
+            if conv_id is None:
+                raise NotFound("Conversation not found")
         answer_id = record_answer(
             conn,
             question,
