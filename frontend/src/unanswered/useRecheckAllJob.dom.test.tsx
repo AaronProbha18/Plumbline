@@ -100,18 +100,96 @@ test('starting while one runs joins the same job (200 with its id)', async () =>
   expect(result.current.running).toBe(true)
 })
 
-test('a failed start or a failed poll is lost, clears the stored id and stops', async () => {
+test('a failed start is lost and does not run', async () => {
   fetchMock.mockImplementation(async () => new Response(null, { status: 500 }))
   const { result } = renderHook(() => useRecheckAllJob(vi.fn()))
 
   await act(() => result.current.start(30))
+
   expect(result.current.lost).toBe(true)
   expect(result.current.running).toBe(false)
+})
 
+const failPolls = (status: number) =>
+  fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => (init?.method === 'POST' ? json({ job_id: 'job_1' }, 202) : new Response(null, { status })))
+
+test('a 404 for the job stops at once, clears the stored id and is lost', async () => {
   sessionStorage.setItem(JOB_KEY, 'job_gone')
-  const resumed = renderHook(() => useRecheckAllJob(vi.fn()))
+  failPolls(404)
+  const { result } = renderHook(() => useRecheckAllJob(vi.fn()))
+
   await act(() => vi.advanceTimersByTimeAsync(0))
-  expect(resumed.result.current.lost).toBe(true)
+
+  expect(polls()).toBe(1)
+  expect(result.current.lost).toBe(true)
+  expect(result.current.running).toBe(false)
   expect(sessionStorage.getItem(JOB_KEY)).toBeNull()
-  expect(resumed.result.current.running).toBe(false)
+})
+
+test('one failed poll is retried after 1 s and a success carries on', async () => {
+  sessionStorage.setItem(JOB_KEY, 'job_1')
+  failPolls(500)
+  const { result } = renderHook(() => useRecheckAllJob(vi.fn()))
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(polls()).toBe(1)
+  expect(result.current.lost).toBe(false)
+  expect(result.current.running).toBe(true)
+
+  current = job({ done: 2 })
+  fetchMock.mockImplementation(async () => json(current))
+  await act(() => vi.advanceTimersByTimeAsync(999))
+  expect(polls()).toBe(1)
+  await act(() => vi.advanceTimersByTimeAsync(1))
+  expect(polls()).toBe(2)
+  expect(result.current.job?.done).toBe(2)
+  expect(result.current.lost).toBe(false)
+})
+
+test('three failures in a row stop, retrying after 1 s then 2 s', async () => {
+  sessionStorage.setItem(JOB_KEY, 'job_1')
+  failPolls(500)
+  const { result } = renderHook(() => useRecheckAllJob(vi.fn()))
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(polls()).toBe(1)
+
+  await act(() => vi.advanceTimersByTimeAsync(999))
+  expect(polls()).toBe(1)
+  await act(() => vi.advanceTimersByTimeAsync(1))
+  expect(polls()).toBe(2)
+
+  await act(() => vi.advanceTimersByTimeAsync(1999))
+  expect(polls()).toBe(2)
+  await act(() => vi.advanceTimersByTimeAsync(1))
+  expect(polls()).toBe(3)
+
+  expect(result.current.lost).toBe(true)
+  expect(result.current.running).toBe(false)
+  expect(sessionStorage.getItem(JOB_KEY)).toBeNull()
+  await act(() => vi.advanceTimersByTimeAsync(10000))
+  expect(polls()).toBe(3)
+})
+
+test('a success resets the failure count', async () => {
+  sessionStorage.setItem(JOB_KEY, 'job_1')
+  let n = 0
+  fetchMock.mockImplementation(async () => (++n % 2 === 1 ? new Response(null, { status: 500 }) : json(current)))
+  const { result } = renderHook(() => useRecheckAllJob(vi.fn()))
+
+  await act(() => vi.advanceTimersByTimeAsync(10000)) // fail, ok, fail, ok ...
+
+  expect(polls()).toBeGreaterThan(4)
+  expect(result.current.lost).toBe(false)
+  expect(result.current.running).toBe(true)
+})
+
+test('unmounting while a retry is waiting stops polling', async () => {
+  sessionStorage.setItem(JOB_KEY, 'job_1')
+  failPolls(500)
+  const { unmount } = renderHook(() => useRecheckAllJob(vi.fn()))
+  await act(() => vi.advanceTimersByTimeAsync(0))
+
+  unmount()
+  await act(() => vi.advanceTimersByTimeAsync(10000))
+
+  expect(polls()).toBe(1)
 })

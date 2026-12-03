@@ -65,7 +65,7 @@ describe('dismissUnanswered', () => {
     })
   })
 
-  it.each([404, 422, 500])('throws on %i', async (status) => {
+  it.each([404, 422, 500])('throws an error carrying the status %i', async (status) => {
     stubFetch(status)
     await expect(dismissUnanswered('uq_1')).rejects.toThrow()
   })
@@ -91,7 +91,7 @@ describe('recheckUnanswered', () => {
     expect(fetchMock).toHaveBeenCalledWith('/unanswered/uq_1/recheck', { method: 'POST' })
   })
 
-  it.each([404, 503])('throws on %i', async (status) => {
+  it.each([404, 503])('throws an error carrying the status %i', async (status) => {
     stubFetch(status)
     await expect(recheckUnanswered('uq_1')).rejects.toThrow()
   })
@@ -114,7 +114,7 @@ describe('startRecheckAll', () => {
     expect(fetchMock).toHaveBeenCalledWith('/unanswered/recheck-all', expect.objectContaining({ body: '{"days":null}' }))
   })
 
-  it.each([422, 500])('throws on %i', async (status) => {
+  it.each([422, 500])('throws an error carrying the status %i', async (status) => {
     stubFetch(status)
     await expect(startRecheckAll(30)).rejects.toThrow()
   })
@@ -128,8 +128,8 @@ describe('getJob', () => {
     expect(fetchMock).toHaveBeenCalledWith('/jobs/job_1')
   })
 
-  it.each([404, 500])('throws on %i', async (status) => {
+  it.each([404, 500])('throws an error carrying the status %i', async (status) => {
     stubFetch(status)
-    await expect(getJob('job_1')).rejects.toThrow()
+    await expect(getJob('job_1')).rejects.toMatchObject({ status })
   })
 })

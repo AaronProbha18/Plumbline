@@ -273,7 +273,7 @@ A conversation is a title plus the `answers` rows that point at it, in
    `succeeded` or `failed`; an unknown id is **404** `Job not found`. A failed
    job's `error` is always the fixed text `job failed` (the exception is
    logged) or `interrupted by restart`, never exception text or a path.
-4. The page polls the job every second while it runs, keeping the id in
+4. The page polls the job every second while it runs (a failed poll is retried after 1 s, then 2 s; a 404 or a third failure in a row stops it), keeping the id in
    `sessionStorage` for the tab, so leaving the page stops polling, not the job,
    and coming back in the same tab resumes its progress. A second tab, or a
    browser without the stored id, shows nothing until Re-check all is clicked,

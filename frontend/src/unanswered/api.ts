@@ -91,9 +91,18 @@ export async function startRecheckAll(days: Range): Promise<string> {
   return (await response.json()).job_id
 }
 
-/** GET /jobs/{id}. Throws on anything but 200 (404 for an unknown id). */
+/** A failed request that carries its HTTP status, so a caller can tell 404 from the rest. */
+export class ApiError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
+/** GET /jobs/{id}. Throws an ApiError on anything but 200 (404 for an unknown id). */
 export async function getJob(id: string): Promise<Job> {
   const response = await fetch(`/jobs/${encodeURIComponent(id)}`)
-  if (!response.ok) throw new Error(`get job failed (${response.status})`)
+  if (!response.ok) throw new ApiError(`get job failed (${response.status})`, response.status)
   return response.json()
 }
