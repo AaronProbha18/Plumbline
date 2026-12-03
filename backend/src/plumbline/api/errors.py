@@ -21,7 +21,6 @@ from plumbline.core.errors import (
 
 log = logging.getLogger(__name__)
 
-# ParseError is not here: it has its own handler (logs, replaces unsafe text).
 ERROR_STATUS: dict[type[Exception], int] = {
     InvalidInput: 422,
     Conflict: 409,

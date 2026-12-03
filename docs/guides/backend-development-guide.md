@@ -176,8 +176,9 @@ item is the upload response plus `filename`, each `failed` item is
 read `failed`; only `ParseError` and `UnsupportedFileType` land there, and
 anything else is a 500 as for upload. A missing directory is a 404 with fixed
 text (the path is logged, not returned). A `failed` reason is the connector's
-fixed message, or `file could not be parsed` if it contains a path or traceback. Calling it again adds nothing (`created: false`), because ingestion
-dedupes on the content hash. *Enforced by* the `test_samples_*` tests in
+fixed message, or `file could not be parsed` if it contains a path or traceback.
+Calling it again adds nothing (`created: false`), because ingestion dedupes on
+the content hash. *Enforced by* the `test_samples_*` tests in
 `tests/test_documents_api.py`.
 
 ## 3. Errors
