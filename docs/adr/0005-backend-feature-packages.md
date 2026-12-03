@@ -93,17 +93,18 @@ The fake only checks the service's rules.
 `features/conversations/service.py` `record_turn` is the first service to open
 `conn.transaction()`: it creates or resolves the conversation, calls
 `feedback.record_answer` and touches the conversation in one transaction, with
-no database error caught inside it. A caught `UniqueViolation` inside a
-transaction aborts it, so a service that must catch one inside a transaction
-uses a savepoint or checks before inserting. `record_answer` currently opens its
+no database error caught inside it. A caught `UniqueViolation` aborts the
+surrounding transaction, so a service that must catch one uses a savepoint or
+checks before inserting. `record_answer` currently opens its
 own transaction, which nests as a savepoint inside `record_turn`'s; #95 removes
 it so the service owns the commit.
 
 **Chat and conversations.** `features/conversations/` owns the `conversations`
 table and the write of a turn (`record_turn`, with a thin `Recorder` that binds
 the connection and model ids). `features/chat/` runs the graph and the SSE
-stream. Chat will call only `features.conversations.service` (enforced when #98
-removes chat's legacy entry), never its repo. Values reach the service as
+stream. Chat will call only `features.conversations.service` once #98 removes its
+legacy entry; chat already cannot import the repo
+(`test_no_feature_imports_another_features_repo`). Values reach the service as
 arguments (`chat_model`, `embedding_model`, `threshold`), not as `Settings`.
 Chat's own check for an unknown `conversation_id` stays in its route until #98
 moves it.

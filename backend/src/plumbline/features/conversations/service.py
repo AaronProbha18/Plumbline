@@ -1,4 +1,4 @@
-"""Conversations: titles, and the public shape of saved chats."""
+"""Saved conversations: title rules, public-id views, and recording a chat turn."""
 
 import psycopg
 
@@ -141,9 +141,9 @@ class Recorder:
 
     def __call__(
         self,
-        question,
-        result,
-        threshold,
+        question: str,
+        result: dict,
+        threshold: float,
         conversation_id: str | None = None,
         scope: list[dict] | None = None,
     ) -> tuple[str, str]:

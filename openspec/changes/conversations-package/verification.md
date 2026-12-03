@@ -1,6 +1,6 @@
 ## Checks Run
 
-All run in this session on branch `refactor/93-conversations-package` at HEAD `6deae10`, clean working tree before this file was written.
+All run in this session on branch `refactor/93-conversations-package`, on the tree after the review fixes (the fix commit follows `6e6aa5a`), clean working tree before this file was edited.
 
 | Command | Result |
 | --- | --- |
@@ -14,7 +14,7 @@ All run in this session on branch `refactor/93-conversations-package` at HEAD `6
 | `mkdocs build --strict` (repo root) | built, no broken link |
 | `openspec validate conversations-package` | valid |
 | `openspec validate --all` | 20 passed, 0 failed |
-| `git grep` for `plumbline.conversations`, `conversations.py`, `test_conversations.py`, `deps import Recorder` in code and docs | no matches (run at 3.1) |
+| `grep -rIn "plumbline\.conversations\b\|conversations\.py\|test_conversations\.py\|deps import.*Recorder" AGENTS.md docs README.md REVIEW.md backend/src backend/tests` | no matches (exit 1). Without `-I`, two matches in ignored `__pycache__/*.pyc` files left from the deleted modules; not tracked |
 
 Not run, and why:
 - Eval (`plumbline-eval`): not required, see Eval Results.
@@ -66,7 +66,28 @@ N/A per eval-plan: the eval plan states "N/A - behaviour-preserving move of conv
 
 - Task 2.2's text originally said to drop the #93 routes allowlist entry; that moved into 2.1 (the suite fails otherwise once the old module is deleted). `tasks.md` 2.2 was reworded.
 - Task 3.1 was widened (approved) to the exact doc references and a new ADR 0005 "Known gaps" section; 3.1 also edits an Accepted ADR (records what #92 and #93 built); mention in the PR body.
-- Old `tests/test_conversations.py` was replaced: its Postgres-backed recorder tests moved to `tests/test_conversations_record_turn.py`, the rest to the repo, service and API tests (mapping in `plan.md` of 2.1, now overwritten).
+- Old `tests/test_conversations.py` (15 tests) was deleted; none was dropped. Where each went (derived from `git show origin/main:backend/tests/test_conversations.py` against the new files):
+
+| Old test | New home |
+| --- | --- |
+| `test_create_titles_from_the_question` | `test_conversations_service.py::test_title_from_question_collapses_whitespace_and_cuts_at_80` (whitespace) and `::test_record_turn_new_conversation` (`conv_` id, title passed to `insert`); the stored title read back through Postgres is only the unpadded case in `test_conversations_record_turn.py::test_recorder_creates_then_joins` |
+| `test_create_cuts_long_titles` (200 and 80 characters) | `test_conversations_service.py::test_title_from_question_collapses_whitespace_and_cuts_at_80` (80 kept, 81 cut) and `::test_record_turn_new_conversation` (90 characters cut); `test_conversations_repo.py::test_insert_keeps_the_title_and_resolve_round_trips` (repo stores the title as given). The 200-character case is not repeated; it is the same rule |
+| `test_resolve` | `test_conversations_repo.py::test_insert_keeps_the_title_and_resolve_round_trips` |
+| `test_touch_moves_a_conversation_to_the_top` | `test_conversations_repo.py::test_list_all_newest_first_and_empty` |
+| `test_list_all_empty` | same repo test, and `test_conversations_service.py::test_list_all_maps_rows_and_empty` |
+| `test_get_returns_turns_in_order` | `test_conversations_record_turn.py::test_recorder_creates_then_joins` and `test_conversations_api.py::test_get_returns_the_turns` (two turns in order on Postgres); `test_conversations_service.py::test_get_shapes_public_turns_in_order_and_hides_the_internal_id` (shape). The repo test reads one turn, so the SQL ordering is proven through the first two |
+| `test_get_marks_deleted_sources_and_keeps_the_answer` | `test_conversations_api.py::test_deleted_source_is_marked_and_the_answer_stays`; `test_conversations_repo.py::test_get_scope_turns_and_indexed_documents` (`indexed_document_ids` returns only existing documents); service shaping of `indexed` true/false in the `get_shapes` test |
+| `test_get_unknown` | `test_conversations_service.py::test_get_unknown_is_not_found_and_stops`, `test_conversations_api.py::test_get_unknown_is_404`, and the `get` None assertion in the repo test |
+| `test_rename_trims_and_updates` | `test_conversations_service.py::test_rename_strips_and_accepts_200_characters` and `::test_rename_returns_public_dict_with_offset_iso_and_unknown_is_not_found`; `test_conversations_api.py::test_rename_updates_the_title`; repo `update_title` in `test_update_title_and_delete_keep_answers` |
+| `test_rename_rejects_invalid_titles` (empty, blank, 201) | `test_conversations_service.py::test_invalid_title_never_reaches_the_repo` (no repo call); `test_conversations_api.py::test_rename_rejects_invalid_titles` (422 and the title kept) |
+| `test_rename_unknown` | `test_conversations_service.py::test_rename_returns_public_dict_with_offset_iso_and_unknown_is_not_found`, `test_conversations_api.py::test_rename_unknown_is_404` |
+| `test_delete_keeps_answers_and_feedback` | `test_conversations_repo.py::test_update_title_and_delete_keep_answers` (answers stay with a null conversation) and `test_conversations_api.py::test_delete_keeps_the_rated_answer` (the answer and its rating stay) |
+| `test_recorder_creates_then_joins` | `test_conversations_record_turn.py` (same name, now on `service.Recorder`) |
+| `test_recorder_failure_leaves_no_conversation` | `test_conversations_record_turn.py` (same name; real rollback) |
+| `test_scope_is_copied_...` | `test_conversations_record_turn.py::test_scope_is_copied_on_answers_and_conversations_and_survives_collection_changes` (same body; the old name's "rename and delete" was never exercised, so the name was corrected) |
+
+  Gaps in that mapping, stated openly: the repo-level `get` test reads only one turn, and no Postgres test reads back a whitespace-collapsed title (the collapse is unit-tested in the service).
+- The review fixes (docstring, type hints, test import, comments, doc wording) were applied after the first verification run; the full suite was run again afterwards.
 - `design.md` #95 note reworded (approved): `record_answer` currently opens its own transaction, nested as a savepoint inside `record_turn`'s.
 - Known, accepted: an unknown `conversation_id` reaching `record_turn` records an answer with no conversation (today's behaviour, pinned by a test and a `ponytail:` note; `NotFound` when #98 moves chat's check). "`psycopg` only under `TYPE_CHECKING`" is not enforced (ADR Known gaps).
 - Otherwise none from `design.md`.
@@ -75,4 +96,4 @@ N/A per eval-plan: the eval plan states "N/A - behaviour-preserving move of conv
 
 PASS
 
-Last line, full backend suite on the clean tree: `413 passed, 1 skipped in 96.74s (0:01:36)`
+Last line, full backend suite on the clean tree: `413 passed, 1 skipped in 137.11s (0:02:17)`

@@ -4,7 +4,9 @@ from datetime import UTC, datetime
 
 import pytest
 
+from plumbline.api.deps import get_recorder
 from plumbline.core.errors import InvalidInput, NotFound
+from plumbline.core.settings import Settings
 from plumbline.features.conversations import service
 from plumbline.features.conversations.repo import (
     ConversationRow,
@@ -154,6 +156,7 @@ def test_get_shapes_public_turns_in_order_and_hides_the_internal_id(use):
 
 
 def test_get_without_turns_still_asks_for_indexed_documents(use):
+    # kept from the old get: it queried documents even with no citations
     fake = use(
         get=ConversationRow(1, "conv_a", "T", None),
         list_turns=[],
@@ -340,9 +343,6 @@ def test_recorder_binds_models_and_resolves(use, answers):
     ],
 )
 def test_get_recorder_builds_the_service_recorder_from_settings(env, models):
-    from plumbline.api.deps import get_recorder
-    from plumbline.core.settings import Settings
-
     recorder = get_recorder("conn", Settings.from_env(env))
 
     assert isinstance(recorder, service.Recorder)

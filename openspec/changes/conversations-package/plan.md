@@ -1,83 +1,93 @@
 ## Task
-3.1 ADR 0005: the chat/conversations boundary and the service allowlist; architecture overview module table. Also fix every reference to the deleted `conversations.py` and to `Recorder` in `deps.py`: `AGENTS.md` line 32; `docs/architecture/overview.md` lines 17 (diagram), 40, 46 (module table), 118, 156; `docs/guides/backend-development-guide.md` lines 132, 308-311 (line 311 also names `tests/test_conversations.py`, now `tests/test_conversations_record_turn.py`). Also describe the service allowlist where only `LEGACY_ROUTE_IMPORTS` is described today: `docs/guides/backend-development-guide.md` section 1.1 (line 41) and `docs/architecture/overview.md` line 40; name `LEGACY_SERVICE_IMPORTS` and its stale-entry rule. ADR 0005 has no known-gaps section (its Consequences list holds only OPEN QUESTIONs), so add a "Known gaps" section and record in it that "`psycopg` only inside `if TYPE_CHECKING:` in `service.py`" is not enforced by import scanning, and could be enforced later by a small AST check covering both services.
+Review fixes for #93 (one fix task, one commit): the 8 findings of `/rag-review` on `refactor/93-conversations-package` (1 blocking, 7 non-blocking). All tasks in `tasks.md` stay `[x]`; this is not a new checkbox.
 
 ## Scope
-Docs only, no code. Guides read: `docs/guides/backend-development-guide.md`, `docs/architecture/overview.md`, ADR 0005, `AGENTS.md` Layout, `docs/guides/docs-site.md` rules via the `mkdocs build --strict` check. Every line number below was re-read against the current tree (HEAD with 2.2 committed); the "before" text is verbatim. Wording only states what the code does now (verified against `service.py`, `deps.py`, `test_boundaries.py`); nothing about the future beyond what #95/#98/#109 are already named for in `design.md`.
-
-Search for other claims that `LEGACY_ROUTE_IMPORTS` is the only allowlist: `grep -rn "LEGACY\|legacy"` over all `*.md` outside `openspec/changes` finds exactly two places, `overview.md:40` and `backend-development-guide.md:41`, both in this plan. `REVIEW.md` has no allowlist wording. No other doc names `Recorder`, `conversations.py` or `test_conversations.py` (grep of `docs/`, `AGENTS.md`, `README.md`, `REVIEW.md`).
-
-### Edits (file:line, before -> after)
-
-**ADR `docs/adr/0005-backend-feature-packages.md`** (line numbers current):
-
-1. Lines 92-95, the `*Autocommit.*` paragraph.
-   - Before: "Connections are autocommit, so each statement commits alone and services open no transactions yet. Once a service opens `conn.transaction()`, a caught `UniqueViolation` inside it aborts the transaction, so that first change must use a savepoint or check before inserting."
-   - After: "Connections are autocommit, so each statement commits alone. `features/conversations/service.py` `record_turn` is the first service to open `conn.transaction()`: it creates or resolves the conversation, calls `feedback.record_answer` and touches the conversation in one transaction, with no database error caught inside it. A caught `UniqueViolation` inside a transaction aborts it, so a service that must catch one inside a transaction uses a savepoint or checks before inserting. `record_answer` currently opens its own transaction, which nests as a savepoint inside `record_turn`'s; #95 removes it so the service owns the commit."
-2. New paragraph inserted before "**Errors are raised by services and mapped once.**" (current line 97):
-   - "**Chat and conversations.** `features/conversations/` owns the `conversations` table and the write of a turn (`record_turn`, with a thin `Recorder` that binds the connection and model ids). `features/chat/` runs the graph and the SSE stream and calls only `features.conversations.service`, never its repo. Values reach the service as arguments (`chat_model`, `embedding_model`, `threshold`), not as `Settings`. Chat's own check for an unknown `conversation_id` stays in its route until #98 moves it."
-3. Lines 117-119, `**Enforcement.**`, append after "introduces.":
-   - "A service may import only its own repo, other features' services, `answering`, `ingest`, `core` and `psycopg`; a flat module it still needs is listed in `LEGACY_SERVICE_IMPORTS` in `tests/test_boundaries.py` (today `features/conversations/service.py` -> `plumbline.feedback`, #95), beside `LEGACY_ROUTE_IMPORTS` for routes. Both lists follow the same three rules: an unlisted import fails, a stale entry fails (so removing the import forces removing the entry), and every entry names `#<issue>`."
-4. New final section after Consequences (after line 138, end of file):
-   ```
-   ## Known gaps
-
-   - `service.py` may import `psycopg` "for type hints only" (table above), but
-     `tests/test_boundaries.py` only checks that the import is allowed, not how it is
-     used. Both services today use a plain `import psycopg` for annotations. Enforcing
-     "`psycopg` only inside `if TYPE_CHECKING:`" would need a small AST check and a
-     change to both services; not done yet.
-   ```
-   (No other gap is claimed.)
-
-**`docs/architecture/overview.md`:**
-
-5. Line 17 (diagram). Before: `  API --> CONV[conversations.py] --> DB`. After: `  API --> CONV[features/conversations: service -> repo] --> DB` (same style as line 19).
-6. Line 40 (API route row). Before: "Providers (`get_conn`, `get_retriever`, ...), the model caches and the `Recorder` live in `api/deps.py`." After: "Providers (`get_conn`, `get_retriever`, `get_recorder`, ...) and the model caches live in `api/deps.py`." And before: "today's flat-module imports sit in its temporary `LEGACY_ROUTE_IMPORTS` allowlist, each entry naming the issue that removes it" After: "today's flat-module imports sit in its temporary `LEGACY_ROUTE_IMPORTS` allowlist, and a service's (today `features/conversations/service.py` -> `plumbline.feedback`) in `LEGACY_SERVICE_IMPORTS`; each entry names the issue that removes it, and an entry the file no longer needs fails the test".
-7. Line 46 (module table). Before: "`backend/src/plumbline/conversations.py`, called by the `/conversations` routes and by `POST /chat` through the `Recorder` in `api/deps.py`". After: "`backend/src/plumbline/features/conversations/`: `routes.py` calls `service.py` (title rules, not-found and invalid-title errors, and `record_turn`, one transaction that creates or resolves the conversation, calls `feedback.record_answer` and touches the conversation), which calls `repo.py` (SQL). `POST /chat` records through the `Recorder` that `get_recorder` in `api/deps.py` builds".
-8. Line 118. Before: "through the `Recorder` in `api/deps.py`. In one transaction it also" After: "through the `Recorder` (`features/conversations/service.py`) that `get_recorder` builds. In one transaction it also" (rest of the sentence unchanged; check the line wrap).
-9. Line 156. Before: "Each route calls one function in `conversations.py`." After: "Each route calls one function in `features/conversations/service.py`."
-
-**`docs/guides/backend-development-guide.md`:**
-
-10. Line 41 (section 1.1). Before: "module not yet behind a service goes in `LEGACY_ROUTE_IMPORTS` in `tests/test_boundaries.py` with the `#<issue>` that removes it." After: same, plus " A service's own flat-module import goes in `LEGACY_SERVICE_IMPORTS` the same way, and `service.py` may import only its own repo, other features' services, `answering`, `ingest`, `core` and `psycopg`. A stale entry fails the test."
-11. Line 132. Before: "recorded before it streams, by the `Recorder` that `get_recorder` returns:" After: "recorded before it streams, by the `Recorder` (`features/conversations/service.py`) that `get_recorder` returns:". (Lines 133-135 about the transaction stay true.)
-12. Lines 308-311 (8.1a). Before: "The real `Recorder` is tested on real tables in `tests/test_conversations.py`;" After: "The real `Recorder` is tested without a database in `tests/test_conversations_service.py` and on real tables in `tests/test_conversations_record_turn.py`;" (the rest of line 311 unchanged).
-
-**`AGENTS.md`:**
-
-13. Line 32. Before: `    api/deps.py            dependency providers, model caches, Recorder`. After: `    api/deps.py            dependency providers, model caches` (the `Recorder` class no longer lives there; `get_recorder` is a provider).
+- Apply each fix below, file-level, with the exact before/after. Docs and verification text, one docstring, one type annotation, one test import move, one test comment. No behaviour change.
+- Guides read: `docs/guides/backend-development-guide.md` (section 8 testing, style), ADR 0005. Claims re-checked against the tree as noted per fix.
+- After the edits, re-run the checks so `verification.md` stays true (see Fix 2 and Checks).
 
 ## Not in scope
-- Any code or test change; `tasks.md`/`design.md`/`proposal.md` wording; response models (#109); documenting `features/chat` internals (#98) beyond the boundary paragraph; the ADR Status or any Accepted decision (edits above only record what 2.1-2.2 built and add a Known gaps section).
-- No ADR text claims `psycopg` enforcement the tests do not do.
+- Anything the review did not list. No new tests beyond the comment in Fix 8. No change to `tasks.md`, `design.md`, `proposal.md`.
+- The `psycopg`-under-`TYPE_CHECKING` gap stays a documented known gap.
 
 ## Files
-| File | Change |
+| File | Fixes |
 | --- | --- |
-| `docs/adr/0005-backend-feature-packages.md` | edits 1-4 (autocommit/transaction, chat-conversations boundary, enforcement + service allowlist, Known gaps) |
-| `docs/architecture/overview.md` | edits 5-9 |
-| `docs/guides/backend-development-guide.md` | edits 10-12 |
-| `AGENTS.md` | edit 13 |
+| `openspec/changes/conversations-package/verification.md` | 1, 2 |
+| `docs/adr/0005-backend-feature-packages.md` | 3, 4 |
+| `backend/src/plumbline/features/conversations/service.py` | 5, 6 |
+| `backend/tests/test_conversations_service.py` | 7, 8 |
+
+## Fixes
+
+**Fix 1 (blocking) `verification.md` ~line 69, Deviations.**
+- Before: "- Old `tests/test_conversations.py` was replaced: its Postgres-backed recorder tests moved to `tests/test_conversations_record_turn.py`, the rest to the repo, service and API tests (mapping in `plan.md` of 2.1, now overwritten)."
+- After: "- Old `tests/test_conversations.py` (15 tests) was deleted; none was dropped. Where each went (derived from `git show origin/main:backend/tests/test_conversations.py` against the new files):" followed by this table (inserted after the bullet):
+
+| Old test | New home |
+| --- | --- |
+| `test_create_titles_from_the_question` | `test_conversations_service.py::test_title_from_question_collapses_whitespace_and_cuts_at_80` (whitespace) and `::test_record_turn_new_conversation` (`conv_` id, title passed to `insert`); the stored title read back through Postgres is only the unpadded case in `test_conversations_record_turn.py::test_recorder_creates_then_joins` |
+| `test_create_cuts_long_titles` (200 and 80 characters) | `test_conversations_service.py::test_title_from_question_collapses_whitespace_and_cuts_at_80` (80 kept, 81 cut) and `::test_record_turn_new_conversation` (90 characters cut); `test_conversations_repo.py::test_insert_keeps_the_title_and_resolve_round_trips` (repo stores the title as given). The 200-character case is not repeated; it is the same rule |
+| `test_resolve` | `test_conversations_repo.py::test_insert_keeps_the_title_and_resolve_round_trips` |
+| `test_touch_moves_a_conversation_to_the_top` | `test_conversations_repo.py::test_list_all_newest_first_and_empty` |
+| `test_list_all_empty` | same repo test, and `test_conversations_service.py::test_list_all_maps_rows_and_empty` |
+| `test_get_returns_turns_in_order` | `test_conversations_record_turn.py::test_recorder_creates_then_joins` and `test_conversations_api.py::test_get_returns_the_turns` (two turns in order on Postgres); `test_conversations_service.py::test_get_shapes_public_turns_in_order_and_hides_the_internal_id` (shape). The repo test reads one turn, so the SQL ordering is proven through the first two |
+| `test_get_marks_deleted_sources_and_keeps_the_answer` | `test_conversations_api.py::test_deleted_source_is_marked_and_the_answer_stays`; `test_conversations_repo.py::test_get_scope_turns_and_indexed_documents` (`indexed_document_ids` returns only existing documents); service shaping of `indexed` true/false in the `get_shapes` test |
+| `test_get_unknown` | `test_conversations_service.py::test_get_unknown_is_not_found_and_stops`, `test_conversations_api.py::test_get_unknown_is_404`, and the `get` None assertion in the repo test |
+| `test_rename_trims_and_updates` | `test_conversations_service.py::test_rename_strips_and_accepts_200_characters` and `::test_rename_returns_public_dict_with_offset_iso_and_unknown_is_not_found`; `test_conversations_api.py::test_rename_updates_the_title`; repo `update_title` in `test_update_title_and_delete_keep_answers` |
+| `test_rename_rejects_invalid_titles` (empty, blank, 201) | `test_conversations_service.py::test_invalid_title_never_reaches_the_repo` (no repo call); `test_conversations_api.py::test_rename_rejects_invalid_titles` (422 and the title kept) |
+| `test_rename_unknown` | `test_conversations_service.py::test_rename_returns_public_dict_with_offset_iso_and_unknown_is_not_found`, `test_conversations_api.py::test_rename_unknown_is_404` |
+| `test_delete_keeps_answers_and_feedback` | `test_conversations_repo.py::test_update_title_and_delete_keep_answers` (answers stay with a null conversation) and `test_conversations_api.py::test_delete_keeps_the_rated_answer` (the answer and its rating stay) |
+| `test_recorder_creates_then_joins` | `test_conversations_record_turn.py` (same name, now on `service.Recorder`) |
+| `test_recorder_failure_leaves_no_conversation` | `test_conversations_record_turn.py` (same name; real rollback) |
+| `test_scope_is_copied_...` | `test_conversations_record_turn.py::test_scope_is_copied_on_answers_and_conversations_and_survives_collection_changes` (same body; the old name's "rename and delete" was never exercised, so the name was corrected) |
+
+- Honest gaps in that mapping (noted in the file, not hidden): the repo-level `get` reads only one turn; and no Postgres test reads back a whitespace-collapsed title (the collapse is unit-tested in the service).
+
+**Fix 2 `verification.md` lines 3 and 17.** Re-run, not relabel.
+- Run now: `grep -rn "plumbline\.conversations\b\|conversations\.py\|test_conversations\.py\|deps import.*Recorder" AGENTS.md docs README.md REVIEW.md backend/src backend/tests` and record the actual result (expected: no match outside `features.conversations`; the pattern is made precise so `features/conversations/...` paths do not match).
+- Line 17 before: "| `git grep` for `plumbline.conversations`, `conversations.py`, `test_conversations.py`, `deps import Recorder` in code and docs | no matches (run at 3.1) |". After: the exact `grep -rn` command above and its real result.
+- Line 3 before: "All run in this session on branch `refactor/93-conversations-package` at HEAD `6deae10`, clean working tree before this file was written." After: "All run in this session on branch `refactor/93-conversations-package`, on the tree after the review fixes (the fix commit follows `6e6aa5a`), clean working tree before this file was edited." The table rows are refreshed from the re-run in Checks below (counts may stay 413 passed, 1 skipped; record what the run reports).
+- Add one sentence under Deviations: "The review fixes (docstring, type hints, test import, comments, doc wording) were applied after the first verification run; the full suite was run again afterwards."
+
+**Fix 3 ADR line ~105-106 (`docs/adr/0005-backend-feature-packages.md`).**
+- Before: "stream. Chat will call only `features.conversations.service` (enforced when #98\nremoves chat's legacy entry), never its repo. Values reach the service as"
+- After: "stream. Chat will call only `features.conversations.service` once #98 removes its\nlegacy entry; chat already cannot import the repo\n(`test_no_feature_imports_another_features_repo`). Values reach the service as"
+- Verified against `tests/test_boundaries.py`: that test exists, globs `features/*/*.py` (so `chat/routes.py` is covered) and fails when a feature imports another feature's `repo`. The chat route's own legacy entry is `plumbline.graph` (#98), which is what "its legacy entry" refers to. Wrap lines to match the surrounding paragraph.
+
+**Fix 4 ADR line ~96-98.**
+- Before: "no database error caught inside it. A caught `UniqueViolation` inside a\ntransaction aborts it, so a service that must catch one inside a transaction\nuses a savepoint or checks before inserting. `record_answer` currently opens its"
+- After: "no database error caught inside it. A caught `UniqueViolation` aborts the\nsurrounding transaction, so a service that must catch one uses a savepoint or\nchecks before inserting. `record_answer` currently opens its"
+- Same meaning as the existing sentence (which #92 wrote; this task only removes the repeated phrase). The Postgres behaviour behind it (an error inside a transaction block aborts it until rollback or savepoint) is standard but is not re-verified here; the claim is unchanged from #92.
+
+**Fix 5 `service.py` line 1.**
+- Before: `"""Conversations: titles, and the public shape of saved chats."""`
+- After: `"""Saved conversations: title rules, public-id views, and recording a chat turn."""`
+
+**Fix 6 `service.py` lines ~143-148 (`Recorder.__call__`).**
+- Before: `question,` / `result,` / `threshold,`
+- After: `question: str,` / `result: dict,` / `threshold: float,` (the exact types of `record_turn`'s `question`, `result`, `threshold`).
+
+**Fix 7 `test_conversations_service.py` lines ~343-344.**
+- Remove the two in-function lines `from plumbline.api.deps import get_recorder` and `from plumbline.core.settings import Settings`; add them to the top import block in isort order: `from plumbline.api.deps import get_recorder` before `from plumbline.core.errors ...`, and `from plumbline.core.settings import Settings` after it.
+- Cycle check: `plumbline.api.deps` imports `features.conversations.service`; the service imports nothing from `api`, and `tests/test_conversations_api.py` and `tests/test_chat_api.py` already import `plumbline.api.deps` at module top, so there is no cycle. Confirm with the test run.
+
+**Fix 8 `test_conversations_service.py` line ~156 (`test_get_without_turns_still_asks_for_indexed_documents`).**
+- Before: the `def` line is directly followed by `fake = use(`.
+- After: add the first body line `# kept from the old get: it queried documents even with no citations` before `fake = use(`.
 
 ## Tests
-- Docs have no unit tests. Verification is mechanical:
-  - `mkdocs build --strict` passes (no broken link).
-  - `grep -rn "conversations\.py\|test_conversations\.py\|deps import.*Recorder\|\`Recorder\` in \`api/deps" AGENTS.md docs README.md REVIEW.md` returns nothing.
-  - Each claim re-checked against the code: `record_turn` does the three steps in one `conn.transaction()` (`service.py`); `get_recorder` builds `service.Recorder` (`api/deps.py`); `LEGACY_SERVICE_IMPORTS` and the three tests exist (`tests/test_boundaries.py`); the chat route calls only `get_recorder` (`features/chat/routes.py`; the route also imports `build_graph` from `plumbline.graph`, a legacy entry for #98, so the ADR says "calls only `features.conversations.service`" about conversations, not all imports).
+No new tests. Existing tests prove nothing regressed; Fix 7's move is exercised by the same test.
 
 ## Checks to run
-- `pip install -r docs-requirements.txt` if missing, then from the repo root `mkdocs build --strict`
-- the grep above
-- from `backend/`: `uv run python -m pytest tests/test_boundaries.py -q` and `uv run ruff check .` (no code change; sanity only)
-- `openspec validate --all`
-- `git diff --stat` shows only the four doc files plus `tasks.md` and `plan.md`.
+From `backend/` (Windows: `python -m pytest`):
+- `uv run ruff check . && uv run ruff format --check .`
+- `uv run python -m pytest tests/test_conversations_service.py tests/test_boundaries.py -q`
+- `uv run python -m pytest -q` (full suite; refresh the count in `verification.md`)
+From the repo root: `mkdocs build --strict`, `openspec validate --all`, the Fix 2 `grep -rn`. Then `git diff --stat` shows only the four files in the Files table plus `plan.md`.
 
 ## Risks / Questions
-- **Editing an Accepted ADR.** AGENTS.md workflow rule 5: an Accepted ADR is followed or superseded, never silently contradicted. The edits only record what #92 and #93 built (as #92 did for the anatomy section) and add a gap list, but the ADR names "business tech review" as its sign-off. Question: should this ADR edit go to that review, i.e. is the PR description enough? Recommendation: mention it in the PR body.
-- **The boundary paragraph states a rule for #98's chat package** ("calls only `features.conversations.service`"). It comes from `design.md` (triage decision 1) and is not enforced yet: the chat route still calls through `get_recorder` and imports `plumbline.graph`. The wording says "calls only" as the rule; if you prefer, say "will call only" until #98. Recommendation: keep "calls only", since `features/chat/routes.py` imports no conversations module today.
-- **Overview line 118 wording and line wrap** need a reflow of the following lines; I will keep the lines near the 70-80 column style used there.
-- **Known gaps** uses a plain "both services use `import psycopg` for annotations" statement: verified for `collections/service.py` and `conversations/service.py` at execute time with a grep before writing. Marked UNVERIFIED until then.
-- **Does not touch** `docs/architecture/overview.md` line 40's mention of ADR "temporary" wording beyond the sentence above, and the frontend docs (no references).
-
-## Decisions (approved)
-- ADR boundary wording is "Chat will call only features.conversations.service (enforced when #98 removes chat's legacy entry)", not "calls only". PR body mentions the Accepted-ADR edit. `psycopg` annotation-only claim verified by grep. Wrapping style kept.
+- **Re-running verification.** The fixes change code files after `verification.md` was written, so Fix 2 refreshes its checks in the same commit. Question: should I also bump the "Last line" to the new suite result? Recommendation: yes, one run, one commit.
+- **Fix 1 states two gaps openly** (repo `get` reads one turn; no Postgres read-back of a collapsed title). They are true today; say if you would rather add a test than disclose them.
+- **Fix 3 drops the "(enforced when #98 ...)" wording you approved**, as you now direct. The new text claims only what `test_no_feature_imports_another_features_repo` enforces today.
+- **`plan.md` is committed in this repo** (archived changes keep theirs), so this fix plan overwrites the 3.1 plan in the fix commit. Say if you would rather keep the 3.1 plan; I would not (rag-plan overwrites by design).
