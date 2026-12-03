@@ -1,4 +1,8 @@
-"""The one table mapping request errors to HTTP status codes (ADR 0005)."""
+"""Maps request errors to HTTP status codes (ADR 0005).
+
+Every core error maps through `ERROR_STATUS`, except `ParseError`, which has its own
+handler so it can make its message safe and log the cause.
+"""
 
 import logging
 

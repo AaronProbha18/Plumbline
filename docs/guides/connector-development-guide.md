@@ -52,7 +52,9 @@ Rules the conformance kit enforces:
   exc`). The API replaces a message that contains a path or traceback with
   `file could not be parsed` and logs the original. That net catches obvious
   leaks; it does not make any message safe. Messages from third-party
-  connectors are the operator's responsibility.
+  connectors are the operator's responsibility. The logged
+  cause can quote fragments of the document, so server logs may hold document text:
+  set log retention accordingly.
 
 ## 2. A complete example
 
