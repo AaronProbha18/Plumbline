@@ -1,15 +1,16 @@
 import psycopg
 import pytest
 
-from plumbline.feedback import FeedbackRequest, record_answer, save_feedback
-from plumbline.unanswered import (
+from plumbline.core.errors import NotFound
+from plumbline.features.unanswered.schemas import DismissRequest
+from plumbline.features.unanswered.service import (
     LIMIT,
-    DismissRequest,
     ReasonRequired,
     dismiss,
     list_groups,
     restore,
 )
+from plumbline.feedback import FeedbackRequest, record_answer, save_feedback
 
 pytestmark = pytest.mark.db
 
@@ -155,7 +156,7 @@ def _uid(conn, key):
 
 def test_dismiss_refused_needs_no_reason(conn):
     _add(conn, "Q?")
-    assert dismiss(conn, _uid(conn, "q?"), DismissRequest())
+    dismiss(conn, _uid(conn, "q?"), DismissRequest())
     assert groups(conn, None) == []
     (g,) = groups(conn, None, dismissed=True)
     assert g["dismissal_reason"] is None
@@ -168,14 +169,15 @@ def test_dismiss_marked_wrong_requires_reason_and_stores_it(conn):
         dismiss(conn, uid, DismissRequest(note="only a note"))
     assert len(groups(conn, None)) == 1
 
-    assert dismiss(conn, uid, DismissRequest(reason="fixed", note="docs updated"))
+    dismiss(conn, uid, DismissRequest(reason="fixed", note="docs updated"))
     assert conn.execute(
         "SELECT dismissal_reason, dismissal_note FROM unanswered_questions"
     ).fetchone() == ("fixed", "docs updated")
 
 
 def test_dismiss_unknown_id(conn):
-    assert not dismiss(conn, "uq_nope", DismissRequest())
+    with pytest.raises(NotFound):
+        dismiss(conn, "uq_nope", DismissRequest())
 
 
 def test_dismiss_leaves_answers_and_feedback_and_later_refusal_stays_hidden(conn):
@@ -201,7 +203,7 @@ def test_dismiss_leaves_answers_and_feedback_and_later_refusal_stays_hidden(conn
 def test_latest_event_decides_the_reason_rule(conn):
     _add(conn, "Q?", abstained=False, rating="down", age_days=3)
     _add(conn, "Q?", age_days=1)  # latest is a refusal
-    assert dismiss(conn, _uid(conn, "q?"), DismissRequest())
+    dismiss(conn, _uid(conn, "q?"), DismissRequest())
 
 
 def test_restore_returns_the_group_with_its_full_count(conn):
@@ -210,7 +212,7 @@ def test_restore_returns_the_group_with_its_full_count(conn):
     dismiss(conn, uid, DismissRequest(reason="fixed", note="n"))
     _add(conn, "q?")  # asked again while dismissed
 
-    assert restore(conn, uid)
+    restore(conn, uid)
 
     (g,) = groups(conn, None)
     assert (g["count"], g["dismissal_reason"]) == (2, None)
@@ -218,7 +220,8 @@ def test_restore_returns_the_group_with_its_full_count(conn):
 
 
 def test_restore_unknown_id(conn):
-    assert not restore(conn, "uq_nope")
+    with pytest.raises(NotFound):
+        restore(conn, "uq_nope")
 
 
 def _keys(conn):

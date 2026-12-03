@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from plumbline.core.ids import new_public_id
 from plumbline.db import database_url
-from plumbline.unanswered import ensure_row
+from plumbline.features.unanswered.service import ensure_row
 
 
 def record_answer(

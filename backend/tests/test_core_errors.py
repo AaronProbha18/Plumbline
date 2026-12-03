@@ -8,8 +8,8 @@ from plumbline.core.errors import (
 )
 from plumbline.features.collections.service import DuplicateName, InvalidName
 from plumbline.features.conversations.service import InvalidTitle
+from plumbline.features.unanswered.service import ReasonRequired
 from plumbline.ingestion import UnsupportedFileType
-from plumbline.unanswered import ReasonRequired
 
 
 @pytest.mark.parametrize(

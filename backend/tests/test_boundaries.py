@@ -92,7 +92,6 @@ LEGACY_ROUTE_IMPORTS = {
         ("plumbline.quality", "#97"),
     },
     "features/system/routes.py": {("plumbline.model_status", "#102")},
-    "features/unanswered/routes.py": {("plumbline.unanswered", "#94")},
 }
 
 
