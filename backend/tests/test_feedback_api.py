@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from plumbline.api.app import app
 from plumbline.api.deps import get_conn
-from plumbline.feedback import record_answer
+from plumbline.features.feedback.service import record_answer
 
 pytestmark = pytest.mark.db
 

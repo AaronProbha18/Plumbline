@@ -2,6 +2,8 @@ import psycopg
 import pytest
 
 from plumbline.core.errors import NotFound
+from plumbline.features.feedback.schemas import FeedbackRequest
+from plumbline.features.feedback.service import record_answer, save_feedback
 from plumbline.features.unanswered.schemas import DismissRequest
 from plumbline.features.unanswered.service import (
     LIMIT,
@@ -10,7 +12,6 @@ from plumbline.features.unanswered.service import (
     list_groups,
     restore,
 )
-from plumbline.feedback import FeedbackRequest, record_answer, save_feedback
 
 pytestmark = pytest.mark.db
 
@@ -249,7 +250,8 @@ def test_row_only_for_refused_or_thumbs_down(conn):
 
 
 def test_unknown_answer_feedback_makes_no_row(conn):
-    assert not save_feedback(conn, FeedbackRequest(answer_id="ans_nope", rating="down"))
+    with pytest.raises(NotFound):
+        save_feedback(conn, FeedbackRequest(answer_id="ans_nope", rating="down"))
     assert _keys(conn) == []
 
 

@@ -5,7 +5,7 @@ import psycopg
 from plumbline.core.errors import InvalidInput, NotFound
 from plumbline.core.ids import new_public_id
 from plumbline.features.conversations import repo
-from plumbline.feedback import record_answer
+from plumbline.features.feedback.service import record_answer
 
 TITLE_CUT = 80
 TITLE_MAX = 200

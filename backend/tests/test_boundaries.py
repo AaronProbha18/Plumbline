@@ -93,7 +93,6 @@ LEGACY_ROUTE_IMPORTS = {
         ("plumbline.connectors", "#96"),
         ("plumbline.ingestion", "#96"),
     },
-    "features/feedback/routes.py": {("plumbline.feedback", "#95")},
     "features/quality/routes.py": {
         ("plumbline.connectors", "#97"),
         ("plumbline.quality", "#97"),
@@ -159,20 +158,24 @@ def test_app_py_defines_no_route_handler():
 
 # Per-file rules of ADR 0005 for features that have their service layer.
 # Each migration PR adds its feature here.
-FEATURE_PACKAGES = ["collections", "conversations", "unanswered"]
+FEATURE_PACKAGES = ["collections", "conversations", "feedback", "unanswered"]
 
 
 # A service may import its own repo, other features' services, answering, ingest and
 # core (ADR 0005). Until a dependency is behind a service, each entry below names the
 # issue that removes it. The check fails on a stale entry or a missing "#N".
 LEGACY_SERVICE_IMPORTS = {
-    "features/conversations/service.py": {("plumbline.feedback", "#95")},
     "features/unanswered/service.py": {("plumbline.graph", "#99")},
 }
 
 
 def _feature_file(feature: str, name: str) -> Path:
     return PKG / "features" / feature / f"{name}.py"
+
+
+def _in(module: str, *packages: str) -> bool:
+    """Whole-package match: `plumbline.ingest` is not `plumbline.ingestion`."""
+    return any(module == p or module.startswith(p + ".") for p in packages)
 
 
 def _plumbline_imports(path: Path) -> set[str]:
@@ -186,7 +189,7 @@ def test_feature_service_imports_no_http_api_or_infra():
             m
             for m in _internal_imports(path) | _imports(path)
             if m.split(".")[0] == "fastapi"
-            or m.startswith(("plumbline.api", "plumbline.infra"))
+            or _in(m, "plumbline.api", "plumbline.infra")
         }
         assert not forbidden, f"{feature}/service.py imports {sorted(forbidden)}"
 
@@ -200,9 +203,7 @@ def test_feature_service_imports_only_what_adr_0005_allows():
             for m in _internal_imports(_feature_file(feature, "service"))
             if not (
                 m.split(".")[0] == "psycopg"
-                or m.startswith(
-                    ("plumbline.core", "plumbline.answering", "plumbline.ingest")
-                )
+                or _in(m, "plumbline.core", "plumbline.answering", "plumbline.ingest")
                 or m == f"plumbline.features.{feature}.repo"
                 or m == f"plumbline.features.{feature}.schemas"
                 or re.fullmatch(r"plumbline\.features\.\w+\.service", m)
@@ -229,9 +230,7 @@ def test_legacy_service_imports_name_an_issue():
 def test_feature_repo_imports_only_psycopg_and_core():
     for feature in FEATURE_PACKAGES:
         path = _feature_file(feature, "repo")
-        extra = {
-            m for m in _plumbline_imports(path) if not m.startswith("plumbline.core")
-        }
+        extra = {m for m in _plumbline_imports(path) if not _in(m, "plumbline.core")}
         assert not extra, f"{feature}/repo.py imports {sorted(extra)}"
 
 

@@ -3,6 +3,7 @@
 ## Status
 
 Accepted.
+Amended: #95: record_answer opens no transaction.
 Architecture and technical sign-off: business tech review.
 Issue #87.
 
@@ -39,9 +40,9 @@ for Scale" (outside the repo, so this ADR states every rule in full).
 | `api/` | `create_app`, `deps.py`, the error map | everything above |
 | `infra/` | database, model factories, the pgvector retriever, job runner. Implements interfaces declared in `core`. | `core` |
 
-Only the composition roots (`api/app.py` and `evals/runner.py`) import
-`infra/`. `connectors/` keeps its public contract (ADR 0001) and is not a
-layer.
+Only the composition roots (`api/app.py`, `evals/runner.py` and a feature's
+`features/<name>/cli.py`) import `infra/`. `connectors/` keeps its public
+contract (ADR 0001) and is not a layer.
 
 **Feature files.** Every feature package has the same four files.
 
@@ -97,9 +98,9 @@ The fake only checks the service's rules.
 `feedback.record_answer` and touches the conversation in one transaction, with
 no database error caught inside it. A caught `UniqueViolation` aborts the
 surrounding transaction, so a service that must catch one uses a savepoint or
-checks before inserting. `record_answer` currently opens its
-own transaction, which nests as a savepoint inside `record_turn`'s; #95 removes
-it so the service owns the commit.
+checks before inserting. `record_answer` opens no transaction: the caller owns
+it, so its insert joins `record_turn`'s instead of nesting a savepoint.
+`save_feedback` opens its own, since it is called directly by a route.
 
 **Chat and conversations.** `features/conversations/` owns the `conversations`
 table and the write of a turn (`record_turn`, with a thin `Recorder` that binds
@@ -126,7 +127,7 @@ composition roots build one settings object and pass it down.
 - the connector contract and plug-in registry (ADR 0001)
 - plain SQL through Alembic, no ORM
 - sync routes in a threadpool
-- two composition roots
+- the composition roots (`api/app.py`, `evals/runner.py` and a feature's `cli.py`)
 - `evals/` exercising production code
 - public `prefix_ULID` ids outward, the internal integer id never leaves
   the backend
@@ -137,7 +138,6 @@ the import tables above. Each migration PR updates it for the rules it
 introduces. A service may import only its own repo and schemas, other features' services,
 `answering`, `ingest`, `core` and `psycopg`; a flat module it still needs is
 listed in `LEGACY_SERVICE_IMPORTS` in `tests/test_boundaries.py` (today
-`features/conversations/service.py` -> `plumbline.feedback`, #95, and
 `features/unanswered/service.py` -> `plumbline.graph`, #99), beside
 `LEGACY_ROUTE_IMPORTS` for routes. Both lists follow the same three rules: an
 unlisted import fails, a stale entry fails (so removing the import forces

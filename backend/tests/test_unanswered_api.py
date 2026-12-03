@@ -4,7 +4,8 @@ from fastapi.testclient import TestClient
 
 from plumbline.api.app import app
 from plumbline.api.deps import get_conn, get_llm, get_retriever
-from plumbline.feedback import FeedbackRequest, record_answer, save_feedback
+from plumbline.features.feedback.schemas import FeedbackRequest
+from plumbline.features.feedback.service import record_answer, save_feedback
 
 pytestmark = pytest.mark.db
 
