@@ -1,3 +1,5 @@
+import re
+import zipfile
 from io import BytesIO
 from pathlib import Path
 
@@ -50,3 +52,53 @@ def test_empty_docx_is_parse_error():
 
 def test_docx_registered_via_entry_point():
     assert isinstance(load_connectors()["docx"], DocxConnector)
+
+
+def _docx_with_styles_edit(edit) -> bytes:
+    src = BytesIO()
+    doc = docx.Document()
+    doc.add_heading("Synthetic Title", level=1)
+    doc.add_paragraph("Synthetic body text.")
+    doc.save(src)
+    out = BytesIO()
+    with (
+        zipfile.ZipFile(BytesIO(src.getvalue())) as zin,
+        zipfile.ZipFile(out, "w") as zout,
+    ):
+        for item in zin.infolist():
+            content = zin.read(item.filename)
+            if item.filename == "word/styles.xml":
+                content = edit(content.decode()).encode()
+            zout.writestr(item, content)
+    return out.getvalue()
+
+
+def _body_text(data: bytes) -> str:
+    return "\n".join(s.text for s in DocxConnector().parse(data, "x.docx").sections)
+
+
+def _drop_default_flag(x: str) -> str:
+    out = x.replace(' w:default="1"', "")
+    assert 'w:default="1"' not in out  # the edit took effect
+    return out
+
+
+def _drop_normal_name(x: str) -> str:
+    # The body paragraph uses "Normal"; drop its w:name.
+    out = re.sub(
+        r'(<w:style [^>]*w:styleId="Normal"[^>]*>)<w:name [^>]*/>', r"\g<1>", x
+    )
+    assert out != x  # the edit took effect
+    return out
+
+
+def test_paragraph_without_default_style_is_body_text():
+    data = _docx_with_styles_edit(_drop_default_flag)
+
+    assert "Synthetic body text." in _body_text(data)
+
+
+def test_paragraph_with_unnamed_style_is_body_text():
+    data = _docx_with_styles_edit(_drop_normal_name)
+
+    assert "Synthetic body text." in _body_text(data)
