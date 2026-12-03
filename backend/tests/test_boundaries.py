@@ -73,7 +73,7 @@ def test_app_maps_no_core_error_by_hand():
     for path in files:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for fn in tree.body:
-            if isinstance(fn, ast.FunctionDef) and fn.name != "index_samples":
+            if isinstance(fn, ast.FunctionDef):
                 for node in ast.walk(fn):
                     if isinstance(node, ast.ExceptHandler) and node.type:
                         named = {
@@ -153,13 +153,23 @@ def test_app_py_defines_no_route_handler():
 
 # Per-file rules of ADR 0005 for features that have their service layer.
 # Each migration PR adds its feature here.
-FEATURE_PACKAGES = ["collections", "conversations", "feedback", "unanswered"]
+FEATURE_PACKAGES = [
+    "collections",
+    "conversations",
+    "feedback",
+    "unanswered",
+    "documents",
+]
 
 
 # A service may import its own repo, other features' services, answering, ingest and
 # core (ADR 0005). Until a dependency is behind a service, each entry below names the
 # issue that removes it. The check fails on a stale entry or a missing "#N".
 LEGACY_SERVICE_IMPORTS = {
+    "features/documents/service.py": {
+        ("plumbline.ingestion", "#99"),
+        ("plumbline.connectors", "#99"),
+    },
     "features/unanswered/service.py": {("plumbline.graph", "#99")},
 }
 
