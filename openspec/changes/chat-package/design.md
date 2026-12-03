@@ -1,6 +1,6 @@
 ## Context
 
-On `main` after #97: `features/chat/routes.py` imports `build_graph` from `plumbline.graph` under the route entry `("plumbline.graph", "#98")`. It checks `recorder.resolve` and raises `HTTPException(404, "Conversation not found")`; resolves the scope through `get_scoper`; returns `scope_empty`/`done` when the scope has no documents; runs the graph to completion (design D8, option A); rewrites a scoped refusal to "I can't answer that from <names>."; records through `get_recorder`'s `Recorder`; on any `Exception` logs "answer generation failed" and streams `error`; otherwise streams `abstain` or `delta`s plus `citations` without `filename`; always ends with `done`. `features/conversations/service.record_turn` records an answer with no conversation when `resolve` returns None, with a `ponytail:` note to raise `NotFound` when #98 moves the check.
+On `main` after #97: `features/chat/routes.py` imports `build_graph` from `plumbline.graph` under the route entry `("plumbline.graph", "#98")`. It checks `recorder.resolve` and raises `HTTPException(404, "Conversation not found")`; resolves the scope through `get_scoper`; returns `scope_empty`/`done` when the scope has no documents; runs the graph to completion (design D8, option A); rewrites a scoped refusal to "I can't answer that from <names>."; records through `get_recorder`'s `Recorder`; on any `Exception` logs "answer generation failed" and streams `error`; otherwise streams `abstain` or `delta`s plus `citations` without `filename`; ends with `done` unless it streamed `error`. `features/conversations/service.record_turn` records an answer with no conversation when `resolve` returns None, with a `ponytail:` note to raise `NotFound` when #98 moves the check.
 
 ## Decisions
 
@@ -21,13 +21,13 @@ On `main` after #97: `features/chat/routes.py` imports `build_graph` from `plumb
 ### `record_turn` raises `NotFound` (triage decision 4, deliberate behaviour change)
 
 - **Choice**: inside `record_turn`'s transaction, when a `conversation_id` is given and `repo.resolve` returns None, raise `NotFound("Conversation not found")` before `record_answer`. The transaction exits with the exception, so nothing is stored. The `ponytail:` note is removed.
-- **Effect**: `/chat` is unchanged (decision 3 checks first). A conversation deleted between that check and the write now reaches decision 5's catch-all: `error` then `done`, nothing stored. Before, the answer was stored with `conversation_id` NULL.
+- **Effect**: `/chat` is unchanged (decision 3 checks first). A conversation deleted between that check and the write now reaches decision 5's catch-all: the `error` event only (as today), nothing stored. Before, the answer was stored with `conversation_id` NULL.
 - **Test**: `test_record_turn_unknown_conversation_id_is_recorded_without_one` becomes `test_record_turn_unknown_conversation_id_raises_and_records_nothing`: `pytest.raises(NotFound, match="^Conversation not found$")`, `record_answer` not called, `touch` not called. Mapped in `verification.md`.
 - **PR body**: a "Behaviour change" section describing the deleted-mid-request case.
 
 ### Catch-all (triage decision 5)
 
-- `except Exception` (not `BaseException`) around the graph call, the scoped-refusal rewrite and `recorder(...)`; `log.exception("answer generation failed")`; events `error` (`{"message": "answer generation failed"}`) then `done` with `answer_id` and `conversation_id` as today. Not `Unavailable`: it is a 200 stream event, not an HTTP error.
+- `except Exception` (not `BaseException`) around the graph call, the scoped-refusal rewrite and `recorder(...)`; `log.exception("answer generation failed")`; the one event `error` (`{"message": "answer generation failed"}`), no `done`, as today. Not `Unavailable`: it is a 200 stream event, not an HTTP error.
 
 ### Graph access (triage decision 6)
 
@@ -43,9 +43,9 @@ On `main` after #97: `features/chat/routes.py` imports `build_graph` from `plumb
   - unknown conversation raises `NotFound` and the graph is not called;
   - empty scope gives `scope_empty` then `done` with `answer_id` None and the request's `conversation_id`;
   - a scoped refusal becomes "I can't answer that from A, B.";
-  - the graph raises: `error` then `done`, nothing else;
+  - the graph raises: only the `error` event (no `done`, as today);
   - the recorder raises: same;
-  - the recorder raises `NotFound` after the graph ran (conversation deleted mid-request): `error` then `done`;
+  - the recorder raises `NotFound` after the graph ran (conversation deleted mid-request): only the `error` event;
   - citations lose `filename`; deltas split on `\S+\s*`;
   - a scoped search passes `pks` to the retriever.
 
