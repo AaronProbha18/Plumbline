@@ -17,6 +17,7 @@ def test_defaults():
     assert s.eval_summary == ROOT / "evals/reports/latest.summary.json"
     assert s.samples_dir == ROOT / "evals/connectors/pdf/corpus"
     assert s.ui_dir is None
+    assert (s.db_pool_min, s.db_pool_max) == (1, 5)
 
 
 def test_threshold_default_matches_the_graph_default():
@@ -65,3 +66,31 @@ def test_repr_hides_the_database_url():
     s = Settings.from_env({"DATABASE_URL": "postgresql://u:dummy-pass-123@h/d"})
 
     assert "dummy-pass-123" not in repr(s)
+
+
+def test_pool_sizes_are_read():
+    s = Settings.from_env({"PLUMBLINE_DB_POOL_MIN": "2", "PLUMBLINE_DB_POOL_MAX": "8"})
+
+    assert (s.db_pool_min, s.db_pool_max) == (2, 8)
+
+
+@pytest.mark.parametrize(
+    ("environ", "name"),
+    [
+        ({"PLUMBLINE_DB_POOL_MIN": "0"}, "PLUMBLINE_DB_POOL_MIN"),
+        ({"PLUMBLINE_DB_POOL_MAX": "0"}, "PLUMBLINE_DB_POOL_MAX"),
+        ({"PLUMBLINE_DB_POOL_MIN": "hunter2"}, "PLUMBLINE_DB_POOL_MIN"),
+        ({"PLUMBLINE_DB_POOL_MAX": "1.5"}, "PLUMBLINE_DB_POOL_MAX"),
+        ({"PLUMBLINE_DB_POOL_MIN": "6"}, "PLUMBLINE_DB_POOL_MIN"),
+        (
+            {"PLUMBLINE_DB_POOL_MIN": "4", "PLUMBLINE_DB_POOL_MAX": "3"},
+            "PLUMBLINE_DB_POOL_MIN",
+        ),
+    ],
+)
+def test_invalid_pool_sizes_name_the_variable_not_the_value(environ, name):
+    with pytest.raises(InvalidSettingError) as exc:
+        Settings.from_env(environ)
+
+    assert name in str(exc.value)
+    assert "hunter2" not in str(exc.value)

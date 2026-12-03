@@ -1,3 +1,6 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -12,11 +15,23 @@ from plumbline.features.feedback import routes as feedback
 from plumbline.features.quality import routes as quality
 from plumbline.features.system import routes as system
 from plumbline.features.unanswered import routes as unanswered
+from plumbline.infra.db import make_pool
 
 
 def create_app() -> FastAPI:
     settings = Settings.from_env()  # fails fast on an invalid variable
-    app = FastAPI(title="Plumbline")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        pool = make_pool(settings)
+        pool.open(wait=False)  # the app still starts while Postgres is down
+        app.state.pool = pool
+        try:
+            yield
+        finally:
+            pool.close()
+
+    app = FastAPI(title="Plumbline", lifespan=lifespan)
     register(app)
     for feature in (
         system,

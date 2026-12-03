@@ -171,8 +171,10 @@ removing the entry), and every entry names `#<issue>`.
 - A new feature is a copy of the four-file pattern, not a design decision.
 - OPEN QUESTION: settings library (`pydantic-settings` as a new dependency,
   or a frozen dataclass).
-- OPEN QUESTION: connection pool (`psycopg_pool`, a new dependency) and a
-  job runner with a `jobs` table. Both need their own decision.
+- OPEN QUESTION: a job runner with a `jobs` table needs its own decision.
+- The connection pool is decided: `infra/db.py` (`make_pool`) is the layer's
+  first file, composed in `api/app.py`. `plumbline/db.py` (`database_url()`,
+  used by the eval runner and migrations) converges with it later.
 
 ## Known gaps
 
