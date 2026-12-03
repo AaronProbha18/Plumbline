@@ -8,16 +8,16 @@ Routes return plain dicts, so response bodies are undocumented in the OpenAPI sc
 
 ## What Changes
 
-- **`core`**: `IsoDatetime = Annotated[datetime, PlainSerializer(lambda v: v.isoformat(), return_type=str, when_used="json")]`. JSON output matches `jsonable_encoder` (`+00:00`, not Pydantic's `Z`); `model_dump()` in Python mode still returns a `datetime`.
+- **`core`**: `IsoDatetime = Annotated[datetime, PlainSerializer(lambda v: v.isoformat(), return_type=str, when_used="json")]`. JSON output is `isoformat()` (`+00:00`); `model_dump()` in Python mode still returns a `datetime`. Used only for conversations' `updated_at`, the one field whose service value is already a string. Task 1.2 found that today's `-> dict` routes serialize through Pydantic (`Z`), so raw datetimes stay plain `datetime` and bodies stay byte-identical; the resulting `Z` vs `+00:00` inconsistency is left for a follow-up issue.
 - **Response models** in each feature's `schemas.py` for the **17 JSON routes** (collections 3, conversations 3, documents 3, unanswered 3, jobs 1, quality 2, system 2):
-  - timestamps are `IsoDatetime`; numbers that may be either are `int | float` (an int stays `1`, not `1.0`); counts are `int`;
+  - raw datetimes are plain `datetime` (`Z`), conversations' `updated_at` is `IsoDatetime` (`+00:00`); numbers that may be either are `int | float` (an int stays `1`, not `1.0`); counts are `int`;
   - every field a service may leave out is optional with a default;
   - fields are declared in the service dicts' key order;
   - `/quality` is a union discriminated by `state` (`not_measured` | `measured`).
 - **Routes** declare `response_model=...` with `response_model_exclude_unset=True`, so only the keys the service set are emitted and real `null`s stay. Services still return dicts.
 - **Exempt** (no JSON body): the 8 routes that return 204, and the SSE `POST /chat`.
-- **Byte-identity test** (`tests/test_response_bytes.py`, permanent): for every JSON route and every shape variant, the response `content` equals the service's dict rendered as the old dict route rendered it. Committed first, green on today's code.
-- **OpenAPI fixture** regenerated once. A test proves additions only: every operation in the pre-change snapshot equals the new one once response `content` and `components/schemas` are removed.
+- **Byte-identity test** (`tests/test_response_bytes.py`, permanent): for every JSON route and every shape variant, the response `content` equals the service's dict rendered as the old dict route rendered it (`pydantic_core.to_json`). Committed first, green on today's code.
+- **OpenAPI fixture** regenerated per group so each commit stays green. Two tests prove additions only: every operation in the pre-change snapshot equals the new one once the `content` of its 2xx responses is removed, and every old `components/schemas` entry exists unchanged in the new file.
 - **ADR 0005**: the "Temporary exception" paragraph is removed; "`schemas.py` holds the request and response models"; the guide notes `IsoDatetime`, `int | float`, `exclude_unset` and field order.
 
 **Rewritten acceptance criterion** (replacing "every route"): GIVEN every route with a JSON success response, WHEN the OpenAPI document is generated, THEN that response references a named response model. The 204 routes and the SSE `/chat` are exempt.

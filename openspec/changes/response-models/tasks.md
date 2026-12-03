@@ -11,5 +11,5 @@
 
 ## 3. OpenAPI and docs
 
-- [x] 3.1 Copy today's fixture to `tests/fixtures/openapi.before-109.json`; add the additions-only test (each snapshot operation equals the new one without response `content` and `components/schemas`) and the named-model test (every JSON success response is a `$ref`, exempt list exactly the 8 routes that return 204 and `POST /chat`); regenerate `tests/fixtures/openapi.json` once. Full suite passes.
+- [x] 3.1 Take the pre-change fixture from git into `tests/fixtures/openapi.before-109.json`; add the additions-only test (each snapshot operation equals the new one without the `content` of its 2xx responses), a test that every old `components/schemas` entry is unchanged, and the named-model test (every JSON success response is a `$ref`, exempt list exactly the 8 routes that return 204 and `POST /chat`); `tests/fixtures/openapi.json` was regenerated in 2.1-2.3. Full suite passes.
 - [x] 3.2 ADR 0005: remove the "Temporary exception" paragraph; `schemas.py` holds request and response models. Backend guide: `IsoDatetime`, `int | float`, optional-with-default plus `exclude_unset`, field order, dropped undeclared keys.

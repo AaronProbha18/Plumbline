@@ -62,6 +62,14 @@ def test_openapi_only_gained_response_models_since_109():
             ) == _without_success_bodies(operation), f"{method} {path} changed"
 
 
+def test_openapi_kept_every_schema_since_109():
+    before = json.loads(BEFORE_109.read_text(encoding="utf-8"))
+    current = json.loads(FIXTURE.read_text(encoding="utf-8"))
+
+    for name, schema in before.get("components", {}).get("schemas", {}).items():
+        assert current["components"]["schemas"].get(name) == schema, f"{name} changed"
+
+
 def _names_a_model(schema):
     """A `$ref`, an array of them, or a `oneOf` of them."""
     if "$ref" in schema:
