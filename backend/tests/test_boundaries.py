@@ -155,6 +155,7 @@ FEATURE_PACKAGES = [
     "feedback",
     "unanswered",
     "documents",
+    "quality",
 ]
 
 
@@ -231,8 +232,19 @@ def test_legacy_service_imports_name_an_issue():
 def test_feature_repo_imports_only_psycopg_and_core():
     for feature in FEATURE_PACKAGES:
         path = _feature_file(feature, "repo")
+        if not path.exists():
+            continue
         extra = {m for m in _plumbline_imports(path) if not _in(m, "plumbline.core")}
         assert not extra, f"{feature}/repo.py imports {sorted(extra)}"
+
+
+def test_feature_without_repo_imports_no_psycopg_in_service():
+    for feature in FEATURE_PACKAGES:
+        if _feature_file(feature, "repo").exists():
+            continue
+        path = _feature_file(feature, "service")
+        sql = {m for m in _internal_imports(path) if _in(m, "psycopg")}
+        assert not sql, f"{feature}/service.py imports {sorted(sql)}"
 
 
 def test_feature_schemas_import_no_sql_or_repo():
