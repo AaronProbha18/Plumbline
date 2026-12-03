@@ -204,6 +204,31 @@ Calling it again adds nothing (`created: false`), because ingestion dedupes on
 the content hash. *Enforced by* the `test_samples_*` tests in
 `tests/test_documents_api.py`.
 
+**2.8 Every JSON route declares a response model.** The route sets
+`response_model=<model>` (from its feature's `schemas.py`) and
+`response_model_exclude_unset=True`; the service still returns a dict. Routes
+that return 204 and the `/chat` stream have no JSON body and are exempt. The
+`-> dict` annotation can stay: an explicit `response_model` wins.
+
+- **Field order is the order sent.** Declare fields in the service dict's key order.
+- **A key the service may leave out** is `T | None = None`. With
+  `exclude_unset` an absent key stays absent and a real `None` stays `null`.
+  A key that is always there but may be `null` is `T | None` with no default.
+- **Numbers.** `int | float` where a value may be either (a bare `float` turns
+  `1` into `1.0`); `int` for counts.
+- **Timestamps.** A raw `datetime` field is `datetime`: Pydantic writes a UTC
+  value with `Z`, which is what these routes always sent. A field the service
+  already formats with `.isoformat()` is `IsoDatetime` (`core/types.py`): it
+  keeps `+00:00` and the `date-time` format in the schema. Swapping one for the
+  other changes the text on the wire.
+- **A model drops a key it does not declare, silently.** When a service adds a
+  key, add it to the model too.
+
+*Enforced by* `tests/test_response_bytes.py` (each route's body equals what the
+service's dict serializes to, for every shape variant), and by
+`tests/test_openapi_contract.py` (every JSON success response names a model;
+paths, parameters and status codes are unchanged).
+
 ## 3. Errors
 
 **3.1 Domain exceptions, mapped at the edge.** Modules raise
