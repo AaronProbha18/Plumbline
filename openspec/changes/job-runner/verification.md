@@ -52,7 +52,7 @@ N/A per eval-plan: no retrieval, ranking, chunking, embedding, prompt or graph c
 - Added `make_retriever` and a `Runner` dependency alias in `api/deps.py` (approved).
 - The 2.1 commit (`42c2ca9`) alone cannot run the `recheck_all` job kind: its handler calls `unanswered_service.recheck_all`, which arrives in 2.2 (`5230ffd`). Nothing can submit that kind before 2.2's route. Not a defect in the final branch.
 - Contrast (task 3.2): no new test. Progress and summary text use `text-foreground`, which the existing design-tokens test measures in both themes. No rendered-page check.
-- UI checked in jsdom only, no browser run.
+- UI: jsdom tests, plus a manual run by the user against the real backend (Re-check all returned 202, the job was polled until it finished, the list refreshed). The user reports the UI looks right. Light and dark mode were not separately recorded by me.
 
 ## Verdict
 
