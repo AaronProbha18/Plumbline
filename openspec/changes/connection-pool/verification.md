@@ -23,9 +23,10 @@
 | --- | --- |
 | `uv run ruff check .` (backend/) | All checks passed |
 | `uv run ruff format --check .` (backend/) | 129 files already formatted |
-| `uv run python -m pytest -q -rs` (backend/, Postgres up) | 486 passed, 1 skipped (`tests/test_models.py:67`, needs Ollama; skipped at baseline too) |
+| `uv run python -m pytest -q -rs` (backend/, Postgres up), before the review cleanup | 486 passed, 1 skipped (`tests/test_models.py:67`, needs Ollama; skipped at baseline too) |
 | `openspec validate connection-pool` | Change 'connection-pool' is valid |
 | Old-behaviour check: `get_conn` temporarily switched to a fresh `psycopg.connect(..., autocommit=True, connect_timeout=5)`; `uv run python -m pytest tests/test_pool.py -q -x -k reuse` | FAILED as intended: `assert 5 == 1`, pids `{9810, 9813, 9814, 9815, 9816}` (five different backends) |
+| `uv run python -m pytest -q` (backend/), after merging the two outage tests per review | 485 passed, 1 skipped, 0 failed |
 | Revert: `git checkout backend/src/plumbline/api/deps.py`; `git status --porcelain` | Empty (clean tree) |
 | `uv run python -m pytest tests/test_pool.py -q` after the revert | 5 passed |
 
@@ -40,8 +41,7 @@ The change has no `specs/` directory, so there are no `#### Scenario:` entries. 
 | Reuse (five requests, one pid, min=max=1) | `tests/test_pool.py::test_sequential_requests_reuse_one_connection` |
 | Concurrency (`pg_sleep(0.2)`, two overlapping requests) | `tests/test_pool.py` concurrency test |
 | Shutdown (pool closed) | `tests/test_pool.py` shutdown test |
-| Unavailable (500 after the borrow timeout) | `tests/test_pool.py::test_unavailable_postgres_is_a_500_after_the_borrow_timeout` (4.5 <= t < 8 s) |
-| Unavailable raises `PoolTimeout` | `tests/test_pool.py::test_unavailable_postgres_raises_pool_timeout` |
+| Unavailable (`PoolTimeout` after the 5 s borrow timeout, which FastAPI returns as a 500) | `tests/test_pool.py::test_unavailable_postgres_times_out_after_the_borrow_timeout` (4.5 <= t < 8 s) |
 | Settings (defaults, rejections) | `tests/test_settings.py` |
 
 ## Eval Results

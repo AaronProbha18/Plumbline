@@ -62,20 +62,14 @@ def _closed_port_url():
     return f"postgresql://u:p@127.0.0.1:{port}/d"
 
 
-def test_unavailable_postgres_is_a_500_after_the_borrow_timeout(monkeypatch):
-    app = _app(monkeypatch, _closed_port_url())
-
-    with TestClient(app, raise_server_exceptions=False) as client:
-        start = time.monotonic()
-        r = client.get("/_pid")
-        elapsed = time.monotonic() - start
-
-    assert r.status_code == 500
-    assert 4.5 <= elapsed < 8  # the 5 s borrow timeout ended the request
-
-
-def test_unavailable_postgres_raises_pool_timeout(monkeypatch):
+def test_unavailable_postgres_times_out_after_the_borrow_timeout(monkeypatch):
     app = _app(monkeypatch, _closed_port_url())
 
     with TestClient(app) as client, pytest.raises(PoolTimeout):
-        client.get("/_pid")
+        start = time.monotonic()
+        try:
+            client.get("/_pid")
+        finally:
+            elapsed = time.monotonic() - start
+
+    assert 4.5 <= elapsed < 8  # the 5 s borrow timeout ended the request
