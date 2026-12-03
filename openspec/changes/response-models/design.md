@@ -1,6 +1,6 @@
 ## Context
 
-On `main` after #98 and #101: 17 routes return JSON dicts (`list[dict]` or `dict`), 8 return 204, `POST /chat` streams SSE. FastAPI renders a returned dict with `jsonable_encoder` then `JSONResponse` (`json.dumps(..., ensure_ascii=False, allow_nan=False, indent=None, separators=(",", ":"))`). Checked in triage with FastAPI 0.163.1 and Pydantic 2.14.3: a UTC `datetime` renders as `...+00:00` through `jsonable_encoder` but `...Z` through a Pydantic model, and an int in a `float` field renders as `1.0`.
+On `main` after #98 and #101: 17 routes return JSON dicts (`list[dict]` or `dict`), 8 return 204, `POST /chat` streams SSE. Checked with FastAPI 0.163.1 and Pydantic 2.14.3: a UTC `datetime` renders as `...+00:00` through `jsonable_encoder` but `...Z` through a Pydantic model, and an int in a `float` field renders as `1.0`.
 
 **Correction found in task 1.2 (FastAPI 0.163.1, Pydantic 2.14.3):** the old routes are annotated `-> dict` / `-> list[dict]`, and FastAPI infers a response model from that annotation, so they already serialize through Pydantic with `dump_json`, not `jsonable_encoder`. Only an unannotated route (or `response_model=None`) uses `jsonable_encoder`. Raw datetimes (documents list, unanswered items, job status) therefore go out as `...Z` today, while conversations' `updated_at`, which the service formats with `.isoformat()`, goes out as `+00:00`. The API is inconsistent today; this change keeps both, because bytes must not change (follow-up issue to unify). Consequences: raw datetime fields are plain `datetime`; `IsoDatetime` is used only for conversations' `updated_at`, the one field where the service hands over a string; the byte test renders the expected bytes with `pydantic_core.to_json`, not `jsonable_encoder`. `tests/test_openapi_contract.py` compares the generated document with `tests/fixtures/openapi.json`.
 
@@ -9,7 +9,7 @@ On `main` after #98 and #101: 17 routes return JSON dicts (`list[dict]` or `dict
 ### `IsoDatetime` (triage decision 1)
 
 - In `core` (a new `core/types.py`, or beside the existing modules; no I/O):
-  `IsoDatetime = Annotated[datetime, PlainSerializer(lambda v: v.isoformat(), return_type=str, when_used="json")]`.
+  `IsoDatetime = Annotated[datetime, PlainSerializer(lambda v: v.isoformat(), return_type=str, when_used="json"), WithJsonSchema({"type": "string", "format": "date-time"})]`.
 - **Task 1.1 result:** in serialization mode (the schema FastAPI uses for responses) the `format: date-time` is lost, so `WithJsonSchema({"type": "string", "format": "date-time"})` is added to the type. Use it only for a value the service already formats as an ISO string; a raw datetime stays `datetime`.
 
 ### Numbers, optional keys, order (triage decisions 2, 3, 4)
@@ -28,13 +28,13 @@ On `main` after #98 and #101: 17 routes return JSON dicts (`list[dict]` or `dict
 
 ### Additions-only OpenAPI test (triage decision 7)
 
-- Before regenerating, copy today's fixture to `tests/fixtures/openapi.before-109.json`.
+- `tests/fixtures/openapi.before-109.json` is the fixture from git at the commit before any model.
 - New test: for every path and method in the snapshot, the operation in the current fixture equals the snapshot's once the `content` of each 2xx response is removed. A second test pins the old `components/schemas`: every schema in the snapshot exists unchanged in the current fixture (new schemas may be added). Paths, parameters, request bodies, status codes and error responses therefore cannot change unnoticed. New routes added later do not break it; a deliberate change to an existing route updates the snapshot in that PR.
-- `tests/fixtures/openapi.json` is regenerated in each group commit (2.1-2.3), because the existing contract test fails as soon as one route has a model; the final file equals a single regeneration. The snapshot is taken from git at the commit before any model.
+- `tests/fixtures/openapi.json` is regenerated in each group commit (2.1-2.3), because the existing contract test fails as soon as one route has a model; the final file equals a single regeneration.
 
 ### Criterion 1 rewritten (triage decision 6)
 
-- "Every route with a JSON success response references a named response model." A test walks the generated document: every 200/201/202 `application/json` response has a `$ref` (or a `oneOf`/array of `$ref`s); the exempt list is exactly the 8 routes that return 204 and `POST /chat`.
+- "Every route with a JSON success response references a named response model." A test walks the generated document: every 200/201/202 `application/json` response has a `$ref` (or a `oneOf`/array of `$ref`s); the exempt list is exactly the 8 routes that return 204, plus `POST /chat`.
 
 ### Where models live (triage decision 8)
 
@@ -48,8 +48,11 @@ On `main` after #98 and #101: 17 routes return JSON dicts (`list[dict]` or `dict
 
 ```python
 # core
-IsoDatetime = Annotated[datetime, PlainSerializer(lambda v: v.isoformat(),
-                                                  return_type=str, when_used="json")]
+IsoDatetime = Annotated[
+    datetime,
+    PlainSerializer(lambda v: v.isoformat(), return_type=str, when_used="json"),
+    WithJsonSchema({"type": "string", "format": "date-time"}),
+]
 ```
 
 ## Data
