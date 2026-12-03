@@ -11,4 +11,4 @@
 
 ## 3. Docs
 
-- [ ] 3.1 ADR 0005: add to "Known gaps" that the pipeline inserts and the documents repo deletes `documents` and `chunks` until #99. Update `docs/architecture/overview.md` and `docs/guides/backend-development-guide.md` where they name the documents routes or `delete_document` (grep `delete_document`, `documents/routes`, `ingestion.py`).
+- [x] 3.1 ADR 0005: add to "Known gaps" that the pipeline inserts and the documents repo deletes `documents` and `chunks` until #99. Update `docs/architecture/overview.md` and `docs/guides/backend-development-guide.md` where they name the documents routes or `delete_document` (grep `delete_document`, `documents/routes`, `ingestion.py`).

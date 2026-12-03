@@ -30,8 +30,8 @@ Logic lives in `ingestion.py`, `retrieval.py`, `graph.py` and so on, where it
 can be tested without HTTP.
 
 ```python
-# ✅ features/documents/routes.py: the route calls the module; no try/except for mapped errors
-    result = ingest(conn, file.file.read(), file.filename or "", connectors, embeddings)
+# ✅ features/documents/routes.py: the route calls the service; no try/except for mapped errors
+    service.delete(conn, document_id)
 ```
 
 To add a route: put it in `features/<name>/routes.py` on that file's
