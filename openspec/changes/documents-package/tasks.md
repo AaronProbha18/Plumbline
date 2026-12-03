@@ -2,7 +2,7 @@
 
 - [ ] 1.1 Rebase onto `main` after #95 (PR #118) merges; confirm `features/unanswered/` and `features/feedback/` exist and the suite passes before any change. Re-check that today's upload still checks the collection before `ingest`.
 - [x] 1.2 `features/documents/repo.py`: `list_documents` and `delete_document` (moved from `ingestion.py`); SQL unchanged. `schemas.py` with no models yet. Covered by the existing Postgres-backed tests.
-- [ ] 1.3 `features/documents/service.py`: upload, samples, list, delete with the exact `NotFound` texts in `design.md`; no new transactions. Unit tests with fake `repo`, fake `ingest` and a fake collections service, no Postgres: the cases in `design.md`.
+- [x] 1.3 `features/documents/service.py`: upload, samples, list, delete with the exact `NotFound` texts in `design.md`; no new transactions. Unit tests with fake `repo`, fake `ingest` and a fake collections service, no Postgres: the cases in `design.md`.
 
 ## 2. Wiring
 
