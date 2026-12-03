@@ -1,16 +1,18 @@
 import json
+import logging
 import re
 from pathlib import Path
 
 import psycopg
 import pytest
-from fake_connectors import GoodConnector
+from fake_connectors import LEAK, GoodConnector, PathLeakConnector
 from fake_embeddings import FailingEmbeddings, FakeEmbeddings
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 
 from plumbline.api.app import app
 from plumbline.api.deps import get_conn, get_connectors, get_embeddings, get_llm
+from plumbline.core.errors import INTERNALS
 from plumbline.retrieval import retrieve
 
 pytestmark = pytest.mark.db
@@ -254,14 +256,35 @@ def test_samples_corrupt_file_in_failed(client, tmp_path, monkeypatch):
     body = r.json()
     assert [f["filename"] for f in body["failed"]] == ["broken.pdf"]
     assert body["failed"][0]["reason"]
+    assert not INTERNALS.search(body["failed"][0]["reason"])
     assert [i["filename"] for i in body["indexed"]] == ["returns-policy.pdf"]
 
 
-def test_samples_dir_missing_404(client, tmp_path, monkeypatch):
+def test_samples_path_in_parse_error_gets_fallback_reason(
+    client, tmp_path, monkeypatch, caplog
+):
+    monkeypatch.setenv("PLUMBLINE_SAMPLES_DIR", str(tmp_path))
+    (tmp_path / "a.leak").write_bytes(b"x")
+    app.dependency_overrides[get_connectors] = lambda: {"leak": PathLeakConnector()}
+
+    with caplog.at_level(logging.WARNING):
+        r = client.post("/documents/samples")
+
+    assert r.status_code == 200
+    assert r.json()["failed"] == [
+        {"filename": "a.leak", "reason": "file could not be parsed"}
+    ]
+    assert LEAK in caplog.text
+
+
+def test_samples_dir_missing_404(client, tmp_path, monkeypatch, caplog):
     missing = tmp_path / "nope"
     monkeypatch.setenv("PLUMBLINE_SAMPLES_DIR", str(missing))
 
-    r = client.post("/documents/samples")
+    with caplog.at_level(logging.WARNING):
+        r = client.post("/documents/samples")
 
     assert r.status_code == 404
-    assert r.json() == {"detail": f"samples directory not found: {missing}"}
+    assert r.json() == {"detail": "samples directory not found"}
+    assert not INTERNALS.search(r.text)
+    assert str(missing) in caplog.text

@@ -1,5 +1,6 @@
 """Documents: upload, sample indexing, listing and deletion."""
 
+import logging
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -8,9 +9,11 @@ import psycopg
 
 import plumbline.features.collections.service as collections_service
 from plumbline.connectors import ParseError
-from plumbline.core.errors import NotFound
+from plumbline.core.errors import NotFound, safe_parse_message
 from plumbline.features.documents import repo
 from plumbline.ingestion import UnsupportedFileType, ingest
+
+log = logging.getLogger(__name__)
 
 
 def upload(
@@ -45,13 +48,15 @@ def index_samples(
     file with an unsupported type or that cannot be parsed goes into `failed` with its
     reason. Raises NotFound if the directory is missing."""
     if not directory.is_dir():
-        raise NotFound(f"samples directory not found: {directory}")
+        log.warning("samples directory not found: %s", directory)
+        raise NotFound("samples directory not found")
     indexed, failed = [], []
     for path in sorted(p for p in directory.iterdir() if p.is_file()):
         try:
             result = ingest(conn, path.read_bytes(), path.name, connectors, embeddings)
         except (UnsupportedFileType, ParseError) as exc:
-            failed.append({"filename": path.name, "reason": str(exc)})
+            log.warning("sample %s failed: %s", path.name, exc, exc_info=exc)
+            failed.append({"filename": path.name, "reason": safe_parse_message(exc)})
         else:
             indexed.append({"filename": path.name, **asdict(result)})
     return {"indexed": indexed, "failed": failed}
