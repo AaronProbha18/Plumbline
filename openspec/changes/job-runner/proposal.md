@@ -17,7 +17,7 @@ Re-check all runs as a loop in the browser, one `POST /unanswered/{id}/recheck` 
 - **UI**: Re-check all submits, keeps the job id in `sessionStorage`, polls `GET /jobs/{id}` every second until the job ends, announces "Re-checking 2 of 5", then "Re-checked 5 questions: 2 now answered, 1 failed", refreshes the list and marks failed rows. Leaving the page stops polling, not the job; returning resumes it.
 - **Docs**: ADR 0005 settles its job-runner OPEN QUESTION (a table, one process, one worker thread; queues decided in F43) and records that background jobs assume a single API process; deployment notes in the architecture overview; backend and frontend guides.
 
-Settles the issue's OPEN QUESTIONs with its own assumptions: a table on one machine (F43 decides on a queue); interrupted jobs are marked failed at startup and can be resubmitted; sample indexing and re-index move later, one issue each.
+Settles the issue's open questions with its own assumptions: a table on one machine (F43 decides on a queue); interrupted jobs are marked failed at startup and can be resubmitted; sample indexing and re-index move later, one issue each.
 
 ## Non-Goals
 
