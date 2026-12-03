@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from plumbline.quality import GATED, load_quality
+from plumbline.features.quality.service import GATED, load_quality
 
 FIX = Path(__file__).parent / "fixtures" / "quality"
 RUNNING = {"llm": "fake:chat", "embeddings": "fake:embed", "threshold": 0.3}

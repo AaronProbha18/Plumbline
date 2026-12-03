@@ -1,7 +1,7 @@
 ## 1. Service
 
-- [ ] 1.1 Rebase onto `main` after #96 (PR #120) merges; confirm the suite passes before any change.
-- [ ] 1.2 `features/quality/service.py`: `load_quality` and its constants moved unchanged; `list_connectors` with the whole-segment builtin match. `schemas.py` with a one-line docstring. `test_quality.py` switches its import; new `test_quality_service.py` (no Postgres) with the cases in `design.md`, including `plumbline.connectors.builtin_extra` not builtin.
+- [x] 1.1 Rebase onto `main` after #96 (PR #120) merges; confirm the suite passes before any change.
+- [x] 1.2 `features/quality/service.py`: `load_quality` and its constants moved unchanged; `list_connectors` with the whole-segment builtin match. `schemas.py` with a one-line docstring. `test_quality.py` switches its import; new `test_quality_service.py` (no Postgres) with the cases in `design.md`, including `plumbline.connectors.builtin_extra` not builtin.
 
 ## 2. Wiring
 
