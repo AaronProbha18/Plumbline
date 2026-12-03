@@ -38,7 +38,7 @@ goes:
 | Adding… | Goes in |
 | --- | --- |
 | a file connector | its own package, registered under the `plumbline.connectors` entry point ([guide](../guides/connector-development-guide.md)); built-ins in `backend/src/plumbline/connectors/builtin/` |
-| an API route | `backend/src/plumbline/features/<name>/routes.py`, an `APIRouter` that `create_app()` in `api/app.py` includes (thin: validate, call a module; errors are mapped once in `api/errors.py`). Providers (`get_conn`, `get_retriever`, `get_recorder`, ...) and the model caches live in `api/deps.py`. `tests/test_boundaries.py` limits what a routes file may import (ADR 0005); today's flat-module imports sit in its temporary `LEGACY_ROUTE_IMPORTS` allowlist, and a service's (today `features/unanswered/service.py` -> `plumbline.graph`) in `LEGACY_SERVICE_IMPORTS`; each entry names the issue that removes it, and an entry the file no longer needs fails the test |
+| an API route | `backend/src/plumbline/features/<name>/routes.py`, an `APIRouter` that `create_app()` in `api/app.py` includes (thin: validate, call a module; errors are mapped once in `api/errors.py`). Providers (`get_conn`, `get_retriever`, `get_recorder`, ...) and the model caches live in `api/deps.py`. `get_conn` borrows a connection from the pool that the app's lifespan opens (`infra/db.py`, stored on `app.state.pool`); the pool is per process, so N workers hold up to N x `PLUMBLINE_DB_POOL_MAX` Postgres connections. `tests/test_boundaries.py` limits what a routes file may import (ADR 0005); today's flat-module imports sit in its temporary `LEGACY_ROUTE_IMPORTS` allowlist, and a service's (today `features/unanswered/service.py` -> `plumbline.graph`) in `LEGACY_SERVICE_IMPORTS`; each entry names the issue that removes it, and an entry the file no longer needs fails the test |
 | a schema change | a new revision in `backend/migrations/versions/` |
 | a UI page or component | `frontend/src/chat/`, `conversations/`, `documents/`, `collections/`, `connectors/`, `unanswered/` or `shell/` (navigation and layout), or a new folder per feature; vendored kit parts in `frontend/src/components/` ([guide §4.1](../guides/frontend-development-guide.md#4-components)) |
 | the quality summary the UI shows | `backend/src/plumbline/features/quality/service.py` (`GET /quality`); the Connectors page reads it |
@@ -345,7 +345,8 @@ fails CI.
 
 | Variable | Default | What fails, and when |
 | --- | --- | --- |
-| `DATABASE_URL` | local compose database | a wrong URL fails at the first connection |
+| `DATABASE_URL` | local compose database | a wrong URL fails at the first connection; the app still starts, and a request waits up to 5 s for a connection, then returns 500 |
+| `PLUMBLINE_DB_POOL_MIN`, `PLUMBLINE_DB_POOL_MAX` | `1`, `5` | not an integer, below 1, or min above max: `PLUMBLINE_DB_POOL_MIN must not exceed PLUMBLINE_DB_POOL_MAX` (or the matching message), at startup. The pool is per process: N workers use up to N x `PLUMBLINE_DB_POOL_MAX` connections |
 | `PLUMBLINE_LLM`, `PLUMBLINE_EMBEDDINGS` | unset | API: starts, `/health` shows `chat_model: null`; first use of the model raises `PLUMBLINE_<X> is not set`. Eval runner: required at start (exit 2) |
 | `PLUMBLINE_JUDGE_LLM` | unset | same: required by the eval runner, raised on first use elsewhere |
 | `PLUMBLINE_MODEL_BASE_URL` | unset | none at startup; a bad endpoint fails when a model is used |

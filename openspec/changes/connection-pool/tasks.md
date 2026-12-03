@@ -10,4 +10,4 @@
 
 ## 3. Docs
 
-- [ ] 3.1 `docs/architecture/overview.md`: the two settings in the settings table (line 348 area) and the pool in the request flow, stating the pool is per process (N workers, up to N x `db_pool_max` connections). ADR 0005: `infra/db.py` is the layer's first file; `plumbline/db.py` converges with it later. `docs/guides/backend-development-guide.md`: where `get_conn` is described.
+- [x] 3.1 `docs/architecture/overview.md`: the two settings in the settings table (line 348 area) and the pool in the request flow, stating the pool is per process (N workers, up to N x `db_pool_max` connections). ADR 0005: `infra/db.py` is the layer's first file; `plumbline/db.py` converges with it later. `docs/guides/backend-development-guide.md`: where `get_conn` is described.

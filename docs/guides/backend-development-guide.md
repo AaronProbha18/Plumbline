@@ -74,11 +74,16 @@ the Settings table of `docs/architecture/overview.md`. The vector dimension
 (`PLUMBLINE_EMBEDDING_DIM`) is the one read outside it, in migration `0001`.
 *Enforced by* `tests/test_boundaries.py`.
 
-**1.5 Sync routes, one connection per request.** Routes are plain `def`,
-so FastAPI runs them in a threadpool, and `get_conn` opens one psycopg
-connection per request with a 5-second connect timeout. That's simple and
-enough for v1. A pool (`psycopg_pool`) comes when load demands it; the
-code marks this with a `ponytail:` comment.
+**1.5 Sync routes, connections from a pool.** Routes are plain `def`,
+so FastAPI runs them in a threadpool, and `get_conn` borrows one psycopg
+connection per request from a `psycopg_pool` pool, waiting at most 5
+seconds. The app's lifespan opens the pool (`infra/db.py`, `app.state.pool`)
+and closes it on shutdown; it opens without waiting, so the app starts while
+Postgres is down. Connections are autocommit and checked before they are
+handed out. The pool is per process: N workers hold up to N x
+`PLUMBLINE_DB_POOL_MAX` Postgres connections (default 5 each). A test that
+needs the database either overrides `get_conn` or runs the lifespan with
+`with TestClient(app)`.
 
 ## 2. API conventions
 
