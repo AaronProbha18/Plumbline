@@ -12,7 +12,7 @@
 
 ## 3. UI
 
-- [ ] 3.1 `frontend/src/unanswered/api.ts` `startRecheckAll(days)` and `getJob(id)`; a polling hook (1 s, `sessionStorage` job id, resume on mount, stop polling on unmount, stop at the end). Tests with fake timers.
+- [x] 3.1 `frontend/src/unanswered/api.ts` `startRecheckAll(days)` and `getJob(id)`; a polling hook (1 s, `sessionStorage` job id, resume on mount, stop polling on unmount, stop at the end). Tests with fake timers.
 - [ ] 3.2 `UnansweredPage.tsx`: Re-check all uses the hook; progress and summary text in the existing polite live region; refresh the list and mark `result.failed` rows at the end; a failed job shows "Re-check all stopped. Try again." Tests for the texts and the announcement; progress and summary text at 4.5:1 contrast in both themes.
 
 ## 4. Docs

@@ -63,3 +63,37 @@ export async function recheckUnanswered(id: string, signal?: AbortSignal): Promi
   if (!response.ok) throw new Error(`recheck unanswered failed (${response.status})`)
   return response.json()
 }
+
+/** What a finished Re-check all job returns: counts, and the public ids of rows whose re-check failed. */
+export type RecheckAllResult = { resolved: number; still: number; failed: string[] }
+
+/** A background job as GET /jobs/{id} returns it. */
+export type Job = {
+  id: string
+  kind: string
+  state: 'queued' | 'running' | 'succeeded' | 'failed'
+  done: number
+  total: number
+  /** Set once the job succeeded. */
+  result: RecheckAllResult | null
+  /** Fixed text when the job failed. */
+  error: string | null
+}
+
+/** POST /unanswered/recheck-all. Resolves to the job id: a new job (202) or the one already running (200). Throws on anything else. */
+export async function startRecheckAll(days: Range): Promise<string> {
+  const response = await fetch('/unanswered/recheck-all', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ days }),
+  })
+  if (response.status !== 200 && response.status !== 202) throw new Error(`recheck all failed (${response.status})`)
+  return (await response.json()).job_id
+}
+
+/** GET /jobs/{id}. Throws on anything but 200 (404 for an unknown id). */
+export async function getJob(id: string): Promise<Job> {
+  const response = await fetch(`/jobs/${encodeURIComponent(id)}`)
+  if (!response.ok) throw new Error(`get job failed (${response.status})`)
+  return response.json()
+}
