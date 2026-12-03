@@ -5,7 +5,7 @@ import psycopg
 import pytest
 import yaml
 
-from plumbline import feedback as fb
+from plumbline.features.feedback import cli, service
 from plumbline.feedback import FeedbackRequest, record_answer, save_feedback
 
 pytestmark = pytest.mark.db
@@ -57,7 +57,7 @@ def _give(conn, result, rating, reason=None, comment=None):
 def test_mapping_rows(conn, result, rating, reason, answerable, stems):
     aid = _give(conn, result, rating, reason, "c")
 
-    (item,) = fb.export_candidates(conn)
+    (item,) = service.export_candidates(conn)
 
     assert item["id"] == f"fb-{aid}"
     assert item["answerable"] is answerable
@@ -79,7 +79,7 @@ def test_main_writes_golden_shaped_yaml_and_leaves_golden_sets_alone(conn, tmp_p
     before = [hashlib.sha256(p.read_bytes()).hexdigest() for p in GOLDEN]
     out = tmp_path / "sub" / "candidates.yaml"
 
-    assert fb.main(["--out", str(out)]) == 0
+    assert cli.main(["--out", str(out)]) == 0
 
     (item,) = yaml.safe_load(out.read_text(encoding="utf-8"))
     assert {
@@ -104,7 +104,7 @@ def test_export_works_after_the_cited_document_is_deleted(conn):
     _give(conn, ANSWERED, "up")
     conn.execute("DELETE FROM documents WHERE id = %s", (doc_id,))
 
-    (item,) = fb.export_candidates(conn)
+    (item,) = service.export_candidates(conn)
 
     assert item["supporting"] == [{"document": "employee-handbook", "locator": "p. 2"}]
 
@@ -112,6 +112,12 @@ def test_export_works_after_the_cited_document_is_deleted(conn):
 def test_no_feedback_exports_an_empty_list(conn, tmp_path):
     out = tmp_path / "c.yaml"
 
-    assert fb.main(["--out", str(out)]) == 0
+    assert cli.main(["--out", str(out)]) == 0
 
     assert yaml.safe_load(out.read_text(encoding="utf-8")) == []
+
+
+def test_default_out_is_the_repos_candidates_file():
+    assert cli.DEFAULT_OUT == (
+        Path(__file__).parents[2] / "evals" / "feedback" / "candidates.yaml"
+    )
