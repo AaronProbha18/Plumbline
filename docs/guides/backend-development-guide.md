@@ -217,7 +217,7 @@ that return 204 and the `/chat` stream have no JSON body and are exempt. The
 - **Numbers.** `int | float` where a value may be either (a bare `float` turns
   `1` into `1.0`); `int` for counts.
 - **Timestamps.** A raw `datetime` field is `datetime`: Pydantic writes a UTC
-  value with `Z`, which is what these routes always sent. A field the service
+  value with `Z`, which is what these routes sent before this change. A field the service
   already formats with `.isoformat()` is `IsoDatetime` (`core/types.py`): it
   keeps `+00:00` and the `date-time` format in the schema. Swapping one for the
   other changes the text on the wire.
