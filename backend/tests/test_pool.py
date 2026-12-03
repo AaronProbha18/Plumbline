@@ -2,7 +2,9 @@ import socket
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import pytest
 from fastapi.testclient import TestClient
+from psycopg_pool import PoolTimeout
 
 from plumbline.api.app import create_app
 from plumbline.api.deps import Conn
@@ -53,11 +55,15 @@ def test_pool_is_closed_on_shutdown(database_url, monkeypatch):
     assert app.state.pool.closed
 
 
-def test_unavailable_postgres_is_a_500_within_about_six_seconds(monkeypatch):
+def _closed_port_url():
     with socket.socket() as s:  # a local port nothing listens on
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    app = _app(monkeypatch, f"postgresql://u:p@127.0.0.1:{port}/d")
+    return f"postgresql://u:p@127.0.0.1:{port}/d"
+
+
+def test_unavailable_postgres_is_a_500_after_the_borrow_timeout(monkeypatch):
+    app = _app(monkeypatch, _closed_port_url())
 
     with TestClient(app, raise_server_exceptions=False) as client:
         start = time.monotonic()
@@ -65,4 +71,11 @@ def test_unavailable_postgres_is_a_500_within_about_six_seconds(monkeypatch):
         elapsed = time.monotonic() - start
 
     assert r.status_code == 500
-    assert elapsed < 6
+    assert 4.5 <= elapsed < 8  # the 5 s borrow timeout ended the request
+
+
+def test_unavailable_postgres_raises_pool_timeout(monkeypatch):
+    app = _app(monkeypatch, _closed_port_url())
+
+    with TestClient(app) as client, pytest.raises(PoolTimeout):
+        client.get("/_pid")
