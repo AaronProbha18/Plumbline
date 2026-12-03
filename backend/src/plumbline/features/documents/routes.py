@@ -9,11 +9,21 @@ from plumbline.api.deps import (
     get_embeddings,
 )
 from plumbline.features.documents import service
+from plumbline.features.documents.schemas import (
+    DocumentResponse,
+    SamplesResponse,
+    UploadResponse,
+)
 
 router = APIRouter()
 
 
-@router.post("/documents", status_code=201)
+@router.post(
+    "/documents",
+    status_code=201,
+    response_model=UploadResponse,
+    response_model_exclude_unset=True,
+)
 def upload_document(
     file: UploadFile,
     response: Response,
@@ -35,7 +45,11 @@ def upload_document(
     return result
 
 
-@router.post("/documents/samples")
+@router.post(
+    "/documents/samples",
+    response_model=SamplesResponse,
+    response_model_exclude_unset=True,
+)
 def index_samples(
     conn: Conn,
     connectors: Annotated[dict[str, Any], Depends(get_connectors)],
@@ -45,7 +59,11 @@ def index_samples(
     return service.index_samples(conn, settings.samples_dir, connectors, embeddings)
 
 
-@router.get("/documents")
+@router.get(
+    "/documents",
+    response_model=list[DocumentResponse],
+    response_model_exclude_unset=True,
+)
 def list_documents(conn: Conn) -> list[dict]:
     return service.list_documents(conn)
 

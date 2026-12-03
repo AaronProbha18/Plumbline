@@ -5,9 +5,11 @@ from typing import Annotated
 
 from pydantic import PlainSerializer, WithJsonSchema
 
-# JSON text matches `jsonable_encoder` (`+00:00`, not Pydantic's `Z`); Python mode keeps
-# the `datetime`. The serializer drops `format: date-time` from the output schema (checked
-# in test_core_types.py), so `WithJsonSchema` puts it back.
+# For a field the service already formats with `.isoformat()`: JSON text stays `+00:00`
+# (matches `jsonable_encoder`), Python mode keeps the `datetime`. A field that holds a raw
+# `datetime` stays plain `datetime`: Pydantic writes UTC as `Z`, as the old `-> dict`
+# routes did. The serializer drops `format: date-time` from the output schema (checked in
+# test_core_types.py), so `WithJsonSchema` puts it back.
 IsoDatetime = Annotated[
     datetime,
     PlainSerializer(lambda v: v.isoformat(), return_type=str, when_used="json"),

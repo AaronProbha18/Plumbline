@@ -5,7 +5,7 @@
 
 ## 2. Models, one feature group per commit
 
-- [ ] 2.1 collections, conversations, documents: response models and `response_model` with `exclude_unset`; the byte test stays green.
+- [x] 2.1 collections, conversations, documents: response models and `response_model` with `exclude_unset`; the byte test stays green.
 - [ ] 2.2 unanswered and jobs: response models (re-check resolved/still optional fields, job states); the byte test stays green.
 - [ ] 2.3 quality (`state`-discriminated union), connectors, system (`HealthResponse`, `ModelStatus`); the byte test stays green.
 

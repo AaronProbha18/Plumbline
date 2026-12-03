@@ -80,6 +80,145 @@
         "title": "CollectionRequest",
         "type": "object"
       },
+      "CollectionResponse": {
+        "properties": {
+          "document_count": {
+            "title": "Document Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "document_count"
+        ],
+        "title": "CollectionResponse",
+        "type": "object"
+      },
+      "ConversationResponse": {
+        "properties": {
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ScopeCollection"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationTurn"
+            },
+            "title": "Turns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "conversation_id",
+          "title",
+          "scope",
+          "turns"
+        ],
+        "title": "ConversationResponse",
+        "type": "object"
+      },
+      "ConversationSummaryResponse": {
+        "properties": {
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversation_id",
+          "title",
+          "updated_at"
+        ],
+        "title": "ConversationSummaryResponse",
+        "type": "object"
+      },
+      "ConversationTurn": {
+        "properties": {
+          "abstained": {
+            "title": "Abstained",
+            "type": "boolean"
+          },
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "answer_id": {
+            "title": "Answer Id",
+            "type": "string"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/TurnCitation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ScopeCollection"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          }
+        },
+        "required": [
+          "answer_id",
+          "question",
+          "answer",
+          "abstained",
+          "scope",
+          "citations"
+        ],
+        "title": "ConversationTurn",
+        "type": "object"
+      },
       "DismissRequest": {
         "properties": {
           "note": {
@@ -112,6 +251,79 @@
           }
         },
         "title": "DismissRequest",
+        "type": "object"
+      },
+      "DocumentCollection": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "DocumentCollection",
+        "type": "object"
+      },
+      "DocumentResponse": {
+        "properties": {
+          "collections": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentCollection"
+            },
+            "title": "Collections",
+            "type": "array"
+          },
+          "connector": {
+            "title": "Connector",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "connector",
+          "created_at",
+          "collections"
+        ],
+        "title": "DocumentResponse",
+        "type": "object"
+      },
+      "FailedSample": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "reason"
+        ],
+        "title": "FailedSample",
         "type": "object"
       },
       "FeedbackRequest": {
@@ -179,6 +391,44 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "IndexedSample": {
+        "properties": {
+          "chunks": {
+            "title": "Chunks",
+            "type": "integer"
+          },
+          "connector": {
+            "title": "Connector",
+            "type": "string"
+          },
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "document_id",
+          "title",
+          "connector",
+          "chunks",
+          "created"
+        ],
+        "title": "IndexedSample",
+        "type": "object"
+      },
       "Message": {
         "properties": {
           "content": {
@@ -225,6 +475,109 @@
           "title"
         ],
         "title": "RenameRequest",
+        "type": "object"
+      },
+      "SamplesResponse": {
+        "properties": {
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/FailedSample"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "indexed": {
+            "items": {
+              "$ref": "#/components/schemas/IndexedSample"
+            },
+            "title": "Indexed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "indexed",
+          "failed"
+        ],
+        "title": "SamplesResponse",
+        "type": "object"
+      },
+      "ScopeCollection": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ScopeCollection",
+        "type": "object"
+      },
+      "TurnCitation": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "indexed": {
+            "title": "Indexed",
+            "type": "boolean"
+          },
+          "locator": {
+            "title": "Locator",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "locator",
+          "indexed"
+        ],
+        "title": "TurnCitation",
+        "type": "object"
+      },
+      "UploadResponse": {
+        "properties": {
+          "chunks": {
+            "title": "Chunks",
+            "type": "integer"
+          },
+          "connector": {
+            "title": "Connector",
+            "type": "string"
+          },
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "connector",
+          "chunks",
+          "created"
+        ],
+        "title": "UploadResponse",
         "type": "object"
       },
       "ValidationError": {
@@ -320,8 +673,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/CollectionResponse"
                   },
                   "title": "Response List Collections Collections Get",
                   "type": "array"
@@ -350,9 +702,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Create Collection Collections Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CollectionResponse"
                 }
               }
             },
@@ -431,9 +781,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Rename Collection Collections  Collection Id  Patch",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CollectionResponse"
                 }
               }
             },
@@ -565,8 +913,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/ConversationSummaryResponse"
                   },
                   "title": "Response List Conversations Conversations Get",
                   "type": "array"
@@ -628,9 +975,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Conversation Conversations  Conversation Id  Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ConversationResponse"
                 }
               }
             },
@@ -677,9 +1022,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Rename Conversation Conversations  Conversation Id  Patch",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ConversationSummaryResponse"
                 }
               }
             },
@@ -708,8 +1051,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/DocumentResponse"
                   },
                   "title": "Response List Documents Documents Get",
                   "type": "array"
@@ -738,9 +1080,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Upload Document Documents Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/UploadResponse"
                 }
               }
             },
@@ -768,9 +1108,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Index Samples Documents Samples Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SamplesResponse"
                 }
               }
             },
