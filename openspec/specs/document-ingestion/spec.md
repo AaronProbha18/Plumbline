@@ -23,6 +23,12 @@ chunks, and store the document and its chunks atomically.
 - **WHEN** a valid DOCX is uploaded
 - **THEN** the response is 201 with connector `docx` and chunk count > 0
 
+#### Scenario: DOCX without a default or named paragraph style
+
+- **GIVEN** a DOCX whose styles define no default paragraph style, or whose paragraph style has no name
+- **WHEN** it is uploaded
+- **THEN** it is indexed (not a 500), and those paragraphs are treated as body text
+
 ### Requirement: Idempotent ingestion
 
 The system SHALL identify documents by the SHA-256 of their bytes and SHALL
