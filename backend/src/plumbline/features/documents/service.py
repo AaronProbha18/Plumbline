@@ -18,7 +18,7 @@ def upload(
     data: bytes,
     filename: str,
     connectors: dict[str, Any],
-    embeddings,
+    embeddings: object,
     collection_id: str | None = None,
 ) -> dict:
     """Ingest the file and add it to the collection, if one is given. The collection
@@ -36,7 +36,10 @@ def upload(
 
 
 def index_samples(
-    conn: psycopg.Connection, directory: Path, connectors: dict[str, Any], embeddings
+    conn: psycopg.Connection,
+    directory: Path,
+    connectors: dict[str, Any],
+    embeddings: object,
 ) -> dict:
     """Ingest every file in `directory`, sorted by name. `{"indexed", "failed"}`: a
     file with an unsupported type or that cannot be parsed goes into `failed` with its
