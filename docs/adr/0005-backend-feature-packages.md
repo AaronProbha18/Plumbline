@@ -44,7 +44,7 @@ Only the composition roots (`api/app.py`, `evals/runner.py` and a feature's
 `features/<name>/cli.py`) import `infra/`. `connectors/` keeps its public
 contract (ADR 0001) and is not a layer.
 
-**Feature files.** Every feature package has the same four files.
+**Feature files.** Every feature package has `routes.py`, `service.py` and `schemas.py`, plus `repo.py` when it has SQL.
 
 | File | Holds | May import | Must not import |
 | --- | --- | --- | --- |
