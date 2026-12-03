@@ -1,6 +1,6 @@
 ## 1. Type and byte test
 
-- [ ] 1.1 `IsoDatetime` in `core` (`when_used="json"`). Unit test: JSON output equals `jsonable_encoder` for UTC and a non-UTC offset, and `model_dump()` returns a `datetime`. Confirm the JSON schema has `format: date-time` and record the result (add it explicitly if missing).
+- [x] 1.1 `IsoDatetime` in `core` (`when_used="json"`). Unit test: JSON output equals `jsonable_encoder` for UTC and a non-UTC offset, and `model_dump()` returns a `datetime`. Confirm the JSON schema has `format: date-time` and record the result (add it explicitly if missing).
 - [ ] 1.2 `tests/test_response_bytes.py` with every route and shape variant listed in `design.md`, comparing response bytes with the service dict rendered as the old route rendered it. Committed green on today's dict routes, before any model.
 
 ## 2. Models, one feature group per commit
