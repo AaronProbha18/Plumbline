@@ -275,16 +275,17 @@ def test_record_turn_resumes_without_inserting(use, answers):
     assert fake.calls[1] == ("touch", 9, None)
 
 
-def test_record_turn_unknown_conversation_id_is_recorded_without_one(use, answers):
-    # Pins today's behaviour (see the ponytail note): changing it is a deliberate diff.
+def test_record_turn_unknown_conversation_id_raises_and_records_nothing(use, answers):
     calls, _ = answers
     fake = use(resolve=None)
+    conn = FakeConn()
 
-    out = _turn(FakeConn(), conversation_id="conv_missing")
+    with pytest.raises(NotFound, match="^Conversation not found$"):
+        _turn(conn, conversation_id="conv_missing")
 
-    assert out == ("ans_1", "conv_missing")
-    assert calls[0][2]["conversation_id"] is None
-    assert fake.calls[-1] == ("touch", None, None)
+    assert calls == []
+    assert [c[0] for c in fake.calls] == ["resolve"]
+    assert conn.events == [("enter", 1), ("exit", 1, NotFound)]
 
 
 def test_record_turn_failure_skips_touch_and_rolls_back_the_outer_transaction(

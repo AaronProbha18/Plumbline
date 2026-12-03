@@ -1,7 +1,7 @@
 ## 1. Service
 
 - [x] 1.1 `features/chat/service.py` `answer(...)` returning today's `(event, data)` list: `NotFound` before anything runs, empty scope, scoped refusal, catch-all `except Exception` with `log.exception`, citations without `filename`, delta split; `build_graph` from `plumbline.graph`. New `tests/test_chat_service.py` (fake graph, recorder and scoper; no Postgres) with every case in `design.md`, including the recorder raising `NotFound` after the graph ran.
-- [ ] 1.2 `features/conversations/service.record_turn` raises `NotFound("Conversation not found")` for an unknown `conversation_id` before `record_answer`, inside its transaction; remove the `ponytail:` note. Flip `test_record_turn_unknown_conversation_id_is_recorded_without_one` to `..._raises_and_records_nothing` (`record_answer` and `touch` not called).
+- [x] 1.2 `features/conversations/service.record_turn` raises `NotFound("Conversation not found")` for an unknown `conversation_id` before `record_answer`, inside its transaction; remove the `ponytail:` note. Flip `test_record_turn_unknown_conversation_id_is_recorded_without_one` to `..._raises_and_records_nothing` (`record_answer` and `touch` not called).
 
 ## 2. Wiring
 
