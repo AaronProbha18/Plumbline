@@ -87,7 +87,6 @@ def test_app_maps_no_core_error_by_hand():
 # Until a feature's service exists, its routes call the flat module below; each entry
 # names the issue that removes it. The check fails on a stale entry or a missing "#N".
 LEGACY_ROUTE_IMPORTS = {
-    "features/chat/routes.py": {("plumbline.graph", "#98")},
     "features/system/routes.py": {("plumbline.model_status", "#102")},
 }
 
