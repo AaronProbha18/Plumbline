@@ -1,6 +1,6 @@
 ## 1. Dependency and settings
 
-- [ ] 1.1 `uv add psycopg-pool`. From the installed source, confirm `ConnectionPool` accepts `check=` and provides `ConnectionPool.check_connection`, and the first version with both; set the `pyproject.toml` floor to it. Read the licence from the package metadata. Record both, with how each was confirmed, in `verification.md`. Stop and re-plan if either fails.
+- [x] 1.1 `uv add psycopg-pool`. From the installed source, confirm `ConnectionPool` accepts `check=` and provides `ConnectionPool.check_connection`, and the first version with both; set the `pyproject.toml` floor to it. Read the licence from the package metadata. Record both, with how each was confirmed, in `verification.md`. Stop and re-plan if either fails.
 - [ ] 1.2 `core/settings.py`: `db_pool_min` (1) and `db_pool_max` (5) from `PLUMBLINE_DB_POOL_MIN` / `PLUMBLINE_DB_POOL_MAX`; `from_env` fails fast unless `1 <= min <= max`. Tests for the defaults and each rejection.
 
 ## 2. Pool
