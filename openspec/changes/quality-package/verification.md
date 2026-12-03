@@ -1,6 +1,6 @@
 ## Checks Run
 
-Run from `backend/` unless noted, in this session, on the branch rebased onto `main` after #96 (HEAD 38ec0ae).
+Run from `backend/` unless noted, in this session, on the branch rebased onto `main` after #96 (checks re-run after the review fixes; `ruff format` 124 files, 464 passed, 1 skipped).
 
 | Command | Result |
 | --- | --- |
