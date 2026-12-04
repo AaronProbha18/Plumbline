@@ -2,6 +2,7 @@
 
 import ast
 import re
+import sys
 from pathlib import Path
 
 BACKEND = Path(__file__).parents[1]
@@ -283,3 +284,14 @@ def test_no_feature_imports_another_features_repo():
                 assert not (parts[3] == "repo" and parts[2] != own), (
                     f"{path.relative_to(PKG).as_posix()} imports {module}"
                 )
+
+
+def test_feature_schemas_import_only_pydantic_stdlib_and_core():
+    for path in PKG.glob("features/*/schemas.py"):
+        for module in _imports(path):
+            top = module.split(".")[0]
+            assert (
+                top == "pydantic"
+                or top in sys.stdlib_module_names
+                or _in(module, "plumbline.core")
+            ), f"{path.relative_to(PKG).as_posix()} imports {module}"
