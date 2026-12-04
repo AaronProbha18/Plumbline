@@ -23,7 +23,7 @@ For the frontend hook, run `npm install` in `frontend/` once.
 | `mixed-line-ending` | CRLF in the commit (report only; `.gitattributes` owns line endings) | all but the exclude list |
 | `check-yaml`, `check-json`, `check-toml`, `check-merge-conflict` | valid syntax, no conflict markers | matching files |
 | `check-added-large-files` | files over 1 MB | all |
-| `commit message` | subject reads `type[(area)]: summary (#N)`; no `Co-Authored-By` trailer | the commit message |
+| `commit message` | subject reads `type[(area)]: summary (#N)` | the commit message |
 
 The Ruff hooks run `uv run --project backend`, so they use the version
 locked in `backend/uv.lock`, the one CI uses.
@@ -40,9 +40,8 @@ build are not hooks. They run in CI.
 The subject reads `type[(area)]: summary (#N)`, for example
 `fix(api): reject empty queries (#42)`. The type is one of `feat`, `fix`,
 `chore`, `refactor`, `docs`, `ci`, `test`, `perf`, `build`, `revert`. Merge,
-revert and `fixup!` commits that git writes itself are allowed. A
-`Co-Authored-By` trailer is rejected. `uvx pre-commit install` sets up this
-hook along with the others.
+revert and `fixup!` commits that git writes itself are allowed.
+`uvx pre-commit install` sets up this hook along with the others.
 
 ## When a hook changes files
 

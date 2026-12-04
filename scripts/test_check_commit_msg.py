@@ -18,8 +18,6 @@ BAD = [
     "feat(): add search (#1)",  # empty area
     "wip: add search (#1)",  # type not allowed
     "feat:add search (#1)",  # no space after colon
-    "feat: x (#1)\n\nCo-Authored-By: Someone <a@example.com>",
-    "feat: x (#1)\n\nco-authored-by: Someone <a@example.com>",
     "",
 ]
 

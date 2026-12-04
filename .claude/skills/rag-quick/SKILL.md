@@ -48,8 +48,7 @@ skill orchestrates; the work happens in `rag-plan`, `rag-execute`,
    2. `rag-execute <change>`. If it pauses or stops, surface why and wait.
       Never skip a failed check to keep the loop moving.
    3. Commit that task on the branch:
-      `<type>(<area>): <task summary> (#<N>)`. One commit per task. No
-      `Co-Authored-By` trailer: the `commit-msg` hook rejects it.
+      `<type>(<area>): <task summary> (#<N>)`. One commit per task.
    4. Report progress (`k/n tasks`) and continue to the next box.
 
    **Chore path** (no change): plan in the conversation, get approval,

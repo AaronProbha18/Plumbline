@@ -66,7 +66,7 @@ repos:
         entry: node frontend/node_modules/oxlint/bin/oxlint
         language: system
         files: ^frontend/.*\.(js|jsx|ts|tsx|mjs|cjs)$
-      # Subject must read `type[(area)]: summary (#N)`; no Co-Authored-By trailer.
+      # Subject must read `type[(area)]: summary (#N)`.
       - id: commit-msg
         name: commit message
         entry: uv run --no-project python scripts/check_commit_msg.py
