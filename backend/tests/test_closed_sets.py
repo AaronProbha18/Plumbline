@@ -1,11 +1,25 @@
 """Closed response sets stay in step with what closes them (CHECKs and producers)."""
 
 import re
+import time
+from pathlib import Path
 
+import httpx
 import psycopg
 import pytest
+from fastapi.testclient import TestClient
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
-pytestmark = pytest.mark.db
+from plumbline import model_status, models
+from plumbline.api.app import app
+from plumbline.core.settings import Settings
+from plumbline.features.feedback.schemas import FeedbackRequest
+from plumbline.features.feedback.service import record_answer, save_feedback
+from plumbline.features.quality.service import load_quality
+from plumbline.features.unanswered.service import list_groups
+
+QUALITY = Path(__file__).parent / "fixtures" / "quality"
+RUNNING = {"llm": "fake:chat", "embeddings": "fake:embed", "threshold": 0.3}
 
 
 @pytest.fixture
@@ -33,6 +47,7 @@ def check_values(conn, table: str, column: str) -> set[str]:
     return set(re.findall(r"'([^']*)'::text", found[0]))
 
 
+@pytest.mark.db
 @pytest.mark.parametrize(
     ("table", "column", "values"),
     [
@@ -52,3 +67,103 @@ def check_values(conn, table: str, column: str) -> set[str]:
 )
 def test_check_matches_the_set(conn, table, column, values):
     assert check_values(conn, table, column) == values
+
+
+@pytest.mark.db
+def test_unanswered_reason_values(conn):
+    def answer(question, abstained):
+        return record_answer(
+            conn,
+            question,
+            {"answer": "x", "citations": [], "abstained": abstained},
+            chat_model="m",
+            embedding_model="e",
+            threshold=0.3,
+            scope=None,
+        )
+
+    answer("Refused?", True)
+    save_feedback(
+        conn,
+        FeedbackRequest(answer_id=answer("Wrong?", False), rating="down"),
+    )
+
+    reasons = {i["reason"] for i in list_groups(conn, None, False)["items"]}
+
+    assert reasons == {"not_in_documents", "marked_wrong"}
+
+
+@pytest.mark.parametrize("name", ["both_pass", "docx_fails_faithfulness"])
+def test_quality_results(name):
+    q = load_quality(QUALITY / f"{name}.json", RUNNING)
+
+    assert q["result"] in {"PASS", "FAIL"}
+    assert {c["result"] for c in q["connectors"].values()} <= {"PASS", "FAIL"}
+
+
+def _ollama(monkeypatch, result):
+    def get(url, timeout):
+        if isinstance(result, Exception):
+            raise result
+        return httpx.Response(200, json=result, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(model_status.httpx, "get", get)
+
+
+def _fake_model(monkeypatch, model):
+    def chat_model(settings):
+        if isinstance(model, Exception):
+            raise model
+        return model
+
+    monkeypatch.setattr(models, "chat_model", chat_model)
+
+
+def _hang(monkeypatch):
+    class Slow:
+        def invoke(self, _):
+            time.sleep(0.3)
+
+    monkeypatch.setattr(model_status, "_FALLBACK_TIMEOUT", 0.05)
+    _fake_model(monkeypatch, Slow())
+
+
+TAGS = {"models": [{"name": "llama3.1:8b"}]}
+MODEL_BRANCHES = {
+    "not configured": (None, lambda mp: None),
+    "ollama installed": ("ollama:llama3.1:8b", lambda mp: _ollama(mp, TAGS)),
+    "ollama not installed": ("ollama:qwen3:4b", lambda mp: _ollama(mp, TAGS)),
+    "ollama unreachable": (
+        "ollama:llama3.1:8b",
+        lambda mp: _ollama(mp, httpx.ConnectError("x")),
+    ),
+    "ollama check fails": (
+        "ollama:llama3.1:8b",
+        lambda mp: _ollama(mp, {"unexpected": 1}),
+    ),
+    "generic ok": (
+        "fake:x",
+        lambda mp: _fake_model(mp, FakeListChatModel(responses=["pong"])),
+    ),
+    "generic unreachable": ("fake:x", lambda mp: _hang(mp)),
+    "generic raises": ("fake:x", lambda mp: _fake_model(mp, RuntimeError("boom"))),
+}
+
+
+@pytest.mark.parametrize("branch", MODEL_BRANCHES)
+def test_model_status_values(monkeypatch, branch):
+    llm, setup = MODEL_BRANCHES[branch]
+    if llm:
+        monkeypatch.setenv("PLUMBLINE_LLM", llm)
+    else:
+        monkeypatch.delenv("PLUMBLINE_LLM", raising=False)
+    monkeypatch.delenv("PLUMBLINE_MODEL_BASE_URL", raising=False)
+    setup(monkeypatch)
+
+    status, _ = model_status.check_chat_model(Settings.from_env())
+
+    assert status in {"active", "unavailable"}
+
+
+def test_health_status_is_ok():
+    assert TestClient(app).get("/health").json()["status"] == "ok"

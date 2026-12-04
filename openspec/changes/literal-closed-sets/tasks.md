@@ -1,7 +1,7 @@
 ## 1. Guards first
 
 - [x] 1.1 `tests/test_closed_sets.py` drift test: `check_values(conn, table, column)` reads the CHECK from `pg_constraint`; assert job `kind`/`state`, `feedback.reason` and `unanswered_questions.dismissal_reason` against the values in design.md (literal sets in the test for now). Green on today's database.
-- [ ] 1.2 Producer tests in the same file: unanswered `reason` (both values occur), quality `result` and connector `result`, every branch of `check_chat_model`, health `status`. Values asserted against literal sets for now. Green on today's code.
+- [x] 1.2 Producer tests in the same file: unanswered `reason` (both values occur), quality `result` and connector `result`, every branch of `check_chat_model`, health `status`. Values asserted against literal sets for now. Green on today's code.
 - [ ] 1.3 Boundary test: no feature `schemas.py` imports another feature's `schemas`. Show it failing once with a deliberate cross-feature import, then revert; green on today's code.
 
 ## 2. Literals
