@@ -99,6 +99,7 @@ def test_prompt_asks_answer_first_with_worked_example():
 
     (prompt,) = llm.prompts
     assert "answer sentence first" in prompt
+    assert "Never reply with citations alone" in prompt
     assert "Answer: The office opens at 9am [c1]." in prompt
 
 

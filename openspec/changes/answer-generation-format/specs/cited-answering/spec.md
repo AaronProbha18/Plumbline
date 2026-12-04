@@ -3,14 +3,14 @@
 ### Requirement: Answer format
 
 The generate prompt SHALL ask for the answer sentence first, followed by
-its `[cN]` citations, and SHALL include one short worked example of that
-format.
+its `[cN]` citations, SHALL include one short worked example of that
+format, and SHALL instruct the model never to reply with citations alone.
 
 #### Scenario: Prompt carries the format and an example
 
 - **GIVEN** retrieved chunks above the threshold
 - **WHEN** the model is called to answer
-- **THEN** the prompt it receives asks for the answer sentence first, then its `[cN]` citations, and contains one worked example of that format
+- **THEN** the prompt it receives asks for the answer sentence first, then its `[cN]` citations, contains one worked example of that format, and tells the model never to reply with citations alone
 
 ### Requirement: Corrective retry before abstaining
 

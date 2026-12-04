@@ -64,7 +64,9 @@ Committed evidence for a recorded baseline lives in `baselines/<change>/`
 
 The report (`reports/latest.json`, gitignored) records the model ids, the
 threshold, the golden-set version, every metric, latency, and each
-question's result.
+question's result, including `support_rank` and `support_score` (the
+position and similarity of the first retrieved chunk that supports an
+answerable question; null when it was not retrieved).
 
 Next to it, `reports/latest.summary.json` is the **shareable** result: models,
 threshold, judge agreement, PASS/FAIL and the four metrics per connector,
