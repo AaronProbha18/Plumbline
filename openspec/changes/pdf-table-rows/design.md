@@ -15,17 +15,18 @@
 
 - UNVERIFIED - confirm by reading each package's metadata (`uv pip show` / PyPI): pdfplumber (believed MIT), pdfminer.six (believed MIT), pypdfium2 (believed Apache-2.0 / BSD-3-Clause). Task 1.1 records the result in `verification.md`; a copyleft license stops the change.
 
-### Fresh baseline at the current commit (triage decision)
+### Baseline from #26's runs, no pre-run (decision after rebase)
 
-- **Choice**: Before changing the parser, run the PDF eval at the current commit with the baseline models and threshold 0.3, and record failing question ids from the run's detailed output.
-- **Why**: The committed summaries have no per-question results, and #26 may land first and move the baseline.
-- UNVERIFIED - confirm by reading the eval runner: whether it writes per-question results. If not, the baseline task records them from its detailed report, without changing the runner.
+- **Choice**: The baseline is #26's two committed PDF runs (`answer-generation-format/agf-run1`, `agf-run2`; M1, judge `qwen2.5:7b`, threshold 0.3, top-k 5). They were made on code whose answering has not changed since. Only pdf q21 fails, in both. Task 2.1 records this and the premise check (q21 is a `Frame sizes | S, M, L` table row, flattened by pypdf); no new run.
+- **Alternatives**: A fresh pre-run (rejected: about an hour, and it repeats data we have). The CPU-host summaries (rejected: different host).
+- **Why**: Evals run on the M1 only. The committed per-question failure table already names the failing question.
 
-### One pre run, one post run (revised at triage)
+### Two post runs, no DOCX run, pass rule on q21
 
-- **Choice**: One PDF run before the parser change and one after, on the same machine; one DOCX run after. Variation is #26's figure if merged, otherwise 0.10 (the PDF correctness spread between the committed `post-rename` and `windows-cpu` summaries).
-- **Alternatives**: Two pre runs to measure variation (rejected: about an hour per run for a figure #26 will measure). Reusing `post-rename` as the baseline (rejected: no per-question ids, and a different host).
-- **Premise check**: The committed summaries show PDF ahead of DOCX (0.833 / 0.733 vs 0.667), unlike the 7.4 run the issue cites. Task 2.1 stops the change if the pre run's failing PDF questions are not mostly table questions.
+- **Choice**: Two PDF runs after the parser change, on the M1 with `qwen2.5:7b` (like #26). The pass rule is "q21 answered with a citation in both runs, and no other PDF question regresses", with failure lists compared question by question, because the table-text change moves chunk boundaries for every PDF with a table. No correctness-rise threshold: the only possible rise is 0.033, below the faithfulness noise (0.931 vs 0.897).
+- **DOCX**: not run; the change touches only the PDF connector. If it touches shared code, add a DOCX run.
+- **If q21 still fails**: but the extracted `Frame sizes` row is on one line, record "parsing fix correct, remaining failure is the negation question". That is a useful result, not a failed change.
+- **Gap, outside this change**: the golden set has no other table questions, so no eval can show more. Adding table questions is its own issue.
 
 ### Landing order with #26 (triage decision)
 

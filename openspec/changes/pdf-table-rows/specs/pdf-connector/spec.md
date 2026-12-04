@@ -32,18 +32,24 @@ The PDF connector SHALL produce one section per page with text, located as `p. N
 - **WHEN** it runs against the PDF connector
 - **THEN** it passes
 
-### Requirement: PDF correctness rises
+### Requirement: PDF table question q21 is answered
 
-The change SHALL raise PDF correctness against the baseline by more than the measured run-to-run variation without regressing faithfulness, abstention or hit-rate, and SHALL leave DOCX results unchanged.
+The change SHALL make the PDF eval answer q21 with a citation in both post-change runs, without regressing any other PDF question, faithfulness, abstention or hit-rate beyond the run-to-run noise.
 
 #### Scenario: PDF eval
 
-- **GIVEN** the full PDF eval with the baseline models and threshold 0.3
-- **WHEN** it runs
-- **THEN** correctness is higher than the baseline by more than the measured run-to-run variation, faithfulness, abstention and hit-rate do not regress, and `verification.md` lists which previously failing questions now pass
+- **GIVEN** the full PDF eval on the M1 with judge `qwen2.5:7b`, threshold 0.3, top-k 5, run twice
+- **WHEN** both runs finish
+- **THEN** q21 is answered with a citation in both runs, no question that passed in the baseline runs fails, and faithfulness, abstention and hit-rate are within the baseline spread, and `verification.md` compares the failing-question lists question by question
 
-#### Scenario: DOCX unchanged
+#### Scenario: q21 still fails with the row fixed
 
-- **GIVEN** the DOCX eval
-- **WHEN** it runs
-- **THEN** its results are unchanged, as this change does not touch the DOCX connector
+- **GIVEN** q21 still abstains in a post-change run
+- **WHEN** the extracted text of `trail-ebike-manual` p. 1 shows `Frame sizes` and `S, M, L` on one line
+- **THEN** the result is recorded as "parsing fix correct, remaining failure is the negation question", and is not a failed change
+
+#### Scenario: DOCX not run
+
+- **GIVEN** the change touches only the PDF connector and no shared code
+- **WHEN** the change is verified
+- **THEN** no DOCX eval is required; if shared code (chunking, for example) is touched, the DOCX eval is added

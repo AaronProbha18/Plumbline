@@ -1,39 +1,34 @@
 ## Task
-2.1 Rebase on `main` and run the PDF eval once on the machine that will do the post-change run. Record its metrics and the failing PDF question ids in `verification.md`. **Premise check:** if the failing questions are not mostly table questions (q16, q23, e-bike specifications, meeting action owners), stop and report before task 3.1. No code changes.
+3.1 Unit test (failing first): on the corpus table pages, each of the 4 spike rows' cells appear on one line.
 
 ## Scope
-- `git rebase origin/main` (10 commits ahead, including #26 answer-first prompt, temperature 0, corrective retry). Plan and verification commits are local-only so far (branch is not pushed), so the rebase is safe.
-- Run `uv run plumbline-eval --connectors pdf --report <path outside the repo>` from `backend/`, with the same models, judge, threshold (0.3) and top-k that the post run (4.1) will use. Record host, models, judge, threshold, git commit in `verification.md`.
-- Read per-question results from the full report JSON (`connectors.pdf.questions`; the runner already writes it, only the `.summary.json` omits it). No runner change.
-- Copy `<report>.summary.json` to `evals/baselines/pdf-table-rows/pre.summary.json` (4.1 commits all three summaries; copying now avoids losing it).
-- Write a "Baseline (2.1)" section in `verification.md`: metrics, failing question ids with the table / not-table call for each, the premise-check verdict.
-- Guides read: connector development guide (eval and corpus rules); no code touched.
+- One parametrised test in `backend/tests/test_pdf_connector.py`: parse `trail-ebike-manual.pdf` with the current (pypdf) connector and assert that all cells of each chosen row appear on one line of the section text.
+- Rows (**assumption**: the design names "4 spike rows" without listing them and the spike fixtures are not in the repo; these 4 come from the corpus table pages):
+  1. p. 1 Specifications: `Frame sizes` + `S, M, L` (q21's row)
+  2. p. 1 Specifications: `Motor` + `250 W rear hub motor`
+  3. p. 2 Error codes: `E01` + `Motor overheated` + `Stop riding and let the motor cool for 15 minutes`
+  4. p. 2 Error codes: `E04` + `Battery not detected` + `Remove and reinsert the battery`
+- Check: the test must **fail** on the current code (pypdf puts each cell on its own line, seen in the 2.1 read), and is committed failing-first only within the task run; it passes after 3.2. Guides read: backend and connector development guides.
 
 ## Not in scope
-- Any code change, any runner change, the post run, the DOCX run (4.1).
-- Changing the golden set or the pass rule.
+- Changing `pdf.py`, adding pdfplumber (3.2).
+- Other corpus PDFs (handbook, returns policy, meeting notes) and their tables.
 
 ## Files
 | File | Change |
 | --- | --- |
-| `openspec/changes/pdf-table-rows/verification.md` | Add "Baseline (2.1)" section |
-| `evals/baselines/pdf-table-rows/pre.summary.json` | New: copy of the pre-run summary |
+| `backend/tests/test_pdf_connector.py` | Add `test_table_rows_on_one_line` (parametrised, 4 rows) |
 
 ## Tests
-- Evidence only: the summary file plus the per-question list. Pass condition for the task: the run completes with a gate result (exit 0 or 1; exit 2 means judge not validated: stop) and the premise check is recorded.
+- Spec scenario "Table rows on one line". Expected now: 4 failures. If any row already passes on pypdf, the row is not a flattened one: replace it and report.
 
 ## Checks to run
 ```bash
-git fetch origin && git rebase origin/main
 cd backend
-uv sync
-uv run plumbline-eval --connectors pdf --report <scratch>/pre.json
-# then list failing ids from <scratch>/pre.json -> connectors.pdf.questions
+uv run pytest tests/test_pdf_connector.py        # the new test fails, the rest pass
+uv run ruff check . && uv run ruff format --check .
 ```
-Needs the model env vars from the README (`PLUMBLINE_JUDGE_LLM` etc.) and the local Ollama models.
 
 ## Risks / Questions
-- **Premise looks weak.** Committed #26 runs (`answer-generation-format/agf-run1`, `agf-run2`, commit `ff824fc`, Apple M1 arm64, judge `ollama:qwen2.5:7b`) show PDF correctness **0.967** both times, i.e. at most 1 of 30 answerable questions failing. Then (a) the failing set cannot be "mostly table questions" in any statistical sense, (b) `eval-plan.md`'s pass rule (correctness must rise by more than the variation: #26's figure is 0.000 for PDF correctness, so any rise) can rise by at most 0.033. The run decides, but expect the premise check to be thin or to stop the change.
-- **Which machine?** Earlier committed baselines used a Windows CPU host and an M1 host with different results. The machine and judge for 2.1 must be the machine and judge for 4.1; I need you to name it (and the judge: README default is `llama3.1:8b`, #26 runs used `qwen2.5:7b`). I will not start the run until you do.
-- Run time is about an hour; the run is long-lived and I will run it in the background.
-- Rebase conflicts are unlikely (`openspec/changes/pdf-table-rows/` and a new `evals/baselines/` folder only), but I stop and report if there are any.
+- **The 4 spike rows are unnamed in the artifacts.** Confirm the four above, or name yours.
+- A red test cannot be committed on its own if pre-commit/CI runs pytest per commit. The loop commits per task, so I'd commit 3.1 together with 3.2's fix unless you want the red commit (**decision needed**).

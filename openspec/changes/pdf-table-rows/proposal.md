@@ -2,19 +2,19 @@ Issue: #80
 
 ## Why
 
-PDF correctness (0.700) trails DOCX (0.767) on the same content because pypdf flattens tables: a row's cells no longer sit together, and the model abstains on table questions although the right page was retrieved. About 8 of the 30 answerable questions are answered from a table row.
+pypdf flattens tables: a row's cells no longer sit together on one line. On the committed #26 runs (M1, `qwen2.5:7b`) PDF correctness is 0.967 and the one failing question, pdf q21 ("Does the Trail E-Bike come in an XL frame size?"), abstains although its source, the `Frame sizes | S, M, L` row of a specifications table, was retrieved. The parser fix is plausibly the cause; the question is also a negation, so that is not proven. The golden set has no other question that depends on a table row, so the measurable effect is this one question (0.033).
 
 ## What Changes
 
 - The PDF connector extracts page text with pdfplumber instead of pypdf, keeping each table row's cells together on one line in reading order.
 - Unchanged: one section per page, locator `p. N`, the title rule (PDF metadata `/Title`, else the filename stem), control characters removed, and `ParseError` for unreadable or text-less files.
 - `pypdf` is removed from `backend/pyproject.toml` if nothing else imports it; `pdfplumber` is added after a license check.
-- A fresh PDF baseline at the current commit records the failing question ids; the change is judged by the PDF eval against it.
+- The baseline is #26's two committed PDF runs (`answer-generation-format/agf-run1`, `agf-run2`); no new pre-run. The change is judged by two post-change PDF runs on the same machine and judge.
 - Docs: the connector guide names the PDF parser.
 
 ## Non-Goals
 
-- OCR, header/footer removal, DOCX changes, answer generation (#26), chunking, golden sets, an XLSX connector.
+- OCR, header/footer removal, DOCX changes, answer generation (#26), chunking, golden sets (table questions for the PDF golden set are a separate issue), an XLSX connector.
 
 ## Capabilities
 
@@ -39,4 +39,4 @@ PDF correctness (0.700) trails DOCX (0.767) on the same content because pypdf fl
 
 ## Impact
 
-`backend/src/plumbline/connectors/builtin/pdf.py`, `backend/pyproject.toml`, `backend/uv.lock`, `backend/tests/test_pdf_connector.py`; `evals/baselines/pdf-table-rows/`; `docs/guides/connector-development-guide.md`.
+`backend/src/plumbline/connectors/builtin/pdf.py`, `backend/pyproject.toml`, `backend/uv.lock`, `backend/tests/test_pdf_connector.py`; `evals/baselines/pdf-table-rows/` (two post-run summaries); `docs/guides/connector-development-guide.md`.
