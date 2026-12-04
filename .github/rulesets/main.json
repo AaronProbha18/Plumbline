@@ -31,7 +31,8 @@
           { "context": "frontend", "integration_id": 15368 },
           { "context": "openspec", "integration_id": 15368 },
           { "context": "docker", "integration_id": 15368 },
-          { "context": "docs", "integration_id": 15368 }
+          { "context": "docs", "integration_id": 15368 },
+          { "context": "pre-commit", "integration_id": 15368 }
         ]
       }
     }
