@@ -171,6 +171,10 @@
             "$ref": "#/components/schemas/ConnectorMetrics"
           },
           "result": {
+            "enum": [
+              "PASS",
+              "FAIL"
+            ],
             "title": "Result",
             "type": "string"
           },
@@ -527,6 +531,7 @@
             "title": "Chat Model"
           },
           "status": {
+            "const": "ok",
             "title": "Status",
             "type": "string"
           }
@@ -615,6 +620,7 @@
             "type": "string"
           },
           "kind": {
+            "const": "recheck_all",
             "title": "Kind",
             "type": "string"
           },
@@ -643,6 +649,12 @@
             "title": "Started At"
           },
           "state": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed"
+            ],
             "title": "State",
             "type": "string"
           },
@@ -690,6 +702,10 @@
             "$ref": "#/components/schemas/QualityModels"
           },
           "result": {
+            "enum": [
+              "PASS",
+              "FAIL"
+            ],
             "title": "Result",
             "type": "string"
           },
@@ -759,6 +775,10 @@
             "title": "Reason"
           },
           "status": {
+            "enum": [
+              "active",
+              "unavailable"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -980,6 +1000,11 @@
           "dismissal_reason": {
             "anyOf": [
               {
+                "enum": [
+                  "fixed",
+                  "not_a_problem",
+                  "other"
+                ],
                 "type": "string"
               },
               {
@@ -1003,6 +1028,13 @@
           "feedback_reason": {
             "anyOf": [
               {
+                "enum": [
+                  "wrong",
+                  "incomplete",
+                  "wrong_source",
+                  "should_have_answered",
+                  "other"
+                ],
                 "type": "string"
               },
               {
@@ -1029,6 +1061,10 @@
             "type": "string"
           },
           "reason": {
+            "enum": [
+              "not_in_documents",
+              "marked_wrong"
+            ],
             "title": "Reason",
             "type": "string"
           }

@@ -73,6 +73,7 @@ feature, it calls that feature's service.
   frozen dataclasses (internal id included) or plain values. It has no rules
   beyond translating a database error.
 - `schemas.py` holds the request and response models.
+  Sets shared across features live in `core`.
 - A feature with no SQL has no `repo.py`; file reads at a trust boundary stay
   in the service (`features/quality/` reads the eval summary file). Such a
   service imports no `psycopg` at all, not even for type hints;

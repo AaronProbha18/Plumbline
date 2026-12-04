@@ -2,14 +2,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from plumbline.core.vocab import FeedbackReason
+
 
 class FeedbackRequest(BaseModel):
     answer_id: str
     rating: Literal["up", "down"]
-    reason: (
-        Literal["wrong", "incomplete", "wrong_source", "should_have_answered", "other"]
-        | None
-    ) = None
+    reason: FeedbackReason | None = None
     comment: str | None = Field(None, max_length=2000)
 
     @model_validator(mode="after")
