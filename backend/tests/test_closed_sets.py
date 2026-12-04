@@ -1,5 +1,6 @@
 """Closed response sets stay in step with what closes them (CHECKs and producers)."""
 
+import ast
 import re
 import time
 from pathlib import Path
@@ -167,3 +168,62 @@ def test_health_status_is_ok():
     assert TestClient(app).get("/health").json()["status"] in get_args(
         HealthResponse.model_fields["status"].annotation
     )
+
+
+FEATURES = Path(model_status.__file__).parent / "features"
+
+
+def _field_type_names(schemas: str, cls: str, field: str) -> set[str]:
+    """Names in the annotation of `cls.field`, read from the source, not from typing."""
+    tree = ast.parse((FEATURES / schemas / "schemas.py").read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef) and node.name == cls:
+            for stmt in node.body:
+                if isinstance(stmt, ast.AnnAssign) and stmt.target.id == field:
+                    return {
+                        n.id
+                        for n in ast.walk(stmt.annotation)
+                        if isinstance(n, ast.Name)
+                    }
+    raise AssertionError(f"{cls}.{field} not found")
+
+
+def test_shared_sets_are_defined_once():
+    # `typing` caches Literal types, so a copy with the same values can be the same
+    # object: compare the source, not the types.
+    sources = {p: p.read_text(encoding="utf-8") for p in FEATURES.glob("*/schemas.py")}
+    for value in (
+        "wrong_source",
+        "should_have_answered",
+    ):  # FeedbackReason: core/vocab.py only
+        assert not [p for p, t in sources.items() if value in t], value
+    spelled = [p for p, t in sources.items() if "not_a_problem" in t]  # DismissalReason
+    assert spelled == [FEATURES / "unanswered" / "schemas.py"]
+    assert sources[spelled[0]].count("not_a_problem") == 1
+
+
+def test_request_and_response_name_the_shared_set():
+    assert "FeedbackReason" in _field_type_names(
+        "feedback", "FeedbackRequest", "reason"
+    )
+    assert "FeedbackReason" in _field_type_names(
+        "unanswered", "UnansweredItem", "feedback_reason"
+    )
+    assert "DismissalReason" in _field_type_names(
+        "unanswered", "DismissRequest", "reason"
+    )
+    assert "DismissalReason" in _field_type_names(
+        "unanswered", "UnansweredItem", "dismissal_reason"
+    )
+    for schemas in (
+        "feedback",
+        "unanswered",
+    ):  # the feedback set comes from core, not a local copy
+        tree = ast.parse(
+            (FEATURES / schemas / "schemas.py").read_text(encoding="utf-8")
+        )
+        assert not [
+            n
+            for n in ast.walk(tree)
+            if isinstance(n, ast.Assign) and n.targets[0].id == "FeedbackReason"
+        ]
