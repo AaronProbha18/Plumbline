@@ -16,5 +16,5 @@
 
 ## 4. Docs and evidence
 
-- [ ] 4.1 `docs/architecture/overview.md` (the job, the endpoint, the two tables) and the `background-jobs` spec's job list. Privacy sentence: on #136's privacy page if it has landed, otherwise as a comment on #136 for its page. `python scripts/check_links.py` passes.
+- [x] 4.1 `docs/architecture/overview.md` (the job, the endpoint, the two tables) and the `background-jobs` spec's job list. Privacy sentence: on #136's privacy page if it has landed, otherwise as a comment on #136 for its page. `python scripts/check_links.py` passes.
 - [ ] 4.2 One real run on the M1 per `eval-plan.md`; record `{documents, generated, kept}` and the share per sample document in `verification.md`.

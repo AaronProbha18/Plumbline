@@ -1,27 +1,25 @@
 ## Task
-3.3 Sample questions and safe text: with a faked model, index the samples, run the job, then ask each stored question through the chat and assert it is answered with citations; assert the job error text and stored questions match no `core.errors.INTERNALS` pattern.
+4.1 `docs/architecture/overview.md` (the job, the endpoint, the two tables) and the `background-jobs` spec's job list. Privacy sentence: on #136's privacy page if it has landed, otherwise as a comment on #136 for its page. `python scripts/check_links.py` passes.
 
 ## Scope
-- Guides read: backend development guide (1.6, 8), `design.md` "Safe text", `eval-plan.md` "Measure".
-- One new test file, no production code. `POST /documents/samples` indexes the four shipped PDFs (`evals/connectors/pdf/corpus`) through the real PDF connector with a deterministic fake embedding; `service.sweep` runs with a fake writer that asks one tagged question per numbered passage in the prompt; each stored question is sent to `POST /chat` (real retrieval, real recorder, a fake chat model that cites `[c1]`).
-- The fake embedding gives a question about a passage that passage's vector (what a good model would do), so the test checks the pipeline and the threshold, not embedding quality. That part is the real-model run of 4.2.
-- Job error text: a sweep whose model raises an exception with a Windows and a POSIX path, run through the real `InProcessJobRunner`.
+- Guides read: `docs/guides/docs-site.md`, `design.md`, both delta specs.
+- `docs/architecture/overview.md`: diagram line and nodes, "where things live" row, ingest and samples flow steps (submit), a new "Starter questions" flow, the `jobs.kind` text, and two table rows.
+- `background-jobs` job list: already in this change's delta spec (`specs/background-jobs/spec.md`, "Job kinds"); the main spec is updated when the change is synced or archived, so nothing to edit here.
+- Privacy sentence: no privacy page exists in the repo (#136 has not landed), so no repo edit; the comment text for #136 goes in the final report, not posted from here.
 
 ## Not in scope
-- Real-model quality (4.2), production changes.
+- A GitHub comment on #136; the main `openspec/specs` (sync at archive).
 
 ## Files
 | File | Change |
 | --- | --- |
-| `backend/tests/test_starter_questions_samples.py` | new, db tests |
+| `docs/architecture/overview.md` | as above |
 
 ## Tests
-- Samples: 4 documents, submit once, sweep result `documents == 4`, `kept == len(stored) > 0`, at most 3 per document, every stored question: no INTERNALS match, chat event stream has no `abstain` and a non-empty `citations`.
-- Failed job: state `failed`, error `job failed`, no INTERNALS match.
+- `python scripts/check_links.py`; `mkdocs build --strict` (installed) into a scratch dir.
 
 ## Checks to run
-- `cd backend && uv run ruff check . && uv run ruff format --check . && uv run python -m pytest -q -rs`
-- `uvx pre-commit run --files <changed files>`
+- `python scripts/check_links.py`, `mkdocs build --strict -d <scratch>`, `uvx pre-commit run --files <changed files>`
 
 ## Risks / Questions
-- The fake chat model always cites, so "answered with citations" is decided by retrieval and the threshold, which is what a stored question must survive.
+- None.

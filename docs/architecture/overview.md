@@ -11,13 +11,16 @@ page at a time: the chat, a Documents page, a Connectors page and an Unanswered 
 
 ```mermaid
 flowchart LR
-  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}; GET /quality; GET /models/chat/status; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck; POST /unanswered/recheck-all; GET /jobs/{job_id}| API[FastAPI create_app in api/app.py]
+  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}; GET /quality; GET /models/chat/status; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck; POST /unanswered/recheck-all; GET /starter-questions; GET /jobs/{job_id}| API[FastAPI create_app in api/app.py]
   API --> DOCS[features/documents: service -> repo] --> DB
   DOCS --> ING[ingestion.ingest]
   API --> G[graph.build_graph]
   API --> CONV[features/conversations: service -> repo] --> DB
   API --> UNA[features/unanswered: service -> repo] --> DB
+  API --> SQ[features/starter_questions: service -> repo] --> DB
   API --> JOBS[features/jobs: service -> JobRunner] --> RUN[infra/jobs: worker thread] --> DB
+  DOCS -->|submit starter_questions| JOBS
+  RUN -->|sweep| SQ
   API --> COL[features/collections: service -> repo] --> DB
   ING --> C[connectors via entry points]
   ING --> DB[(Postgres + pgvector)]
@@ -47,6 +50,7 @@ goes:
 | the list of loaded connectors | `features/quality/` (`GET /connectors`: `routes.py` calls `service.list_connectors`, over the registry) |
 | saved conversations (list, open, rename, delete) | `backend/src/plumbline/features/conversations/`: `routes.py` calls `service.py` (title rules, not-found and invalid-title errors, and `record_turn`, one transaction that creates or resolves the conversation, calls `features.feedback.service.record_answer` and touches the conversation), which calls `repo.py` (SQL). `POST /chat` records through the `Recorder` that `get_recorder` in `api/deps.py` builds |
 | the unanswered list (refused and wrong-marked questions), dismiss and restore | `backend/src/plumbline/features/unanswered/`: `routes.py` calls `service.py` (days, reason and not-found rules, the re-check, `ensure_row`), which calls `repo.py` (SQL), for `GET /unanswered` and `POST /unanswered/{id}/dismiss`, `/restore` and `/recheck`, and `POST /unanswered/recheck-all` (starts the Re-check all job); the Unanswered page and the sidebar count use them; `features/feedback/service.py` creates each question's row when it writes |
+| starter questions (written per document by a job, served per scope) | `backend/src/plumbline/features/starter_questions/`: `service.py` (passage choice, the model's reply parsed and checked, the retrieval check, `sweep`, `list_questions`) calls `repo.py` (SQL); `routes.py` serves `GET /starter-questions`; `create_app()` registers the `starter_questions` job handler; `features/documents/service.py` submits the job after a new document. Tables `starter_questions` and `starter_question_runs` |
 | collections (create, rename, delete, membership) | `backend/src/plumbline/features/collections/`: `routes.py` calls `service.py` (name rules, not-found and duplicate errors), which calls `repo.py` (SQL). `POST /documents` and `GET /documents` call `service.py`, and `api/deps.py` calls its `resolve_scope` |
 | answer feedback and its export | `backend/src/plumbline/features/feedback/`: `routes.py` calls `service.py` (`record_answer`, `save_feedback`, `export_candidates`), which calls `repo.py` (SQL); `cli.py` is `plumbline-feedback-export` |
 | public ids (`new_public_id`) and the request error bases (`PlumblineError`, `NotFound`, `Conflict`, `InvalidInput`, `Unsupported`) | `backend/src/plumbline/core/` (`ids.py`, `errors.py`); the bottom layer ([ADR 0005](../adr/0005-backend-feature-packages.md)) |
@@ -68,6 +72,10 @@ goes:
    its section's locator.
 6. **Embed before writing anything**, so a provider failure stores nothing.
 7. Insert the document and all chunks in **one transaction** → **201**.
+8. A new document (`created: true`) queues the `starter_questions` job
+   (`JobRunner.submit`, below) right after the commit and does not wait for it.
+   A duplicate upload queues nothing. If the submit itself fails, it is logged and
+   the upload still succeeds; the next sweep picks the document up.
 
 **Into a collection.** `POST /documents` also takes an optional
 `collection_id` form field. The service's `upload` resolves it first (**404**
@@ -82,7 +90,8 @@ collections.
 `index_samples`, which runs `ingestion.ingest` on each file
 in `PLUMBLINE_SAMPLES_DIR` (`/app/samples` in the image), in name order, so
 the steps above apply to each file. Unreadable or unsupported files go into
-`failed`; the rest go into `indexed`. A missing directory returns **404**.
+`failed`; the rest go into `indexed`. A missing directory returns **404**. After
+the last file, one `starter_questions` job is queued if any file created a document.
 
 ### Delete: `DELETE /documents/{document_id}`
 
@@ -290,6 +299,40 @@ A conversation is a title plus the `answers` rows that point at it, in
    decided (F43). Other requests are served while a job runs: the work is off
    the request path, on its own thread and connection.
 
+### Starter questions: the job and `GET /starter-questions`
+
+1. **The job.** `features/documents/service.py` submits `starter_questions` with an
+   empty payload after an ingest that created a document. `create_app()` registers
+   its handler (`features/starter_questions/service.sweep`) on the job runner, with the
+   chat model and embeddings the routes use. Like every job it is one at a time, fails with
+   the fixed text `job failed`, and the sweep calls `progress(done, total)` before each document and once at the end.
+2. **The sweep.** It picks the newest document that has no row in
+   `starter_question_runs`, processes it, and asks again, so a document uploaded while
+   it runs is picked up before it finishes. The result is `{documents, generated, kept}`.
+3. **One document.** Up to four chunks are chosen (the first, then three evenly
+   spaced by `ordinal`) and sent in one chat-model call, numbered `[1]` to `[k]`, asking
+   for up to three questions, each ending with its passage number. Each reply line is
+   dropped when its number was not sent, it is empty or over 300 characters, it repeats
+   a passage word for word, or it repeats an earlier question. A question is then kept
+   only if retrieval over all documents (top 5, the chat's own `retrieve`) has a top
+   score at or above `PLUMBLINE_ABSTAIN_THRESHOLD` and returns the chunk it was written
+   from. The checks make no model call.
+4. **Transactions.** The model call and the checks run outside any transaction (a
+   model can take minutes). One short transaction then locks the document row and
+   writes the kept questions and the run row (`generated`, `kept`). An error before that
+   leaves nothing stored and the document unprocessed, so the next sweep retries it; a
+   document processed with zero kept questions has its run row and is never sent again.
+   The job never changes a document, its chunks or embeddings.
+5. **Serving.** `GET /starter-questions[?scope=col_...]` (repeatable) resolves the scope
+   with `collections_service.resolve_scope` (unknown ids dropped; only unknown ids give
+   an empty list), then returns up to three questions from different documents, newest
+   documents first, one random question per document on each call:
+   `{"questions": [{question, document_id, document_title}]}`. Public ids only; `[]` is
+   `{"questions":[]}` with **200**.
+6. **Known limit.** Questions are checked once, against the documents present then. A
+   later upload can push a source chunk out of the top 5; stored questions are not
+   re-checked, and documents indexed before this feature have none (no backfill).
+
 ### Review feedback: `plumbline-feedback-export`
 
 `features.feedback.service.export_candidates` turns every feedback row into a
@@ -399,7 +442,9 @@ fails CI.
 | `answers` | one row per answer or abstention `/chat` returned | `public_id` is `ans_<ULID>`. Holds the question, answer text, `abstained`, model ids and abstain threshold, and `citations` as JSONB (`document_id`, `title`, `filename`, `locator`) **copied** so a later document delete doesn't lose it. `scope` is JSONB `[{id, name}]` copied at answer time, null for All documents. `conversation_id` points at `conversations` with `ON DELETE SET NULL` (null for answers recorded before conversations existed, or after their chat was deleted). |
 | `conversations` | one row per saved chat | `scope` is the chat's current scope, same shape as `answers.scope`. `public_id` is `conv_<ULID>`. `title` is 1 to 200 characters (`CHECK`); `updated_at` is set when an answer is added or the chat is renamed. Created with the first answer, so there are no empty ones. |
 | `unanswered_questions` | one row per distinct refused or thumbs-down question | `public_id` is `uq_<ULID>`. `key` is unique: the question lower-cased with spaces collapsed, the same expression the list groups by. `dismissed_at`, `dismissal_reason` (`fixed`, `not_a_problem`, `other`) and `dismissal_note` (max 500) hold a dismissal; `CHECK`s enforce the allowed values and length. `resolved_at`, `resolved_document_id` (`ON DELETE SET NULL` from `documents`), `resolved_document_title` and `last_rechecked_at` hold the result of a re-check. |
-| `jobs` | one row per background job | `public_id` is `job_<ULID>`. `kind` is `recheck_all`, `state` is `queued`, `running`, `succeeded` or `failed` (`CHECK`s). `done` and `total` hold progress, `payload` the input (JSONB), `result` the output once it succeeded, `error` fixed text, `runner_id` (nullable text, a uuid4 per process start) the API process that queued it. A partial unique index on `kind` where `state` is `queued` or `running` allows one active job per kind. |
+| `jobs` | one row per background job | `public_id` is `job_<ULID>`. `kind` is `recheck_all` or `starter_questions`, `state` is `queued`, `running`, `succeeded` or `failed` (`CHECK`s). `done` and `total` hold progress, `payload` the input (JSONB), `result` the output once it succeeded, `error` fixed text, `runner_id` (nullable text, a uuid4 per process start) the API process that queued it. A partial unique index on `kind` where `state` is `queued` or `running` allows one active job per kind. |
+| `starter_questions` | one starter question for a document | `question` is 1 to 300 characters (`CHECK`); `document_id` and `chunk_id` (the passage it was written from, never sent to clients) are `ON DELETE CASCADE`, so deleting a document deletes its questions. |
+| `starter_question_runs` | one row per processed document | `document_id` is unique and `ON DELETE CASCADE`; `processed_at`, `generated` (questions that survived parsing) and `kept` (those that passed the retrieval check). A document with no row is unprocessed; a row with `kept = 0` is processed. |
 | `collections` | one row per named group of documents | `public_id` is `col_<ULID>`. `name` is trimmed, 1 to 100 characters (`CHECK`), unique on `lower(name)` (unique index). |
 | `document_collections` | which documents are in which collections | Surrogate `id`, unique `(document_id, collection_id)`; `ON DELETE CASCADE` from both `documents` and `collections`. A document with no row is Unsorted; that is not stored. |
 | `feedback` | at most one row per answer | `answer_id` is unique; `ON DELETE CASCADE` from `answers`. `rating` up or down, optional `reason` (down only) and `comment` (max 2000), enforced by `CHECK`s. |
