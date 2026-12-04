@@ -100,6 +100,16 @@ npm install
 npm run dev                                 # UI on :5173, proxies the API
 ```
 
+### Hooks
+
+```bash
+uvx pre-commit install    # once per clone; Ruff, oxlint, typos, gitleaks, whitespace
+```
+
+They run only the fast checks on staged files. What each one does, and what
+to do when one changes a file:
+[docs/guides/pre-commit.md](docs/guides/pre-commit.md).
+
 ### Tests
 
 ```bash

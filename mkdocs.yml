@@ -45,6 +45,7 @@ nav:
       - Backend: guides/backend-development-guide.md
       - Frontend: guides/frontend-development-guide.md
       - Connector: guides/connector-development-guide.md
+      - Pre-commit hooks: guides/pre-commit.md
       - Docs site: guides/docs-site.md
   - Architecture:
       - Overview: architecture/overview.md

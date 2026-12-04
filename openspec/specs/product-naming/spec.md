@@ -92,4 +92,3 @@ light or dark theme.
 - **GIVEN** the README header
 - **WHEN** its light and dark logo links are followed
 - **THEN** both files exist under `docs/brand/`
-

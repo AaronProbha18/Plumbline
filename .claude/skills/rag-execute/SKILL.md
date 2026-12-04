@@ -23,8 +23,12 @@ Implement ONE planned task. Nothing beyond its stated scope.
    `datamodel/models/plumbline/` in the same task as the Alembic revision,
    then run `validate --model models/plumbline` and the drift check
    (`datamodel/README.md`). Never leave the two disagreeing.
-4. Run every command in "Checks to run". On failure: fix if the cause is
-   inside this task's scope; otherwise pause and report.
+4. Run every command in "Checks to run", then
+   `uvx pre-commit run --files <changed files>` so the commit that follows
+   passes its hooks. If a hook changes files, review the fixes, then
+   re-run until it passes. Never skip a hook (AGENTS.md, Hooks). On
+   failure: fix if the cause is inside this task's scope; otherwise pause
+   and report.
 5. Self-review the diff against the plan:
    - anything changed outside the Files table?
    - anything in "Not in scope" touched?

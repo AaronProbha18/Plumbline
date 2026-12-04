@@ -1,0 +1,74 @@
+# Fast checks only. Tests, builds and anything needing a DB or network stay in CI.
+# Setup: uvx pre-commit install
+# Byte-sensitive files (fixtures compared byte for byte, eval corpus and golden sets)
+# are kept away from the hooks that rewrite files.
+default_install_hook_types: [pre-commit, commit-msg]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+        exclude: &byte_sensitive >-
+          (?x)^(
+              backend/tests/fixtures/|
+              datamodel/tests/fixtures/|
+              evals/.*/corpus/|
+              evals/corpus-src/|
+              evals/baselines/|
+              evals/connectors/.*/golden\.yaml$|
+              evals/judge/labelled\.yaml$|
+              \.env\.example$|
+              openspec/changes/archive/
+            )
+      - id: end-of-file-fixer
+        exclude: *byte_sensitive
+      # --fix=no: report only, so .gitattributes stays in charge of line endings.
+      - id: mixed-line-ending
+        args: [--fix=no]
+        exclude: *byte_sensitive
+      - id: check-merge-conflict
+      - id: check-yaml
+      # tsconfig*.json and launch.json are JSONC (// comments); malformed.json is invalid on purpose.
+      - id: check-json
+        exclude: ^(frontend/tsconfig.*\.json|\.claude/launch\.json|backend/tests/fixtures/quality/malformed\.json)$
+      - id: check-toml
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+
+  - repo: https://github.com/crate-ci/typos
+    rev: v1.53.0
+    hooks:
+      - id: typos
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: local
+    hooks:
+      # uv run uses the Ruff locked in backend/uv.lock, the one CI uses.
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --project backend ruff check --fix
+        language: system
+        files: ^backend/.*\.py$
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --project backend ruff format
+        language: system
+        files: ^backend/.*\.py$
+      # node form: the .bin shim fails under pre-commit on Windows.
+      - id: oxlint
+        name: oxlint
+        entry: node frontend/node_modules/oxlint/bin/oxlint
+        language: system
+        files: ^frontend/.*\.(js|jsx|ts|tsx|mjs|cjs)$
+      # Subject must read `type[(area)]: summary (#N)`.
+      - id: commit-msg
+        name: commit message
+        entry: uv run --no-project python scripts/check_commit_msg.py
+        language: system
+        stages: [commit-msg]
