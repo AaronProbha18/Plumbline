@@ -7,6 +7,7 @@
 ## 2. Literals
 
 - [x] 2.1 `core/vocab.py` with `FeedbackReason`; `DismissalReason` and `UnansweredReason` in unanswered's schemas; `FeedbackRequest`, `DismissRequest` and `UnansweredItem` use them. Switch the 1.1/1.2 assertions for these sets to `get_args(...)`. Byte test green; request schemas in the OpenAPI fixture unchanged.
+- [x] 2.1b One-definition test (added after verify found the "Shared request and response set" scenario uncovered): no `features/*/schemas.py` spells out `FeedbackReason` (only `core/vocab.py`) or a second `DismissalReason`; the four request/response fields name the shared alias in the AST. Shown failing once on a pasted copy.
 - [x] 2.2 `JobKind`, `JobState`, `EvalResult`, and the two system status `Literal`s; switch the remaining assertions to `get_args(...)`. Byte test green.
 - [x] 2.3 ADR 0005 anatomy section: "Sets shared across features live in `core`." `python scripts/check_links.py` passes.
 - [x] 2.4 Fixture regenerated in 2.1 and 2.2; diff checked to contain only these nine fields (`enum`/`const` on the response fields listed in the PR body). Both #109 snapshot tests stay green (if not, stop and ask). Full suite passes.
