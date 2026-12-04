@@ -80,7 +80,7 @@ The first run of the suite was a setup problem (Postgres down, `ollama` extra mi
 
 ## 4.1 Evidence run (M1)
 
-One PDF run on the M1, `qwen2.5:7b` judge, `llama3.1:8b` answering, `nomic-embed-text` embeddings, threshold 0.3, top_k 5, golden version `0fe95e6a5d59`, started 2026-12-04T13:11:25Z. Judge agreement: correctness 1.0, faithfulness 0.9. Result PASS. Latency p50 38 966 ms, p95 67 921 ms. The summary is `evals/baselines/pdf-table-rows/run1.summary.json` (to be committed from the M1; the branch head commit it records is to be confirmed from that file). The full report is not committed.
+One PDF run on the M1, `qwen2.5:7b` judge, `llama3.1:8b` answering, `nomic-embed-text` embeddings, threshold 0.3, top_k 5, golden version `0fe95e6a5d59`, started 2026-12-04T13:11:25Z. Judge agreement: correctness 1.0, faithfulness 0.9. Result PASS. Latency p50 38 966 ms, p95 67 921 ms. The summary is `evals/baselines/pdf-table-rows/run1.summary.json`: host macOS arm64 (Apple M1, 8 CPUs, Python 3.13.14), duration 2 163 s, exit code 0, judge validation passed, branch head commit `aee7337`. The full report is not committed.
 
 | Metric (PDF) | #26 run 1 | #26 run 2 | this run |
 | --- | --- | --- | --- |
@@ -141,3 +141,12 @@ Fix: the `_CONTROL` regex in `pdf.py` also matches `(cid:N)` and one following s
 Golden key facts on the fixed text: `30 / 30` (no MISS lines).
 
 Full backend suite (Postgres up, `uv sync --locked --extra ollama`, `uv run python -m pytest -q -rs`): **625 passed, 1 skipped**; the skip is `tests/test_models.py:67` (needs the configured Ollama models; the running Ollama container only had a different model). `ruff check` and `ruff format --check` clean.
+
+## Why the final code is not re-evaluated: the chain
+
+1. **The eval ran on commit `aee7337`** (`git_commit` in `run1.summary.json`; M1, `qwen2.5:7b`, threshold 0.3, top_k 5). That commit already has the pdfplumber connector (task 3.2).
+2. **The final code is `HEAD`** (`a9e158a`, task 3.3 on top of it).
+3. **The only code difference between them is task 3.3**: `git diff --stat aee7337..HEAD -- backend evals docs` shows two files, `backend/src/plumbline/connectors/builtin/pdf.py` (the regex also removes `(cid:N)` and one following space) and `backend/tests/test_pdf_connector.py` (the corpus-wide artefact test). Nothing under `evals/` (golden set, corpus, baselines other than this change's) and no dependency or lock file differs. The commits in between (`b34cab9`, `f8add76`) only touch `openspec/`.
+4. **The only text difference that regex makes on the corpus** is the 9-line diff in section 3.3: each changed line is the old line without its `(cid:127) ` prefix, checked by script. The golden key facts are 30/30 on the fixed text.
+
+So the evaluated text and the final text differ only by those 9 bullet prefixes. That bounds the risk; the next full baseline evaluates the final code as a side effect.

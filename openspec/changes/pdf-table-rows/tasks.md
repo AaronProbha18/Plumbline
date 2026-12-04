@@ -15,5 +15,5 @@
 
 ## 4. Eval and docs
 
-- [ ] 4.1 Evidence: one PDF run on the M1 with `qwen2.5:7b` (done; the second-run trigger does not apply because q21's failure is the predicted, explained outcome). Commit its summary as `evals/baselines/pdf-table-rows/run1.summary.json`; record in `verification.md` the settings, metrics, the absence of pass/fail flips against #26, and q21 under the eval-plan outcome rule. The final code (after 3.3) is not evaluated end to end; 3.3's text diff bounds the risk. No DOCX run unless shared code was touched.
+- [x] 4.1 Evidence: one PDF run on the M1 with `qwen2.5:7b` (done; the second-run trigger does not apply because q21's failure is the predicted, explained outcome). Commit its summary as `evals/baselines/pdf-table-rows/run1.summary.json`; record in `verification.md` the settings, metrics, the absence of pass/fail flips against #26, and q21 under the eval-plan outcome rule. The final code (after 3.3) is not evaluated end to end; 3.3's text diff bounds the risk. No DOCX run unless shared code was touched.
 - [x] 4.2 `docs/guides/connector-development-guide.md`: name pdfplumber as the PDF parser and note that table rows are kept on one line.
