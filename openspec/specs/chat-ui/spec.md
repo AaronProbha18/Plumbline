@@ -169,4 +169,3 @@ meeting 4.5:1 contrast in both themes.
 - **GIVEN** an assistant message that is still running or ended with an error
 - **WHEN** it is shown
 - **THEN** no feedback controls are shown for it
-

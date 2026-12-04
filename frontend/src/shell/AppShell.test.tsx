@@ -201,5 +201,3 @@ describe('AppShell chat header', () => {
     expect(html.indexOf('<header')).toBeLessThan(html.indexOf('>Documents</h1>'))
   })
 })
-
-
