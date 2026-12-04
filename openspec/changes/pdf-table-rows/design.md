@@ -21,9 +21,9 @@
 - **Alternatives**: A fresh pre-run (rejected: about an hour, and it repeats data we have). The CPU-host summaries (rejected: different host).
 - **Why**: Evals run on the M1 only. The committed per-question failure table already names the failing question.
 
-### Two post runs, no DOCX run, pass rule on q21
+### One post run (second only on a trigger), no DOCX run, pass rule on q21
 
-- **Choice**: Two PDF runs after the parser change, on the M1 with `qwen2.5:7b` (like #26). The pass rule is "q21 answered with a citation in both runs, and no other PDF question regresses", with failure lists compared question by question, because the table-text change moves chunk boundaries for every PDF with a table. No correctness-rise threshold: the only possible rise is 0.033, below the faithfulness noise (0.931 vs 0.897).
+- **Choice**: One PDF run after the parser change, on the M1 with `qwen2.5:7b`. A second run only if q21 is not answered with a citation, any other PDF question flips pass/fail against #26's runs, or faithfulness or abstention drops by more than #26's noise floor (0.034). One run is enough because the noise floor comes from #26's own pair of runs. The pass rule is "q21 answered with a citation, and no other PDF question regresses", with failure lists compared question by question, because the table-text change moves chunk boundaries for every PDF with a table. No correctness-rise threshold: the only possible rise is 0.033, below the faithfulness noise (0.931 vs 0.897).
 - **DOCX**: not run; the change touches only the PDF connector. If it touches shared code, add a DOCX run.
 - **If q21 still fails**: but the extracted `Frame sizes` row is on one line, record "parsing fix correct, remaining failure is the negation question". That is a useful result, not a failed change.
 - **Gap, outside this change**: the golden set has no other table questions, so no eval can show more. Adding table questions is its own issue.

@@ -34,13 +34,13 @@ The PDF connector SHALL produce one section per page with text, located as `p. N
 
 ### Requirement: PDF table question q21 is answered
 
-The change SHALL make the PDF eval answer q21 with a citation in both post-change runs, without regressing any other PDF question, faithfulness, abstention or hit-rate beyond the run-to-run noise.
+The change SHALL make the PDF eval answer q21 with a citation in the post-change run, without regressing any other PDF question, faithfulness, abstention or hit-rate beyond the run-to-run noise.
 
 #### Scenario: PDF eval
 
-- **GIVEN** the full PDF eval on the M1 with judge `qwen2.5:7b`, threshold 0.3, top-k 5, run twice
-- **WHEN** both runs finish
-- **THEN** q21 is answered with a citation in both runs, no question that passed in the baseline runs fails, and faithfulness, abstention and hit-rate are within the baseline spread, and `verification.md` compares the failing-question lists question by question
+- **GIVEN** the full PDF eval on the M1 with judge `qwen2.5:7b`, threshold 0.3, top-k 5, run once (a second time if the eval plan's trigger rule applies)
+- **WHEN** the run or runs finish
+- **THEN** q21 is answered with a citation, no question that passed in the baseline runs fails, and faithfulness, abstention and hit-rate are within the baseline spread, and `verification.md` compares the failing-question lists question by question
 
 #### Scenario: q21 still fails with the row fixed
 

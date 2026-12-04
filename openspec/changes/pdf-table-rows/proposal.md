@@ -9,7 +9,7 @@ pypdf flattens tables: a row's cells no longer sit together on one line. On the 
 - The PDF connector extracts page text with pdfplumber instead of pypdf, keeping each table row's cells together on one line in reading order.
 - Unchanged: one section per page, locator `p. N`, the title rule (PDF metadata `/Title`, else the filename stem), control characters removed, and `ParseError` for unreadable or text-less files.
 - `pypdf` is removed from `backend/pyproject.toml` if nothing else imports it; `pdfplumber` is added after a license check.
-- The baseline is #26's two committed PDF runs (`answer-generation-format/agf-run1`, `agf-run2`); no new pre-run. The change is judged by two post-change PDF runs on the same machine and judge.
+- The baseline is #26's two committed PDF runs (`answer-generation-format/agf-run1`, `agf-run2`); no new pre-run. The change is judged by one post-change PDF run on the same machine and judge, and a second only if the eval plan's trigger rule applies.
 - Docs: the connector guide names the PDF parser.
 
 ## Non-Goals
@@ -39,4 +39,4 @@ pypdf flattens tables: a row's cells no longer sit together on one line. On the 
 
 ## Impact
 
-`backend/src/plumbline/connectors/builtin/pdf.py`, `backend/pyproject.toml`, `backend/uv.lock`, `backend/tests/test_pdf_connector.py`; `evals/baselines/pdf-table-rows/` (two post-run summaries); `docs/guides/connector-development-guide.md`.
+`backend/src/plumbline/connectors/builtin/pdf.py`, `backend/pyproject.toml`, `backend/uv.lock`, `backend/tests/test_pdf_connector.py`; `evals/baselines/pdf-table-rows/` (post-run summary); `docs/guides/connector-development-guide.md`.

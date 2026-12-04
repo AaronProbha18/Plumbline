@@ -12,7 +12,11 @@ Applies: every PDF's section text changes, so chunk boundaries change for every 
 
 ## Runs
 
-**Post** (task 4.1): the PDF eval **twice** on the M1 with judge `qwen2.5:7b`, same settings as the baseline, matching #26's two runs. No DOCX run: the change touches only the PDF connector. If it turns out to touch shared code (chunking, for example), add one DOCX run, compared with #26's DOCX runs (`agf-run1/2`, M1), not the CPU-host baseline.
+**Post** (task 4.1): One PDF run on the M1 with `qwen2.5:7b`, same settings as the baseline. **Run a second time only if** any of these holds against #26's runs: (a) q21 is not answered with a citation; (b) any other PDF question changes between pass and fail; (c) faithfulness or abstention drops by more than #26's noise floor (0.034): faithfulness under 0.880 (baseline mean 0.914), abstention under 0.966 (baseline 1.0, so one missed unanswerable question counts).
+
+**Why one run is enough:** the noise floor comes from #26's own pair of runs (faithfulness 0.931 / 0.897, correctness 0.967 / 0.967, abstention and hit-rate 1.0 / 1.0), so the run-to-run variation is already measured and a second run is not needed to estimate it. A second run is only a check when the first one leaves a doubt.
+
+No DOCX run: the change touches only the PDF connector. If it turns out to touch shared code (chunking, for example), add one DOCX run, compared with #26's DOCX runs (`agf-run1/2`, M1), not the CPU-host baseline.
 
 ## Run-to-run variation
 
@@ -22,7 +26,7 @@ From the baseline pair: correctness 0.967 / 0.967 (spread 0.000), faithfulness 0
 
 | Metric | Baseline (agf-run1 / run2) | Target / Threshold |
 | --- | --- | --- |
-| PDF q21 | fails both runs | answered with a citation in both post runs |
+| PDF q21 | fails both runs | answered with a citation in the post run (and in the second run, if one is made) |
 | PDF other questions | pass in both | none that passed now fails; compared question by question, not by totals |
 | PDF correctness | 0.967 / 0.967 | not below 0.967 |
 | PDF faithfulness | 0.931 / 0.897 | not below 0.897 |
@@ -31,13 +35,13 @@ From the baseline pair: correctness 0.967 / 0.967 (spread 0.000), faithfulness 0
 
 ## Pass Rule
 
-Merge is blocked unless q21 is answered with a citation in both post runs and no other PDF question regresses (failure lists compared question by question) and the metrics above hold. A single-question effect (0.033) is smaller than the faithfulness noise, so no correctness-rise threshold is used.
+Merge is blocked unless q21 is answered with a citation, no other PDF question regresses (failure lists compared question by question) and the metrics above hold, in the run, and in the second run if the rule above triggers one. If a second run is triggered, no conclusion is drawn until it is done. A single-question effect (0.033) is smaller than the faithfulness noise, so no correctness-rise threshold is used.
 
-**Outcome if q21 still fails:** if q21 still abstains but the extracted text of `trail-ebike-manual` p. 1 shows the `Frame sizes` row with its cells on one line, record "the parsing fix is right; the remaining failure is the negation question (it is a "no" answer)". That is a useful result and not a failed change: the change then merges if nothing else regresses, and the negation failure goes to a separate follow-up.
+**Outcome if q21 still fails:** if q21 still abstains but the extracted text of `trail-ebike-manual` p. 1 shows the `Frame sizes` row with its cells on one line, record "the parsing fix is right; the remaining failure is the negation question (it is a "no" answer)". That is a useful result and not a failed change: a second run then confirms the result is stable. The change merges if nothing else regresses, and the negation failure goes to a separate follow-up.
 
 ## How to Run (M1 checklist)
 
-The two runs are only comparable with #26's if the setup matches it. Run both on the M1.
+The run is only comparable with #26's if the setup matches it. Run it on the M1.
 
 **Before you start**
 1. **Branch and dependencies:** check out `feat/80-pdf-table-rows`, then `uv sync --locked --extra ollama` in `backend/`. Check with `uv run python -c "import pdfplumber"`. Without the sync, the run quietly uses the old environment.
@@ -47,17 +51,18 @@ The two runs are only comparable with #26's if the setup matches it. Run both on
 5. **The machine:** plugged in, Low Power Mode off, heavy apps closed, nothing else using Ollama. Change no Ollama setting (such as how long it keeps models loaded) between #26's runs and these, since that alone moves latency.
 
 **Running**
-6. From `backend/`, PDF only, each run to its own report **outside the repo** (so run 2 does not overwrite run 1). Flags per `runner.py`: `--connectors`, `--report`, `--sample`, `--no-progress`; confirm with `uv run plumbline-eval --help`.
+6. From `backend/`, PDF only, each run to its own report **outside the repo** (a second run, if triggered, gets its own file). Flags per `runner.py`: `--connectors`, `--report`, `--sample`, `--no-progress`; confirm with `uv run plumbline-eval --help`.
 7. Keep the Mac awake with `caffeinate -i`.
-8. Run the two one after the other, never at the same time.
+8. If a second run is triggered, run it after the first, never at the same time.
 
 ```bash
 cd backend
 caffeinate -i uv run plumbline-eval --connectors pdf --report ~/plumbline-evals/pdf-run1.json
+# only if the second-run rule triggers:
 caffeinate -i uv run plumbline-eval --connectors pdf --report ~/plumbline-evals/pdf-run2.json
 ```
 
 **After each run**
 9. Check the summary (`<report>.summary.json`) first. It must show the branch's head commit, judge `qwen2.5:7b`, threshold 0.3, top_k 5 and judge validation passed. If any of those is off, the run does not count.
-10. Copy the two summaries to `evals/baselines/pdf-table-rows/` as `run1.summary.json` and `run2.summary.json` and commit them. Keep the full reports out of git; the q21 check and the question-by-question comparison need them, so hand them over.
+10. Copy the summary (summaries) to `evals/baselines/pdf-table-rows/` as `run1.summary.json` (and `run2.summary.json`) and commit. Keep the full reports out of git; the q21 check and the question-by-question comparison need them, so hand them over.
 11. This is an answer-quality change: under the one-a-day rule, do not merge it on the same day as another one.
