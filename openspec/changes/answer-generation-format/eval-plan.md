@@ -133,10 +133,14 @@ agreement 1.0 (correctness) and 0.9 (faithfulness) in both. Evidence:
 Reading:
 - Correctness rose 0.10 to 0.27 in both runs. Run-to-run spread is at most 0.034 (one question), so the gain is well outside the noise.
 - The retry did almost none of the work: 1 of 40 docx questions retried in each run (not rescued, still abstained), none on pdf. The lift comes from the answer-first prompt and temperature 0, not the retry. Retrieval is unchanged (hit-rate identical).
-- Docx abstention fell from 1.000 to 0.900 in both runs: one more unanswerable question was answered instead of refused. Still above the gate; worth watching, not blocking. The same docx question retried and abstained in both runs is a candidate cause (UNVERIFIED: needs the per-question reports).
-- p95 latency is not materially worse overall: docx 60.0 / 44.5 s and pdf 48.6 / 73.3 s against 61.0 / 58.0 s. Only pdf run 2 is above the baseline (+15 s), and the same configuration gave 48.6 s in run 1, so the swing is run noise, not the retry (pdf made no retries).
+- Docx abstention fell from 1.000 to 0.900 in both runs: one more unanswerable question was answered instead of refused. Still above the gate; worth watching, not blocking. Whether it is the same question in both runs, and whether it is the one that retried, is UNVERIFIED: it needs the per-question reports. If the answer-first prompt is the cause, the PR must say so.
+- p95 latency, as measured: docx 60.0 / 44.5 s and pdf 48.6 / 73.3 s (runs 1 / 2) against the baseline's 61.0 / 58.0 s. No retries happened on pdf, so the pdf difference is not retry cost. Two runs are too few to say more.
 
 ### Failure causes
 
 PENDING: needs the full reports `agf-run1.json` / `agf-run2.json` (gitignored, on the M1) for the per-question `support_rank`, `support_score` and `retried`. Run 1 has 1 pdf and 4 docx answerable misses; run 2 has 1 pdf and 3 docx.
 
+
+### Decision: keep the retry
+
+It ran on 1 of 40 docx questions per run and rescued nothing (0 of 2); with `llama3.1:8b` the prompt does the work. Kept as insurance for weaker models (e.g. the `qwen2.5:1.5b` dev model). Follow-up: measure `retry_rate` and `retry_rescue_rate` on a small model; if it still never rescues, remove it then.
