@@ -20,7 +20,7 @@ def test_chat_model_uses_env_string(monkeypatch):
     monkeypatch.setattr(
         models,
         "init_chat_model",
-        lambda s: seen.append(s) or FakeListChatModel(responses=["hi"]),
+        lambda s, **kw: seen.append(s) or FakeListChatModel(responses=["hi"]),
     )
 
     assert models.chat_model(Settings.from_env()).invoke("hello").content == "hi"
@@ -88,4 +88,23 @@ def test_base_url_is_forwarded_when_set(monkeypatch):
     models.embeddings(Settings.from_env())
 
     expected = {"base_url": "http://host.docker.internal:11434"}
-    assert seen == {"chat": expected, "emb": expected}
+    assert seen == {"chat": {**expected, "temperature": 0}, "emb": expected}
+
+
+def test_chat_model_temperature_is_zero_and_judge_has_no_override(monkeypatch):
+    monkeypatch.setenv("PLUMBLINE_LLM", "ollama:m")
+    monkeypatch.setenv("PLUMBLINE_JUDGE_LLM", "ollama:j")
+    monkeypatch.delenv("PLUMBLINE_MODEL_BASE_URL", raising=False)
+    seen = {}
+    real = models.init_chat_model
+    monkeypatch.setattr(
+        models,
+        "init_chat_model",
+        lambda s, **kw: seen.update({s: kw}) or real(s, **kw),
+    )
+
+    chat = models.chat_model(Settings.from_env())
+    models.judge_model(Settings.from_env())
+
+    assert chat.temperature == 0  # real ChatOllama: confirms the pass-through
+    assert seen["ollama:j"] == {}

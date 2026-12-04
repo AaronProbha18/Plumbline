@@ -113,6 +113,8 @@ def test_passing_run_writes_report_and_exits_0(evals_dir, tmp_path):
         "faithfulness",
         "abstention",
         "hit_rate",
+        "retry_rate",
+        "retry_rescue_rate",
     }
     assert pdf["result"] == "PASS" and len(pdf["questions"]) == 40
     assert len(pdf["golden_version"]) == 12
@@ -190,6 +192,8 @@ def test_summary_is_small_and_shareable(evals_dir, tmp_path):
         "faithfulness",
         "abstention",
         "hit_rate",
+        "retry_rate",
+        "retry_rescue_rate",
     }
     assert '"answer"' not in json.dumps(summary)  # no per-question text
     assert summary["duration_s"] >= 0

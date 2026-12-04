@@ -237,7 +237,10 @@ def run(
             name: {
                 "result": r["result"],
                 "failed": r["failed"],
-                "metrics": {k: round(v, 3) for k, v in r["metrics"].items()},
+                "metrics": {
+                    k: None if v is None else round(v, 3)
+                    for k, v in r["metrics"].items()
+                },
                 "latency_ms": r["latency_ms"],
                 "questions": len(r["questions"]),
                 "answerable_questions": sum(q["answerable"] for q in r["questions"]),
