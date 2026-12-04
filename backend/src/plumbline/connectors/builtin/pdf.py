@@ -5,7 +5,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import ClassVar
 
-from pypdf import PdfReader
+import pdfplumber
 
 from plumbline.connectors.contract import (
     CONTRACT_VERSION,
@@ -26,11 +26,11 @@ class PdfConnector:
 
     def parse(self, data: bytes, filename: str) -> ParsedDocument:
         try:
-            reader = PdfReader(BytesIO(data))
-            pages = [
-                _CONTROL.sub("", p.extract_text() or "").strip() for p in reader.pages
-            ]
-            title = (reader.metadata or {}).get("/Title")
+            with pdfplumber.open(BytesIO(data)) as pdf:
+                pages = [
+                    _CONTROL.sub("", p.extract_text() or "").strip() for p in pdf.pages
+                ]
+                title = (pdf.metadata or {}).get("Title")
         except Exception as exc:  # any malformed upload is a ParseError, never a 500
             raise ParseError("unreadable PDF") from exc
         sections = [

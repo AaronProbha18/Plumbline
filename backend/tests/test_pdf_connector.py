@@ -26,6 +26,44 @@ def test_page_locators():
     assert doc.title == "Lumen Ridge Trail E-Bike Owner Manual"
 
 
+# The definition of "table row kept together": each row's cells share one line.
+TABLE_ROWS = [
+    ("trail-ebike-manual", "p. 1", ("Frame sizes", "S, M, L")),
+    ("trail-ebike-manual", "p. 1", ("Motor", "250 W rear hub motor")),
+    (
+        "trail-ebike-manual",
+        "p. 2",
+        (
+            "E01",
+            "Motor overheated",
+            "Stop riding and let the motor cool for 15 minutes",
+        ),
+    ),
+    (
+        "trail-ebike-manual",
+        "p. 2",
+        ("E04", "Battery not detected", "Remove and reinsert the battery"),
+    ),
+    (
+        "meeting-notes-2026-q3",
+        "p. 2",
+        (
+            "Head of People Operations",
+            "Draft the hiring plan for the new store",
+            "31 August 2026",
+        ),
+    ),
+]
+
+
+@pytest.mark.parametrize(("pdf", "locator", "cells"), TABLE_ROWS)
+def test_table_row_cells_on_one_line(pdf, locator, cells):
+    doc = PdfConnector().parse((CORPUS / f"{pdf}.pdf").read_bytes(), f"{pdf}.pdf")
+    text = next(s.text for s in doc.sections if s.locator == locator)
+
+    assert any(all(c in line for c in cells) for line in text.splitlines())
+
+
 def test_no_text_pdf_is_parse_error():
     writer = PdfWriter()
     writer.add_blank_page(width=200, height=200)
