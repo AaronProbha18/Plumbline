@@ -19,13 +19,15 @@ class QuestionScore:
     hit: bool | None  # answerable only
     answer: str = ""
     citations: list[dict] = field(default_factory=list)
+    support_rank: int | None = None  # 1-based; None = not retrieved / unanswerable
+    support_score: float | None = None
 
 
 def score_question(
     item: GoldenItem, result: dict, judge_llm, doc_stems: dict[str, str]
 ):
     abstained = result["abstained"]
-    correct = faithful = hit = None
+    correct = faithful = hit = support_rank = support_score = None
     if not abstained:
         sources = [c["text"] for c in result["citations"]]
         faithful = judge_faithfulness(
@@ -36,10 +38,11 @@ def score_question(
             judge_llm, item.question, item.reference_answer, result["answer"]
         )
         wanted = {(s.document, s.locator) for s in item.supporting}
-        hit = any(
-            (doc_stems.get(c.document_id), c.locator) in wanted
-            for c in result.get("chunks", [])
-        )
+        for rank, c in enumerate(result.get("chunks", []), 1):
+            if (doc_stems.get(c.document_id), c.locator) in wanted:
+                support_rank, support_score = rank, c.score
+                break
+        hit = support_rank is not None
     return QuestionScore(
         item.id,
         item.answerable,
@@ -49,6 +52,8 @@ def score_question(
         hit,
         result["answer"],
         result["citations"],
+        support_rank,
+        support_score,
     )
 
 

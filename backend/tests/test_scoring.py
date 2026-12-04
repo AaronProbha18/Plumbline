@@ -148,3 +148,28 @@ def test_empty_denominators_fail_closed():
 
     assert metrics["faithfulness"] == 0.0
     assert "faithfulness" in gate(metrics)
+
+
+def test_support_rank_and_score_of_first_matching_chunk():
+    chunks = [_chunk("p. 9"), _chunk("p. 1"), _chunk("p. 1")]
+    chunks[1] = RetrievedChunk(1, "doc_R", "Returns Policy", "p. 1", "t", 0.61)
+
+    s = score_question(
+        ANSWERABLE, _answered(chunks), ScriptedJudge("YES", "YES"), STEMS
+    )
+
+    assert (s.support_rank, s.support_score) == (2, 0.61)
+
+
+def test_support_not_retrieved_is_null():
+    s = score_question(
+        ANSWERABLE, _answered([_chunk("p. 3")]), ScriptedJudge("YES", "YES"), STEMS
+    )
+
+    assert (s.support_rank, s.support_score) == (None, None)
+
+
+def test_support_unanswerable_is_null():
+    s = score_question(UNANSWERABLE, ABSTAINED, ScriptedJudge(), STEMS)
+
+    assert (s.support_rank, s.support_score) == (None, None)

@@ -6,7 +6,7 @@
 
 ## 2. Eval report
 
-- [ ] 2.1 `support_rank` and `support_score` in `QuestionScore` and `score_question` (first retrieved chunk matching a golden `(document, locator)`, 1-based; null when not retrieved or unanswerable); written per question in the full report, with the summary unchanged (so `GET /quality`, which reads only the summary, and #109's byte cases and OpenAPI fixture do not change; no API JSON body changes). Test: retrieved at position 2 -> rank 2 and its score; not retrieved -> null/null; unanswerable -> null/null.
+- [x] 2.1 `support_rank` and `support_score` in `QuestionScore` and `score_question` (first retrieved chunk matching a golden `(document, locator)`, 1-based; null when not retrieved or unanswerable); written per question in the full report, with the summary unchanged (so `GET /quality`, which reads only the summary, and #109's byte cases and OpenAPI fixture do not change; no API JSON body changes). Test: retrieved at position 2 -> rank 2 and its score; not retrieved -> null/null; unanswerable -> null/null.
 
 ## 3. Eval and docs
 
