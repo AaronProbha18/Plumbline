@@ -17,4 +17,4 @@
 ## 4. Docs and evidence
 
 - [x] 4.1 `docs/architecture/overview.md` (the job, the endpoint, the two tables) and the `background-jobs` spec's job list. Privacy sentence: on #136's privacy page if it has landed, otherwise as a comment on #136 for its page. `python scripts/check_links.py` passes.
-- [ ] 4.2 One real run on the M1 per `eval-plan.md`; record `{documents, generated, kept}` and the share per sample document in `verification.md`.
+- [ ] 4.2 One real run on the Windows development laptop per `eval-plan.md`, with chat model `ollama:qwen2.5:1.5b`, embeddings `ollama:nomic-embed-text` and Postgres up. Record in `verification.md`: the job's result `{documents, generated, kept}`; the actual `GET /starter-questions` response for all documents and for one collection; and a few kept questions, quoted. A 1.5B model is a pessimistic test: if its questions pass the check, the reference model's will too. A low kept share is reported as a lower bound for this model, not as the feature failing; #147's manual check with the reference model shows the real picture.
