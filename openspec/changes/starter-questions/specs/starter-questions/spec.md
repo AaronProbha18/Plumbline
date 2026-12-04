@@ -30,7 +30,7 @@ After an ingest that creates a document, the system SHALL queue a `starter_quest
 
 ### Requirement: Each question is checked before it is stored
 
-A question SHALL be dropped if its passage tag is not one of the passage numbers sent or it repeats a passage word for word. Otherwise it SHALL be stored only if retrieval over all documents scores its top result at or above `PLUMBLINE_ABSTAIN_THRESHOLD` and returns the passage it was written from. The check SHALL make no model call.
+A question SHALL be dropped if its passage tag is not one of the passage numbers sent, it repeats a passage word for word, or it repeats an earlier question of the same reply (compared case-insensitively, ignoring extra whitespace; the first is kept). Otherwise it SHALL be stored only if retrieval over all documents scores its top result at or above `PLUMBLINE_ABSTAIN_THRESHOLD` and returns the passage it was written from. The check SHALL make no model call.
 
 #### Scenario: Untrusted passage tag
 

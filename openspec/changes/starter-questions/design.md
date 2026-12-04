@@ -15,7 +15,7 @@
 
 ### One call per document, numbered passages
 
-Up to 4 passages: ordinal 0, then evenly spaced (`round(i * n / 4)` for i = 1..3, deduplicated). The prompt numbers them `[1]..[k]` and asks for up to 3 questions, one per line, each ending with its passage tag, using the document's own terms, each answerable from that one passage. The parser is a pure function:
+Up to 4 passages: ordinal 0, then evenly spaced (`i * n // 4` for i = 1..3, deduplicated). The prompt numbers them `[1]..[k]` and asks for up to 3 questions, one per line, each ending with its passage tag, using the document's own terms, each answerable from that one passage. The parser is a pure function:
 
 ```python
 def parse_questions(reply: str, passages: list[str]) -> list[tuple[int, str]]:
