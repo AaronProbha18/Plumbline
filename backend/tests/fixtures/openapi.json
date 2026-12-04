@@ -620,7 +620,10 @@
             "type": "string"
           },
           "kind": {
-            "const": "recheck_all",
+            "enum": [
+              "recheck_all",
+              "starter_questions"
+            ],
             "title": "Kind",
             "type": "string"
           },

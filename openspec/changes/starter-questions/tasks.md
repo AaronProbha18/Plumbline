@@ -1,6 +1,6 @@
 ## 1. Data
 
-- [ ] 1.1 Alembic 0009: `starter_questions` (`document_id` and `chunk_id` FKs `ON DELETE CASCADE`, `question` with a length CHECK, `created_at`) and `starter_question_runs` (`document_id` PK, FK `ON DELETE CASCADE`, `processed_at`, `generated`, `kept`); `jobs_kind_check` gains `starter_questions`. Same task: the two new YAML tables (with the cascading FKs) and `jobs.yaml` in `datamodel/models/plumbline/domains/rag/tables/` (ADR 0004), and `JobKind` in `features/jobs/schemas.py`. Tests: migration up and down; #131's drift test passes with the new kind; deleting a document through SQL (`DELETE FROM documents`, no application code) leaves no rows in either `starter_questions` or `starter_question_runs`.
+- [x] 1.1 Alembic 0009: `starter_questions` (`document_id` and `chunk_id` FKs `ON DELETE CASCADE`, `question` with a length CHECK, `created_at`) and `starter_question_runs` (`document_id` PK, FK `ON DELETE CASCADE`, `processed_at`, `generated`, `kept`); `jobs_kind_check` gains `starter_questions`. Same task: the two new YAML tables (with the cascading FKs) and `jobs.yaml` in `datamodel/models/plumbline/domains/rag/tables/` (ADR 0004), and `JobKind` in `features/jobs/schemas.py`. Tests: migration up and down; #131's drift test passes with the new kind; deleting a document through SQL (`DELETE FROM documents`, no application code) leaves no rows in either `starter_questions` or `starter_question_runs`.
 
 ## 2. Writing questions
 

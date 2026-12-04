@@ -1,0 +1,10 @@
+table: starter_question_runs
+domain: rag
+status: published
+system_columns: []
+description: One row per document the starter-questions job has processed, so a document is never sent to the model twice. A document whose processing failed has no row and is retried.
+columns:
+  - {name: document_id, type: bigint, unique: true, references: documents.id, on_delete: cascade, description: "The processed document; deleting it removes the row."}
+  - {name: processed_at, type: timestamptz, default: "now()", description: "When the document was processed."}
+  - {name: generated, type: int, description: "Questions the model wrote that passed parsing."}
+  - {name: kept, type: int, description: "Questions that also passed the retrieval check and were stored. Zero is a valid result."}
