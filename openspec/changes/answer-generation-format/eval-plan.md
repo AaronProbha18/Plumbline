@@ -161,4 +161,4 @@ Answerable questions not answered correctly, from the full reports (baseline: th
 
 ### Decision: keep the retry
 
-It ran on 1 of 40 docx questions per run and rescued nothing (0 of 2); with `llama3.1:8b` the prompt does the work. Kept as insurance for weaker models (e.g. the `qwen2.5:1.5b` dev model). Follow-up: measure `retry_rate` and `retry_rescue_rate` on a small model; if it still never rescues, remove it then.
+It ran on 1 of 40 docx questions per run: `q40`, unanswerable, which abstained correctly after the retry (a good outcome that `retry_rescue_rate`, counting only "retried, then answered", scores as 0). With `llama3.1:8b` the prompt does the work. Kept as insurance for weaker models (e.g. the `qwen2.5:1.5b` dev model). Follow-up: measure `retry_rate` and `retry_rescue_rate` on a small model; record whether each retried question ended correctly, not only whether it was answered (#142); remove the retry only if it never changes an outcome.
