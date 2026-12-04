@@ -7,4 +7,4 @@
 
 ## 2. Tests and docs
 
-- [ ] 2.1 `tests/test_response_bytes.py` docstring: drop "a string the service already formatted keeps its `+00:00`"; every timestamp is written with `Z`. Backend guide "Timestamps" note: remove `IsoDatetime`; every timestamp is a `datetime` field, written as UTC `Z`. Full suite and `python scripts/check_links.py` pass.
+- [x] 2.1 `tests/test_response_bytes.py` docstring: drop "a string the service already formatted keeps its `+00:00`"; every timestamp is written with `Z`. Backend guide "Timestamps" note: remove `IsoDatetime`; every timestamp is a `datetime` field, written as UTC `Z`. Full suite and `python scripts/check_links.py` pass.
