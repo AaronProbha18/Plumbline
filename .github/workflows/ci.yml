@@ -81,6 +81,7 @@ jobs:
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
       - run: uvx pre-commit run --all-files --show-diff-on-failure
       - run: python3 scripts/test_check_commit_msg.py
+      - run: node --test ".claude/hooks/*.test.mjs"
 
   openspec:
     runs-on: ubuntu-latest

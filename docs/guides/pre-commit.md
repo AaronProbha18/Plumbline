@@ -57,6 +57,6 @@ uvx pre-commit run --files <the files you changed>
 
 ## Skipping a hook
 
-Don't. If a hook is wrong, fix `.pre-commit-config.yaml` in its own commit.
+If a hook is wrong, fix `.pre-commit-config.yaml` in its own commit instead of skipping it.
 CI runs `pre-commit run --all-files` as a required check, so a skipped hook
 fails there instead.
