@@ -19,7 +19,7 @@ def _options(settings: Settings) -> dict:
 
 
 def chat_model(settings: Settings):
-    # Temperature 0 removes chat-side run-to-run variation (answer-generation-format).
+    # Temperature 0: no chat-side run-to-run variation.
     return init_chat_model(
         _require("PLUMBLINE_LLM", settings.llm), temperature=0, **_options(settings)
     )

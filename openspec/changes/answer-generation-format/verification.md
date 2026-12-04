@@ -15,6 +15,8 @@ Run this session on branch `feat/26-answer-generation-format` at `0d21792`, Post
 | `mkdocs build --strict` | built in 1.84 s, no errors |
 | Drift check | N/A: no `db-change` label, no Alembic revision, no database change |
 
+The new `ChatOllama` test has its dependency in CI: the backend job in `ci.yml` runs `uv sync --locked --extra ollama`.
+
 Not run: no typechecker is listed in AGENTS.md for the backend. The eval was not re-run this session (see Eval Results).
 
 ## Scenario Coverage

@@ -67,9 +67,9 @@ citation" (Q1a); the final eval runs twice to measure variation (Q2a).
 
 - **Choice**: `models.chat_model()` calls
   `init_chat_model(..., temperature=0)`. `judge_model()` is unchanged.
-- **UNVERIFIED** - confirm that `init_chat_model` forwards `temperature`
-  to `ChatOllama`, by building the model in a test and asserting
-  `.temperature == 0`.
+- **Verified** by `test_models.py`: `init_chat_model` forwards
+  `temperature` to `ChatOllama` (the test builds the model and asserts
+  `.temperature == 0`).
 - **Why**: the acceptance criteria; it removes chat-side variation. Judge
   variation remains, which is what the second eval run measures.
 
@@ -81,7 +81,8 @@ citation" (Q1a); the final eval runs twice to measure variation (Q2a).
   matching a golden `(document, locator)`) and `support_score` (that
   chunk's similarity), or `None`/`None` when it wasn't retrieved. Both
   appear per question in the full report. The `.summary.json` is
-  unchanged.
+  unchanged by this decision; task 2.2 later added `retried` per question
+  and `retry_rate` / `retry_rescue_rate` to the summary's metrics.
 - **Why**: splits failures into retrieval and generation causes.
 
 ## Interfaces
