@@ -21,8 +21,6 @@ evaluation set.
 
 https://github.com/user-attachments/assets/dff6077b-1fc1-48f3-bed0-e9558695d972
 
-*20-second launch video, made with [/brag-slim](https://github.com/latent-spaces/brag). The question, answer and document name in it are fictional.*
-
 **Status:** pre-alpha. PDF and Word (DOCX) documents, local models via
 Ollama or any provider LangChain supports.
 
