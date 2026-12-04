@@ -3,9 +3,8 @@
 Before response models, a route annotated `-> dict` (or `list[dict]`) returned the
 service's dict and FastAPI serialized it with Pydantic, so `render` does the same.
 Each case compares it with the response `content`: same keys, same order, same
-number types (`1` stays `1`), same timestamp text (a UTC datetime is written with
-`Z`, a string the service already formatted keeps its `+00:00`), same `null`s and
-absent keys. A response model drops a key it does not declare without a word, so
+number types (`1` stays `1`), same timestamp text (every timestamp is written with
+`Z`), same `null`s and absent keys. A response model drops a key it does not declare without a word, so
 this is the test that notices. Each case covers one shape variant of a route.
 
 Exempt, no JSON body: the 8 routes that return 204 and the SSE `POST /chat`.

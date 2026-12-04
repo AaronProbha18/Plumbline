@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -42,6 +43,22 @@ def test_measured_has_summary_fields_only(get):
         "chunk_id",
     ):
         assert leak not in text
+
+
+def test_run_at_is_utc_with_z(get):
+    _, text = get("both_pass")
+    assert '"run_at":"2026-11-25T09:00:00Z"' in text
+
+
+def test_unparsable_started_at_is_sent_as_stored(tmp_path, monkeypatch):
+    summary = json.loads((FIX / "both_pass.json").read_text())
+    summary["started_at"] = "yesterday"
+    (tmp_path / "odd.json").write_text(json.dumps(summary))
+    monkeypatch.setenv("PLUMBLINE_EVAL_SUMMARY", str(tmp_path / "odd.json"))
+
+    r = TestClient(app).get("/quality")
+
+    assert r.status_code == 200 and r.json()["run_at"] == "yesterday"
 
 
 def test_docx_fails_faithfulness(get):
