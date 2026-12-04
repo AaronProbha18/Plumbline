@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Callable
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
@@ -30,6 +30,15 @@ Sources:
 
 Question: {question}"""
 
+RETRY_NO_TEXT = (
+    "Your reply had no answer text. Write the answer sentence first, "
+    "then its source ids in square brackets, e.g. The office opens at 9am [c1]."
+)
+RETRY_NO_CITATION = (
+    "Your reply cited no source. Answer using ONLY the sources and end each claim "
+    "with its source id in square brackets, e.g. [c1]."
+)
+
 Retriever = Callable[[str, int], list[RetrievedChunk]]
 
 
@@ -39,6 +48,26 @@ class State(TypedDict, total=False):
     answer: str
     citations: list[dict]
     abstained: bool
+
+
+def _cited(reply: str, n_chunks: int) -> list[int]:
+    cited = []
+    for n in re.findall(r"\[c(\d+)\]", reply):
+        i = int(n)
+        if 1 <= i <= n_chunks and i not in cited:
+            cited.append(i)
+    return cited
+
+
+def _classify(
+    reply: str, n_chunks: int
+) -> Literal["abstain", "retry_no_text", "retry_no_citation", "answer"]:
+    if NOT_IN_SOURCES in reply:
+        return "abstain"
+    # Dropping every bracketed token leaves nothing: the reply was citations only.
+    if not any(ch.isalnum() for ch in re.sub(r"\[[^\]]*\]", "", reply)):
+        return "retry_no_text"
+    return "answer" if _cited(reply, n_chunks) else "retry_no_citation"
 
 
 def _abstain(_: State) -> State:
@@ -64,16 +93,19 @@ def build_graph(
         prompt = PROMPT.format(
             sentinel=NOT_IN_SOURCES, sources=sources, question=state["question"]
         )
-        answer = llm.invoke(prompt).content.strip()
-
-        cited = []
-        for n in re.findall(r"\[c(\d+)\]", answer):
-            i = int(n)
-            if 1 <= i <= len(chunks) and i not in cited:
-                cited.append(i)
-        # An answer that says it cannot answer, or cites nothing, cannot be trusted.
-        if NOT_IN_SOURCES in answer or not cited:
+        reply = llm.invoke(prompt).content.strip()
+        verdict = _classify(reply, len(chunks))
+        if verdict.startswith("retry"):
+            # One corrective retry; the instruction goes to the model only.
+            fix = RETRY_NO_TEXT if verdict == "retry_no_text" else RETRY_NO_CITATION
+            reply = llm.invoke(
+                [("human", prompt), ("ai", reply), ("human", fix)]
+            ).content.strip()
+            verdict = _classify(reply, len(chunks))
+        if verdict != "answer":
             return _abstain(state)
+        answer = reply
+        cited = _cited(answer, len(chunks))
         citations = [
             {
                 "id": f"c{i}",

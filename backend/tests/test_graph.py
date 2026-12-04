@@ -1,6 +1,6 @@
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
-from plumbline.graph import ABSTAIN_MESSAGE, build_graph
+from plumbline.graph import ABSTAIN_MESSAGE, _classify, build_graph
 from plumbline.retrieval import RetrievedChunk
 
 
@@ -16,8 +16,8 @@ def _chunk(i: int, score: float) -> RetrievedChunk:
 
 
 class RecordingLLM:
-    def __init__(self, reply: str):
-        self.model = FakeListChatModel(responses=[reply])
+    def __init__(self, *replies: str):
+        self.model = FakeListChatModel(responses=list(replies))
         self.prompts: list[str] = []
 
     def invoke(self, prompt):
@@ -26,7 +26,7 @@ class RecordingLLM:
 
 
 def _run(chunks, reply="unused", threshold=0.3):
-    llm = RecordingLLM(reply)
+    llm = RecordingLLM(*([reply] if isinstance(reply, str) else reply))
     graph = build_graph(lambda q, k: chunks[:k], llm, threshold=threshold)
     return graph.invoke({"question": "What is the refund window?"}), llm
 
@@ -100,3 +100,48 @@ def test_prompt_asks_answer_first_with_worked_example():
     (prompt,) = llm.prompts
     assert "answer sentence first" in prompt
     assert "Answer: The office opens at 9am [c1]." in prompt
+
+
+def test_citation_only_is_retried_then_answered():
+    result, llm = _run([_chunk(1, 0.9)], ["[c1]", "Refunds take 14 days [c1]."])
+
+    assert not result["abstained"]
+    assert result["answer"] == "Refunds take 14 days [c1]."
+    assert [c["id"] for c in result["citations"]] == ["c1"]
+    assert len(llm.prompts) == 2
+    assert "no answer text" in str(llm.prompts[1])
+
+
+def test_citation_only_twice_abstains_after_two_calls():
+    result, llm = _run([_chunk(1, 0.9)], ["[c1]", "[c1]"])
+
+    assert result["abstained"] and result["citations"] == []
+    assert result["answer"] == ABSTAIN_MESSAGE
+    assert len(llm.prompts) == 2
+
+
+def test_text_without_valid_citation_is_retried_then_answered():
+    result, llm = _run([_chunk(1, 0.9)], ["Probably 30 days.", "30 days [c1]."])
+
+    assert not result["abstained"] and result["answer"] == "30 days [c1]."
+    assert len(llm.prompts) == 2
+    assert "cited no source" in str(llm.prompts[1])
+
+
+def test_text_without_valid_citation_twice_abstains():
+    result, llm = _run([_chunk(1, 0.9)], ["Probably 30 days.", "Maybe 14 [c9]."])
+
+    assert result["abstained"] and len(llm.prompts) == 2
+
+
+def test_not_in_sources_is_not_retried():
+    result, llm = _run([_chunk(1, 0.9)], ["NOT_IN_SOURCES", "x [c1]"])
+
+    assert result["abstained"] and len(llm.prompts) == 1
+
+
+def test_out_of_range_marker_plus_valid_is_citation_only():
+    assert _classify("[40] [c1]", 1) == "retry_no_text"
+    assert _classify("", 1) == "retry_no_text"
+    assert _classify("[40] 14 days", 1) == "retry_no_citation"
+    assert _classify("14 days [c1]", 1) == "answer"
