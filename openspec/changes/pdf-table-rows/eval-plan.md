@@ -35,9 +35,29 @@ Merge is blocked unless q21 is answered with a citation in both post runs and no
 
 **Outcome if q21 still fails:** if q21 still abstains but the extracted text of `trail-ebike-manual` p. 1 shows the `Frame sizes` row with its cells on one line, record "the parsing fix is right; the remaining failure is the negation question (it is a "no" answer)". That is a useful result and not a failed change: the change then merges if nothing else regresses, and the negation failure goes to a separate follow-up.
 
-## How to Run
+## How to Run (M1 checklist)
+
+The two runs are only comparable with #26's if the setup matches it. Run both on the M1.
+
+**Before you start**
+1. **Branch and dependencies:** check out `feat/80-pdf-table-rows`, then `uv sync --locked --extra ollama` in `backend/`. Check with `uv run python -c "import pdfplumber"`. Without the sync, the run quietly uses the old environment.
+2. **Same models as #26:** `ollama list` shows `llama3.1:8b`, `nomic-embed-text` and `qwen2.5:7b`. Do not pull newer versions of those tags first: a re-pulled tag can be a different model. Compare with the model IDs in `agf-run1.summary.json` (`models`).
+3. **Settings** (`.env`) as in #26: `PLUMBLINE_LLM=ollama:llama3.1:8b`, `PLUMBLINE_EMBEDDINGS=ollama:nomic-embed-text`, `PLUMBLINE_JUDGE_LLM=ollama:qwen2.5:7b`, `PLUMBLINE_ABSTAIN_THRESHOLD=0.3`, `PLUMBLINE_EMBEDDING_DIM=768`, `PLUMBLINE_MODEL_BASE_URL=http://localhost:11434` (Ollama runs natively on the Mac for the GPU, not `host.docker.internal`).
+4. **Postgres up:** `docker compose up -d db`. The runner makes and drops its own temporary database.
+5. **The machine:** plugged in, Low Power Mode off, heavy apps closed, nothing else using Ollama. Change no Ollama setting (such as how long it keeps models loaded) between #26's runs and these, since that alone moves latency.
+
+**Running**
+6. From `backend/`, PDF only, each run to its own report **outside the repo** (so run 2 does not overwrite run 1). Flags per `runner.py`: `--connectors`, `--report`, `--sample`, `--no-progress`; confirm with `uv run plumbline-eval --help`.
+7. Keep the Mac awake with `caffeinate -i`.
+8. Run the two one after the other, never at the same time.
 
 ```bash
 cd backend
-uv run plumbline-eval --connectors pdf   # twice, on the M1, PLUMBLINE_JUDGE_LLM=ollama:qwen2.5:7b
+caffeinate -i uv run plumbline-eval --connectors pdf --report ~/plumbline-evals/pdf-run1.json
+caffeinate -i uv run plumbline-eval --connectors pdf --report ~/plumbline-evals/pdf-run2.json
 ```
+
+**After each run**
+9. Check the summary (`<report>.summary.json`) first. It must show the branch's head commit, judge `qwen2.5:7b`, threshold 0.3, top_k 5 and judge validation passed. If any of those is off, the run does not count.
+10. Copy the two summaries to `evals/baselines/pdf-table-rows/` as `run1.summary.json` and `run2.summary.json` and commit them. Keep the full reports out of git; the q21 check and the question-by-question comparison need them, so hand them over.
+11. This is an answer-quality change: under the one-a-day rule, do not merge it on the same day as another one.
