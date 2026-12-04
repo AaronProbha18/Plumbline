@@ -1,6 +1,6 @@
-from pydantic import BaseModel
+from datetime import datetime
 
-from plumbline.core.types import IsoDatetime
+from pydantic import BaseModel
 
 
 class RenameRequest(BaseModel):
@@ -15,7 +15,7 @@ class ScopeCollection(BaseModel):
 class ConversationSummaryResponse(BaseModel):
     conversation_id: str
     title: str
-    updated_at: IsoDatetime  # the service already formats it with `.isoformat()`
+    updated_at: datetime
 
 
 class TurnCitation(BaseModel):

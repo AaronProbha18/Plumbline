@@ -168,8 +168,9 @@ def run(
     progress=None,
 ) -> int:
     started = datetime.now(UTC)
+    started_at = started.isoformat().replace("+00:00", "Z")
     summary = {
-        "started_at": started.isoformat(),
+        "started_at": started_at,
         "git_commit": _git_commit(),
         "host": {
             "platform": platform.platform(),
@@ -216,7 +217,7 @@ def run(
         for name, c in connectors.items()
     }
     report = {
-        "started_at": started.isoformat(),
+        "started_at": started_at,
         "models": model_ids,
         "threshold": threshold,
         "top_k": top_k,

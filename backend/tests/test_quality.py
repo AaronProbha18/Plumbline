@@ -16,7 +16,7 @@ def load(name, running=RUNNING):
 def test_both_pass():
     q = load("both_pass")
     assert q["state"] == "measured" and q["result"] == "PASS"
-    assert q["run_at"] == "2026-11-25T09:00:00+00:00"
+    assert q["run_at"] == "2026-11-25T09:00:00Z"
     assert q["models"] == {
         "chat": "fake:chat",
         "embeddings": "fake:embed",

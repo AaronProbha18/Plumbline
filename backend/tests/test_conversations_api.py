@@ -1,3 +1,5 @@
+import re
+
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
@@ -68,6 +70,14 @@ def test_list_is_empty_then_newest_first(client, db):
 
     assert [c["conversation_id"] for c in listed] == [newer, older]
     assert set(listed[0]) == {"conversation_id", "title", "updated_at"}
+
+
+def test_updated_at_is_utc_with_z(client, db):
+    _ask(db)
+
+    updated_at = client.get("/conversations").json()[0]["updated_at"]
+
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z", updated_at)
 
 
 def test_get_returns_the_turns(client, db):

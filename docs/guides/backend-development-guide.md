@@ -216,18 +216,23 @@ that return 204 and the `/chat` stream have no JSON body and are exempt. The
   A key that is always there but may be `null` is `T | None` with no default.
 - **Numbers.** `int | float` where a value may be either (a bare `float` turns
   `1` into `1.0`); `int` for counts.
-- **Timestamps.** A raw `datetime` field is `datetime`: Pydantic writes a UTC
-  value with `Z`, which is what these routes sent before this change. A field the service
-  already formats with `.isoformat()` is `IsoDatetime` (`core/types.py`): it
-  keeps `+00:00` and the `date-time` format in the schema. Swapping one for the
-  other changes the text on the wire.
+- **Timestamps.** Every timestamp is a `datetime` field: Pydantic writes a UTC
+  value with `Z`. Do not format one with `.isoformat()` in a service; that
+  writes `+00:00`.
 - **A model drops a key it does not declare, silently.** When a service adds a
   key, add it to the model too.
+- **A closed set is a `Literal`, defined once.** A field whose values are a
+  fixed set (a state, a result, a reason) is typed with that set, so OpenAPI lists
+  its values. The set lives in its feature's `schemas.py`, or in `core/vocab.py`
+  when more than one feature uses it. Never copy it, and never leave the field a
+  bare `str`. A set closed by a database CHECK equals that CHECK, and a set closed
+  in code contains every value its producer returns.
 
 *Enforced by* `tests/test_response_bytes.py` (each route's body equals what the
 service's dict serializes to, for every shape variant), and by
 `tests/test_openapi_contract.py` (every JSON success response names a model;
-paths, parameters and status codes are unchanged).
+paths, parameters and status codes are unchanged), and for closed sets by
+`tests/test_closed_sets.py` (CHECK and producer values, one definition).
 
 ## 3. Errors
 

@@ -81,4 +81,3 @@ describe('trySamples', () => {
     expect(await trySamples()).toBe(FAILURE)
   })
 })
-

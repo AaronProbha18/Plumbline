@@ -1,4 +1,6 @@
-from plumbline.features.quality.service import list_connectors
+import pytest
+
+from plumbline.features.quality.service import _utc_z, list_connectors
 
 
 def _fake(name, module, extensions=(".x",)):
@@ -34,3 +36,22 @@ def test_builtin_is_a_whole_segment_match():
     }
 
     assert out == {"in": True, "extra": False, "ext": False}
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("2026-01-01T09:00:00+00:00", "2026-01-01T09:00:00Z"),
+        ("2026-01-01T09:00:00Z", "2026-01-01T09:00:00Z"),
+        ("2026-01-01T09:00:00.123+00:00", "2026-01-01T09:00:00.123Z"),
+        ("2026-01-01T09:00:00.123456+00:00", "2026-01-01T09:00:00.123456Z"),
+        ("2026-01-01T09:00:00.000000+00:00", "2026-01-01T09:00:00.000000Z"),
+        ("2026-01-01T09:00:00-00:00", "2026-01-01T09:00:00Z"),
+        ("2026-01-01T09:00:00+05:30", "2026-01-01T03:30:00Z"),
+        ("2026-01-01T09:00:00.25+05:30", "2026-01-01T03:30:00.25Z"),
+        ("2026-01-01T09:00:00", "2026-01-01T09:00:00"),
+        ("yesterday", "yesterday"),
+    ],
+)
+def test_utc_z(text, expected):
+    assert _utc_z(text) == expected

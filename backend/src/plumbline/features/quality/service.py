@@ -1,6 +1,8 @@
 """Quality: the eval summary view and the connector listing."""
 
 import json
+import re
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +10,27 @@ GATED = ("correctness", "faithfulness", "abstention")
 COUNTS = ("answerable_questions", "unanswerable_questions")
 EVAL_COMMAND = "uv run plumbline-eval"
 NOT_MEASURED = {"state": "not_measured", "eval_command": EVAL_COMMAND}
+
+
+_OFFSET = re.compile(r"(?:Z|[+-]\d\d(?::?\d\d)?)$")
+_FRACTION = re.compile(r"\.\d+")
+
+
+def _utc_z(text: str) -> str:
+    """`text` in UTC with `Z`, fraction digits as written; unparsable or naive -> as stored."""
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return text
+    offset = parsed.utcoffset()
+    if offset is None:
+        return text
+    tail = _OFFSET.search(text)
+    if offset == timedelta(0) and tail:
+        return text[: tail.start()] + "Z"
+    fraction = _FRACTION.search(text)
+    utc = parsed.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S")
+    return utc + (fraction.group() if fraction else "") + "Z"
 
 
 def _number(x) -> bool:
@@ -64,7 +87,7 @@ def load_quality(path: Path, running: dict) -> dict:
     return {
         "state": "measured",
         "result": s["result"],
-        "run_at": run_at,
+        "run_at": _utc_z(run_at),
         "models": {
             "chat": models["llm"],
             "embeddings": models["embeddings"],
