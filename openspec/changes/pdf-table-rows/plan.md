@@ -1,36 +1,39 @@
 ## Task
-1.1 Check the licenses of pdfplumber and every package it adds (pdfminer.six, pypdfium2, others in the lock diff); record them in `verification.md`. Stop and report if any is copyleft.
+2.1 Rebase on `main` and run the PDF eval once on the machine that will do the post-change run. Record its metrics and the failing PDF question ids in `verification.md`. **Premise check:** if the failing questions are not mostly table questions (q16, q23, e-bike specifications, meeting action owners), stop and report before task 3.1. No code changes.
 
 ## Scope
-- Resolve pdfplumber's dependency set for the Docker image platforms (Linux, `python:3.13-slim`): `uv pip compile --python-platform x86_64-manylinux_2_28` and `aarch64-manylinux_2_28`, from a requirements input outside the repo. `backend/pyproject.toml` and `uv.lock` stay untouched (the real add is task 3.2).
-- Install the resolved set in a throwaway venv to read each package's license from installed metadata; cross-check PyPI where ambiguous.
-- `pypdfium2` (if present) bundles the PDFium binary: read its bundled license files too, not only package metadata.
-- Create `verification.md` with a "Licenses" section: package, version, license, source, verdict, per platform.
-- Stop rule. **Stop:** GPL, AGPL, any non-open-source license, or an unclear license. **Allowed:** permissive (MIT, BSD, Apache-2.0, HPND, ...) and LGPL as a normal library (as `psycopg`, accepted in #100).
-- Guides read: backend and connector development guides.
+- `git rebase origin/main` (10 commits ahead, including #26 answer-first prompt, temperature 0, corrective retry). Plan and verification commits are local-only so far (branch is not pushed), so the rebase is safe.
+- Run `uv run plumbline-eval --connectors pdf --report <path outside the repo>` from `backend/`, with the same models, judge, threshold (0.3) and top-k that the post run (4.1) will use. Record host, models, judge, threshold, git commit in `verification.md`.
+- Read per-question results from the full report JSON (`connectors.pdf.questions`; the runner already writes it, only the `.summary.json` omits it). No runner change.
+- Copy `<report>.summary.json` to `evals/baselines/pdf-table-rows/pre.summary.json` (4.1 commits all three summaries; copying now avoids losing it).
+- Write a "Baseline (2.1)" section in `verification.md`: metrics, failing question ids with the table / not-table call for each, the premise-check verdict.
+- Guides read: connector development guide (eval and corpus rules); no code touched.
 
 ## Not in scope
-- Adding pdfplumber to `pyproject.toml`/`uv.lock` or removing pypdf (task 3.2).
-- Licenses of packages already in the lock.
-- Any code change.
+- Any code change, any runner change, the post run, the DOCX run (4.1).
+- Changing the golden set or the pass rule.
 
 ## Files
 | File | Change |
 | --- | --- |
-| `openspec/changes/pdf-table-rows/verification.md` | New: Licenses section with the table and verdict |
+| `openspec/changes/pdf-table-rows/verification.md` | Add "Baseline (2.1)" section |
+| `evals/baselines/pdf-table-rows/pre.summary.json` | New: copy of the pre-run summary |
 
 ## Tests
-- No code. Evidence is the table in `verification.md`; every row has a version and a license read from package metadata (design.md's "believed MIT / Apache" is only a hypothesis, to be confirmed or refuted).
+- Evidence only: the summary file plus the per-question list. Pass condition for the task: the run completes with a gate result (exit 0 or 1; exit 2 means judge not validated: stop) and the premise check is recorded.
 
 ## Checks to run
 ```bash
-uv pip compile req.in --python-platform x86_64-manylinux_2_28 --python-version 3.13
-uv pip compile req.in --python-platform aarch64-manylinux_2_28 --python-version 3.13
-uv venv $SCRATCH/lic && uv pip install --python $SCRATCH/lic pdfplumber
-uv pip show --python $SCRATCH/lic <pkg>   # License / classifiers; else dist-info LICENSE files
+git fetch origin && git rebase origin/main
+cd backend
+uv sync
+uv run plumbline-eval --connectors pdf --report <scratch>/pre.json
+# then list failing ids from <scratch>/pre.json -> connectors.pdf.questions
 ```
-Packages "added" = Linux resolve minus packages already in `backend/uv.lock`.
+Needs the model env vars from the README (`PLUMBLINE_JUDGE_LLM` etc.) and the local Ollama models.
 
 ## Risks / Questions
-- The venv install is Windows-built; if a Linux-only package appears in the compile output, its license is read from the wheel/PyPI instead (download without installing).
-- Missing or ambiguous license metadata: read the LICENSE file; if still unclear, stop (unclear = stop).
+- **Premise looks weak.** Committed #26 runs (`answer-generation-format/agf-run1`, `agf-run2`, commit `ff824fc`, Apple M1 arm64, judge `ollama:qwen2.5:7b`) show PDF correctness **0.967** both times, i.e. at most 1 of 30 answerable questions failing. Then (a) the failing set cannot be "mostly table questions" in any statistical sense, (b) `eval-plan.md`'s pass rule (correctness must rise by more than the variation: #26's figure is 0.000 for PDF correctness, so any rise) can rise by at most 0.033. The run decides, but expect the premise check to be thin or to stop the change.
+- **Which machine?** Earlier committed baselines used a Windows CPU host and an M1 host with different results. The machine and judge for 2.1 must be the machine and judge for 4.1; I need you to name it (and the judge: README default is `llama3.1:8b`, #26 runs used `qwen2.5:7b`). I will not start the run until you do.
+- Run time is about an hour; the run is long-lived and I will run it in the background.
+- Rebase conflicts are unlikely (`openspec/changes/pdf-table-rows/` and a new `evals/baselines/` folder only), but I stop and report if there are any.

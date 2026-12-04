@@ -39,3 +39,20 @@ Rust crate `self_cell` is `Apache-2.0 OR GPL-2.0-only`: choose Apache-2.0. The w
 ### Verdict
 
 **PASS.** No GPL, AGPL, non-open-source or unclear licence in the shipped Linux set (x86-64 and ARM64), and no LGPL is linked.
+
+## 2.1 Baseline and premise check (no pre-run)
+
+Decision: no new pre-run. The baseline is #26's two committed PDF runs, `evals/baselines/answer-generation-format/agf-run1.summary.json` and `agf-run2.summary.json` (commit `ff824fc`, Apple M1 arm64, judge `ollama:qwen2.5:7b`, threshold 0.3, top-k 5). Answering code is unchanged since: #130 and #131 touched serialisation and types only. Evals run on the M1 with `qwen2.5:7b`, for the post run too.
+
+| Metric (PDF) | run 1 | run 2 |
+| --- | --- | --- |
+| correctness | 0.967 | 0.967 |
+| faithfulness | 0.931 | 0.897 |
+| abstention | 1.0 | 1.0 |
+| hit-rate | 1.0 | 1.0 |
+
+Failing PDF question, from #26's failure table (`archive/2026-12-04-answer-generation-format/eval-plan.md`): **pdf q21** only, "abstained, source retrieved", in both runs.
+
+**q21** ("Does the Trail E-Bike come in an XL frame size?", key fact "S, M, L", `trail-ebike-manual` p. 1). Its source is a row of the Specifications table (`Frame sizes | S, M, L`, `evals/corpus-src/trail-ebike-manual.md:14`). The current pypdf output on page 1 (read in this task) puts every cell of that table on its own line (`Frame sizes`, then `S, M, L`, with the other rows likewise), so the row is flattened. Premise check: **q21 is a table question, so the change has a real target.** That the flattening causes the abstention is plausible, not proven: the question is also a negation ("XL?") and the passage was retrieved.
+
+Consequence: the measurable effect is one question, 0.033, which is inside the run-to-run noise on faithfulness (0.931 vs 0.897). A correctness-threshold pass rule cannot work. The golden set has no other question that depends on table rows, so it cannot show more.
