@@ -26,4 +26,7 @@ for m in OK:
 for m in BAD:
     assert message_error(m), m
 assert subject_error("fix(api): reject empty queries (#42)") is None
+# PR titles use the same rule, with GitHub's PR number possibly appended.
+assert subject_error("chore(tooling): pre-commit hooks (#138) (#141)") is None
+assert subject_error("chore(tooling): pre-commit hooks") is not None
 print("ok")

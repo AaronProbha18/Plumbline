@@ -42,6 +42,9 @@ The subject reads `type[(area)]: summary (#N)`, for example
 `chore`, `refactor`, `docs`, `ci`, `test`, `perf`, `build`, `revert`. Merge,
 revert and `fixup!` commits that git writes itself are allowed.
 `uvx pre-commit install` sets up this hook along with the others.
+The PR title uses the same format, because squash merge makes it the commit
+on `main`. The required `pr-title` check fails otherwise, and re-runs when
+you edit the title.
 
 ## When a hook changes files
 

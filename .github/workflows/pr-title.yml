@@ -1,0 +1,22 @@
+name: PR title
+
+# Own workflow so editing a title re-runs only this check, not all of CI.
+# Plain pull_request, never pull_request_target: a fork's PR gets no secrets
+# or write access.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-title:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The title reaches the script as an env var, never interpolated into the
+      # shell command, so a crafted title cannot run as commands.
+      - run: python3 scripts/check_pr_title.py
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
