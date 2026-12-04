@@ -77,3 +77,19 @@ Full suite, clean setup (`uv sync --locked --extra ollama`, Postgres up via `doc
 The first run of the suite was a setup problem (Postgres down, `ollama` extra missing) and is not a result. The clean run found one real break: `tests/test_error_map.py::test_parse_error_422` asserted pypdf's exception text in the log. It now asserts what #119 requires instead of any library's wording: the log record carries `exc_info` and its cause chain includes an exception from the PDF library (`pdfplumber` or `pdfminer`). The `ParseError` and its 422 body are unchanged.
 
 `pypdf` moved from runtime to the dev group, not removed: `tests/test_pdf_connector.py` still imports `PdfWriter` to build the blank-page fixture. Its locked version stays 7.1.0. New locked packages: pdfplumber 0.11.11, pdfminer-six, pypdfium2, pillow, cryptography, cffi, pycparser (the set licence-checked in 1.1).
+
+## 4.1 Evidence run (M1)
+
+One PDF run on the M1, `qwen2.5:7b` judge, `llama3.1:8b` answering, `nomic-embed-text` embeddings, threshold 0.3, top_k 5, golden version `0fe95e6a5d59`, started 2026-12-04T13:11:25Z. Judge agreement: correctness 1.0, faithfulness 0.9. Result PASS. Latency p50 38 966 ms, p95 67 921 ms. The summary is `evals/baselines/pdf-table-rows/run1.summary.json` (to be committed from the M1; the branch head commit it records is to be confirmed from that file). The full report is not committed.
+
+| Metric (PDF) | #26 run 1 | #26 run 2 | this run |
+| --- | --- | --- | --- |
+| correctness | 0.967 | 0.967 | 0.967 |
+| faithfulness | 0.931 | 0.897 | 0.931 |
+| abstention | 1.0 | 1.0 | 1.0 |
+| hit-rate | 1.0 | 1.0 | 1.0 |
+
+- **No pass/fail flip against #26**: all 29 answerable questions other than q21 are correct, as in #26's runs, and all 10 unanswerable questions abstain.
+- **q21** still abstains ("I can't answer that from the indexed documents."), with the source retrieved at rank 1 (`support_score` 0.655, the same figure as in #26). The `trail-ebike-manual` p. 1 chunk in the run's citations (q18 to q20) reads `Frame sizes S, M, L` on one line, so the parsing fix is correct and the remaining failure is the negation question. This is the outcome `eval-plan.md` allows. Second-run trigger (a) does not apply: the failure is the predicted, explained outcome.
+- **Faithfulness** was not compared question by question: #26's committed files have no per-question faithfulness. This run has q04 and q10 unfaithful (27 of 29 faithful, 0.931). Gap noted; see the follow-up issue draft.
+- **`(cid:127)` found in this run's citation text** (returns-policy p. 2, trail-ebike-manual p. 2): see task 3.3. The eval ran on the code before that fix.

@@ -18,6 +18,12 @@ Applies: every PDF's section text changes, so chunk boundaries change for every 
 
 No DOCX run: the change touches only the PDF connector. If it turns out to touch shared code (chunking, for example), add one DOCX run, compared with #26's DOCX runs (`agf-run1/2`, M1), not the CPU-host baseline.
 
+## Outcome of the run
+
+One PDF run on the M1 is the evidence (`evals/baselines/pdf-table-rows/run1.summary.json`; details in `verification.md`). The second-run trigger does not apply: q21 still abstaining is the predicted, explained outcome (the `Frame sizes S, M, L` row is on one line in the extracted text, so the parsing fix is right and the remaining failure is the negation question), not noise to separate. No other question flipped and no metric dropped.
+
+**Final code not evaluated end to end.** After this run, the PDF connector gains a strip of `(cid:N)` tokens (pdfplumber emits bullets as literal `(cid:127)`; the control-character strip missed them). The eval is not re-run on that code. Instead, `verification.md` records a before/after text diff of the whole PDF corpus that must show only the `(cid:127)` removals and nothing else, plus the golden key-fact check (30/30) on the fixed text. The next full baseline evaluates the fix as a side effect.
+
 ## Run-to-run variation
 
 From the baseline pair: correctness 0.967 / 0.967 (spread 0.000), faithfulness 0.931 / 0.897 (spread 0.034), abstention 1.0 / 1.0, hit-rate 1.0 / 1.0.

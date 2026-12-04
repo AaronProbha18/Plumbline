@@ -42,6 +42,12 @@ The change SHALL make the PDF eval answer q21 with a citation in the post-change
 - **WHEN** the run or runs finish
 - **THEN** q21 is answered with a citation, no question that passed in the baseline runs fails, and faithfulness, abstention and hit-rate are within the baseline spread, and `verification.md` compares the failing-question lists question by question
 
+#### Scenario: PDF text has no pdfplumber artefacts
+
+- **GIVEN** every PDF in the corpus
+- **WHEN** the connector parses it
+- **THEN** no section contains a `(cid:` token or a control character
+
 #### Scenario: q21 still fails with the row fixed
 
 - **GIVEN** q21 still abstains in a post-change run

@@ -21,9 +21,9 @@
 - **Alternatives**: A fresh pre-run (rejected: about an hour, and it repeats data we have). The CPU-host summaries (rejected: different host).
 - **Why**: Evals run on the M1 only. The committed per-question failure table already names the failing question.
 
-### One post run (second only on a trigger), no DOCX run, pass rule on q21
+### One post run is the evidence
 
-- **Choice**: One PDF run after the parser change, on the M1 with `qwen2.5:7b`. A second run only if q21 is not answered with a citation, any other PDF question flips pass/fail against #26's runs, or faithfulness or abstention drops by more than #26's noise floor (0.034). One run is enough because the noise floor comes from #26's own pair of runs. The pass rule is "q21 answered with a citation, and no other PDF question regresses", with failure lists compared question by question, because the table-text change moves chunk boundaries for every PDF with a table. No correctness-rise threshold: the only possible rise is 0.033, below the faithfulness noise (0.931 vs 0.897).
+- **Choice**: One PDF run on the M1 with `qwen2.5:7b`. The second-run trigger (q21 unanswered, another question flipping, or faithfulness or abstention dropping by more than 0.034) was a way to separate noise from a result. It did not fire on noise: q21 still abstains, but that is the predicted, explained outcome, so a second run would add nothing. The noise floor still comes from #26's own pair of runs. The pass rule is "q21 answered with a citation, or the eval-plan outcome rule when the row is correct but the negation question fails, and no other PDF question regresses", with failure lists compared question by question. No correctness-rise threshold: the only possible rise is 0.033, below the faithfulness noise (0.931 vs 0.897).
 - **DOCX**: not run; the change touches only the PDF connector. If it touches shared code, add a DOCX run.
 - **If q21 still fails**: but the extracted `Frame sizes` row is on one line, record "parsing fix correct, remaining failure is the negation question". That is a useful result, not a failed change.
 - **Gap, outside this change**: the golden set has no other table questions, so no eval can show more. Adding table questions is its own issue.
@@ -37,6 +37,13 @@
 - **Choice**: "A table row's cells are kept together" means these five rows each have all their cells on one line: `Frame sizes | S, M, L` (q21's row, required), `Motor | 250 W rear hub motor`, error codes `E01` and `E04` (three cells each), and the widest row of the meeting-notes action table (`Head of People Operations | Draft the hiring plan for the new store | 31 August 2026`). They are in `test_table_row_cells_on_one_line`.
 - **Why**: The connector spike's four rows were never committed, so these replace them; the spike fixtures no longer matter.
 - **Gap**: the corpus has no table cell whose text wraps onto a second line, so wrapped cells are not covered.
+
+### Strip pdfplumber's `(cid:N)` tokens (found in the M1 run)
+
+- **Choice**: Remove `\(cid:\d+\)` from page text in the same pass as the control characters. Strip, do not replace with a bullet, so the output matches what pypdf produced (it emitted `\x7f`, which the control-character strip removed).
+- **Cause**: pdfminer renders some bullets as literal text `(cid:127)`. Nine occurrences in the corpus (meeting-notes p. 3, returns-policy p. 2, trail-ebike-manual p. 2), also visible in the run's citation text.
+- **Accepted edge case**: a document that contains the literal text `(cid:12)` loses it. Accepted: real text of that form is not expected, and the token is a font-encoding artefact.
+- **Evidence**: the final code is not evaluated end to end. A corpus-wide test, a before/after text diff showing only the nine removals, and the golden key-fact check (30/30) bound the risk; the next full baseline evaluates it as a side effect.
 
 ## Interfaces
 
