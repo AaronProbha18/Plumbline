@@ -56,3 +56,20 @@ Failing PDF question, from #26's failure table (`archive/2026-12-04-answer-gener
 **q21** ("Does the Trail E-Bike come in an XL frame size?", key fact "S, M, L", `trail-ebike-manual` p. 1). Its source is a row of the Specifications table (`Frame sizes | S, M, L`, `evals/corpus-src/trail-ebike-manual.md:14`). The current pypdf output on page 1 (read in this task) puts every cell of that table on its own line (`Frame sizes`, then `S, M, L`, with the other rows likewise), so the row is flattened. Premise check: **q21 is a table question, so the change has a real target.** That the flattening causes the abstention is plausible, not proven: the question is also a negation ("XL?") and the passage was retrieved.
 
 Consequence: the measurable effect is one question, 0.033, which is inside the run-to-run noise on faithfulness (0.931 vs 0.897). A correctness-threshold pass rule cannot work. The golden set has no other question that depends on table rows, so it cannot show more.
+
+## 3.1 / 3.2 Table-row test, red then green
+
+The five-row test `test_table_row_cells_on_one_line` was run on the **unchanged pypdf connector** before 3.2's change, and failed on every row:
+
+```
+FAILED tests/test_pdf_connector.py::test_table_row_cells_on_one_line[trail-ebike-manual-p. 1-cells0]
+FAILED tests/test_pdf_connector.py::test_table_row_cells_on_one_line[trail-ebike-manual-p. 1-cells1]
+FAILED tests/test_pdf_connector.py::test_table_row_cells_on_one_line[trail-ebike-manual-p. 2-cells2]
+FAILED tests/test_pdf_connector.py::test_table_row_cells_on_one_line[trail-ebike-manual-p. 2-cells3]
+FAILED tests/test_pdf_connector.py::test_table_row_cells_on_one_line[meeting-notes-2026-q3-p. 2-cells4]
+5 failed, 4 passed in 0.77s
+```
+
+After 3.2 (pdfplumber), `uv run pytest tests/test_pdf_connector.py`: 9 passed (conformance kit, corrupt files raise `ParseError`, page locators and title, no-text PDF, entry point, five table rows). Golden key facts on their supporting pages: 30/30 (ad-hoc script over `evals/connectors/pdf/golden.yaml`, first supporting page per question). Full `pytest`: 382 passed, 242 skipped, 1 failed: `tests/test_models.py::test_chat_model_temperature_is_zero_and_judge_has_no_override` fails with `ImportError: ... requires the langchain-ollama package`; it fails the same without this change (checked by stashing) and is unrelated. `ruff check` and `ruff format --check` clean.
+
+`pypdf` moved from runtime to the dev group, not removed: `tests/test_pdf_connector.py` still imports `PdfWriter` to build the blank-page fixture. Its locked version stays 7.1.0. New locked packages: pdfplumber 0.11.11, pdfminer-six, pypdfium2, pillow, cryptography, cffi, pycparser (the set licence-checked in 1.1).

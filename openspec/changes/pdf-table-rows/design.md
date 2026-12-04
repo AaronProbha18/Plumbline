@@ -32,6 +32,12 @@
 
 - **Choice**: No fixed order. The baseline is always taken at the commit this branch is rebased on, so whichever lands second compares against the first.
 
+### The five rows are the definition of "kept together"
+
+- **Choice**: "A table row's cells are kept together" means these five rows each have all their cells on one line: `Frame sizes | S, M, L` (q21's row, required), `Motor | 250 W rear hub motor`, error codes `E01` and `E04` (three cells each), and the widest row of the meeting-notes action table (`Head of People Operations | Draft the hiring plan for the new store | 31 August 2026`). They are in `test_table_row_cells_on_one_line`.
+- **Why**: The connector spike's four rows were never committed, so these replace them; the spike fixtures no longer matter.
+- **Gap**: the corpus has no table cell whose text wraps onto a second line, so wrapped cells are not covered.
+
 ## Interfaces
 
 ```python

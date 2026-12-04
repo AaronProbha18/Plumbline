@@ -8,8 +8,8 @@
 
 ## 3. Connector
 
-- [ ] 3.1 Unit test (failing first): on the corpus table pages, each of the 4 spike rows' cells appear on one line.
-- [ ] 3.2 Switch `pdf.py` to pdfplumber, keeping sections, locator, title rule, control-character strip and `ParseError`; add `pdfplumber`, remove `pypdf` if no other import remains. Tests: 3.1 passes, 30/30 golden key facts on their supporting pages, every corrupt file raises `ParseError`, conformance kit passes.
+- [x] 3.1 Unit test (failing first): on the corpus table pages, each of the 4 spike rows' cells appear on one line.
+- [x] 3.2 Switch `pdf.py` to pdfplumber, keeping sections, locator, title rule, control-character strip and `ParseError`; add `pdfplumber`, remove `pypdf` if no other import remains. Tests: 3.1 passes, 30/30 golden key facts on their supporting pages, every corrupt file raises `ParseError`, conformance kit passes.
 
 ## 4. Eval and docs
 
