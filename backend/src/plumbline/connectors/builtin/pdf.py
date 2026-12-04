@@ -14,8 +14,9 @@ from plumbline.connectors.contract import (
     Section,
 )
 
-# Control characters except \t and \n (e.g. bullet glyphs extracted as \x7f).
-_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+# Control characters except \t and \n (bullets can come out as \x7f), and pdfminer's
+# literal "(cid:127)" for unmapped glyphs with the space after it.
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]|\(cid:\d+\) ?")
 
 
 class PdfConnector:

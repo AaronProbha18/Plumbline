@@ -1,3 +1,4 @@
+import re
 from io import BytesIO
 from pathlib import Path
 
@@ -62,6 +63,19 @@ def test_table_row_cells_on_one_line(pdf, locator, cells):
     text = next(s.text for s in doc.sections if s.locator == locator)
 
     assert any(all(c in line for c in cells) for line in text.splitlines())
+
+
+def test_corpus_text_has_no_pdf_artefacts():
+    # pdfplumber emits some bullets as literal "(cid:127)"; control characters must go too.
+    artefact = re.compile(r"\(cid:|[\x00-\x08\x0b-\x1f\x7f]")
+    hits = [
+        (pdf.name, section.locator, m)
+        for pdf in sorted(CORPUS.glob("*.pdf"))
+        for section in PdfConnector().parse(pdf.read_bytes(), pdf.name).sections
+        for m in artefact.findall(section.text)
+    ]
+
+    assert not hits, f"{len(hits)} artefacts: {sorted({h[:2] for h in hits})}"
 
 
 def test_no_text_pdf_is_parse_error():

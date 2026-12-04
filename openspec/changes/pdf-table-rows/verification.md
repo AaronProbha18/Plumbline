@@ -93,3 +93,51 @@ One PDF run on the M1, `qwen2.5:7b` judge, `llama3.1:8b` answering, `nomic-embed
 - **q21** still abstains ("I can't answer that from the indexed documents."), with the source retrieved at rank 1 (`support_score` 0.655, the same figure as in #26). The `trail-ebike-manual` p. 1 chunk in the run's citations (q18 to q20) reads `Frame sizes S, M, L` on one line, so the parsing fix is correct and the remaining failure is the negation question. This is the outcome `eval-plan.md` allows. Second-run trigger (a) does not apply: the failure is the predicted, explained outcome.
 - **Faithfulness** was not compared question by question: #26's committed files have no per-question faithfulness. This run has q04 and q10 unfaithful (27 of 29 faithful, 0.931). Gap noted; see the follow-up issue draft.
 - **`(cid:127)` found in this run's citation text** (returns-policy p. 2, trail-ebike-manual p. 2): see task 3.3. The eval ran on the code before that fix.
+
+## 3.3 Strip of pdfplumber's (cid:N) tokens
+
+Test `test_corpus_text_has_no_pdf_artefacts` (every corpus PDF except `corrupt/`: no `(cid:` token, no control character) run **before** the fix:
+
+```
+E   AssertionError: 9 artefacts: [('meeting-notes-2026-q3.pdf', 'p. 3'), ('returns-policy.pdf', 'p. 2'), ('trail-ebike-manual.pdf', 'p. 2')]
+1 failed, 9 passed
+```
+
+Fix: the `_CONTROL` regex in `pdf.py` also matches `(cid:N)` and one following space, so the bullet leaves no leading space. After it: `tests/test_pdf_connector.py` 10 passed.
+
+**Before/after corpus text diff** (all sections of all 4 corpus PDFs extracted with `pdf.py` before and after the fix, then `diff`):
+
+```
+60c60
+< (cid:127) If the battery supplier misses the new date, the launch slips into October and misses the
+---
+> If the battery supplier misses the new date, the launch slips into October and misses the
+62c62
+< (cid:127) The harbour district store depends on planning approval for the shop sign, expected in
+---
+> The harbour district store depends on planning approval for the shop sign, expected in
+81,84c81,84
+< (cid:127) Gift cards
+< (cid:127) Fuel canisters and other hazardous goods
+< (cid:127) Personalised or engraved items
+< (cid:127) Items marked "Final Sale" at checkout
+---
+> Gift cards
+> Fuel canisters and other hazardous goods
+> Personalised or engraved items
+> Items marked "Final Sale" at checkout
+120,122c120,122
+< (cid:127) Charge the battery at temperatures between 10 and 30 degrees Celsius.
+< (cid:127) Do not leave the battery on the charger for more than 24 hours.
+< (cid:127) For storage longer than one month, keep the battery at around 60 percent charge.
+---
+> Charge the battery at temperatures between 10 and 30 degrees Celsius.
+> Do not leave the battery on the charger for more than 24 hours.
+> For storage longer than one month, keep the battery at around 60 percent charge.
+```
+
+9 lines changed (9 removed, 9 added), and a script confirmed that each changed line is exactly the old line without its `(cid:127) ` prefix; no other line differs (same line count, 136 lines). This is the bound on the risk: the final code was not evaluated end to end, and its text differs from the evaluated code only by these 9 prefixes. The next full baseline evaluates it as a side effect.
+
+Golden key facts on the fixed text: `30 / 30` (no MISS lines).
+
+Full backend suite (Postgres up, `uv sync --locked --extra ollama`, `uv run python -m pytest -q -rs`): **625 passed, 1 skipped**; the skip is `tests/test_models.py:67` (needs the configured Ollama models; the running Ollama container only had a different model). `ruff check` and `ruff format --check` clean.

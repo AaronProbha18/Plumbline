@@ -11,7 +11,7 @@
 - [x] 3.1 Unit test (failing first): on the corpus table pages, each of the 4 spike rows' cells appear on one line.
 - [x] 3.2 Switch `pdf.py` to pdfplumber, keeping sections, locator, title rule, control-character strip and `ParseError`; add `pdfplumber`, remove `pypdf` if no other import remains. Tests: 3.1 passes, 30/30 golden key facts on their supporting pages, every corrupt file raises `ParseError`, conformance kit passes.
 
-- [ ] 3.3 Strip pdfplumber's literal `(cid:N)` tokens (bullets) from page text the same way control characters are stripped (removed, not replaced), so the text matches what pypdf produced. Corpus-wide test (failing first, output kept in `verification.md`): no `(cid:` and no control characters in any section of any corpus PDF. Record a before/after text diff of the corpus that shows only the 9 `(cid:127)` removals, the golden key-fact check (30/30) and a clean full backend suite.
+- [x] 3.3 Strip pdfplumber's literal `(cid:N)` tokens (bullets) from page text the same way control characters are stripped (removed, not replaced), so the text matches what pypdf produced. Corpus-wide test (failing first, output kept in `verification.md`): no `(cid:` and no control characters in any section of any corpus PDF. Record a before/after text diff of the corpus that shows only the 9 `(cid:127)` removals, the golden key-fact check (30/30) and a clean full backend suite.
 
 ## 4. Eval and docs
 
