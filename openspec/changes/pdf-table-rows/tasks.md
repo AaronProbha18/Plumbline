@@ -1,6 +1,6 @@
 ## 1. Dependency
 
-- [ ] 1.1 Check the licenses of pdfplumber and every package it adds (pdfminer.six, pypdfium2, others in the lock diff); record them in `verification.md`. Stop and report if any is copyleft.
+- [x] 1.1 Check the licenses of pdfplumber and every package it adds (pdfminer.six, pypdfium2, others in the lock diff); record them in `verification.md`. Stop and report if any is copyleft.
 
 ## 2. Baseline
 
