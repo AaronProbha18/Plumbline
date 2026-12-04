@@ -17,7 +17,8 @@ repos:
               evals/baselines/|
               evals/connectors/.*/golden\.yaml$|
               evals/judge/labelled\.yaml$|
-              \.env\.example$
+              \.env\.example$|
+              openspec/changes/archive/
             )
       - id: end-of-file-fixer
         exclude: *byte_sensitive
@@ -27,7 +28,7 @@ repos:
         exclude: *byte_sensitive
       - id: check-merge-conflict
       - id: check-yaml
-      # tsconfig*.json are JSONC; launch.json has a BOM; malformed.json is invalid on purpose.
+      # tsconfig*.json and launch.json are JSONC (// comments); malformed.json is invalid on purpose.
       - id: check-json
         exclude: ^(frontend/tsconfig.*\.json|\.claude/launch\.json|backend/tests/fixtures/quality/malformed\.json)$
       - id: check-toml
