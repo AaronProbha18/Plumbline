@@ -102,7 +102,11 @@ def db(migrate, database_url):
 
 
 @pytest.fixture
-def client(db, database_url, job_runner):
+def client(db, database_url, job_runner, job_handlers):
+    job_handlers["starter_questions"] = (
+        lambda conn, payload, progress: {}
+    )  # uploads submit it
+
     def conn():
         with psycopg.connect(database_url, autocommit=True) as c:
             yield c

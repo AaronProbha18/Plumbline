@@ -202,7 +202,10 @@ text (the path is logged, not returned). A `failed` reason is the connector's
 fixed message, or `file could not be parsed` if it contains a path or traceback.
 Calling it again adds nothing (`created: false`), because ingestion dedupes on
 the content hash. *Enforced by* the `test_samples_*` tests in
-`tests/test_documents_api.py`.
+`tests/test_documents_api.py`. Like `POST /documents`, it queues one
+`starter_questions` job (§1.6) when a file created a document, after the ingest
+commits, and never waits for it; a duplicate or failed file queues nothing, and
+a failed submit is logged, not returned.
 
 **2.8 Every JSON route declares a response model.** The route sets
 `response_model=<model>` (from its feature's `schemas.py`) and

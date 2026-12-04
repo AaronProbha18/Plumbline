@@ -3,10 +3,11 @@ from pathlib import Path
 import psycopg
 import pytest
 from fake_embeddings import FakeEmbeddings
+from fake_jobs import FakeJobRunner
 from fastapi.testclient import TestClient
 
 from plumbline.api.app import app
-from plumbline.api.deps import get_conn, get_embeddings
+from plumbline.api.deps import get_conn, get_embeddings, get_job_runner
 
 pytestmark = pytest.mark.db
 
@@ -30,6 +31,7 @@ def client(db, database_url):
 
     app.dependency_overrides[get_conn] = conn
     app.dependency_overrides[get_embeddings] = FakeEmbeddings
+    app.dependency_overrides[get_job_runner] = FakeJobRunner
     yield TestClient(app, raise_server_exceptions=False)
     app.dependency_overrides.clear()
 

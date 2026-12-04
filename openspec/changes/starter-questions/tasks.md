@@ -10,7 +10,7 @@
 
 ## 3. Submit and serve
 
-- [ ] 3.1 `documents.service.upload` and `index_samples` take the `JobRunner` and submit `starter_questions` after an ingest with `created: True`; routes pass `get_job_runner`. Tests: upload returns with the job queued, not finished; a duplicate upload submits nothing; index-samples submits once.
+- [x] 3.1 `documents.service.upload` and `index_samples` take the `JobRunner` and submit `starter_questions` after an ingest with `created: True`; routes pass `get_job_runner`. Tests: upload returns with the job queued, not finished; a duplicate upload submits nothing; index-samples submits once.
 - [ ] 3.2 `GET /starter-questions` (repeatable `scope`) in `features/starter_questions/{routes,schemas}.py`, through `collections_service.resolve_scope`. Tests: at most three, different documents, newest first; collection scope only; a document in two collections serves both; deleted document gone; unknown scope ids give an empty list; no internal ids. Byte cases in `test_response_bytes.py` (empty list `{"questions":[]}`, all documents, a collection); OpenAPI fixture regenerated.
 - [ ] 3.3 Sample questions and safe text: with a faked model, index the samples, run the job, then ask each stored question through the chat and assert it is answered with citations; assert the job error text and stored questions match no `core.errors.INTERNALS` pattern.
 
