@@ -15,7 +15,6 @@ from plumbline.features.conversations.repo import (
 )
 
 WHEN = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
-WHEN_ISO = "2026-01-02T03:04:05+00:00"
 
 
 class FakeRepo:
@@ -64,12 +63,12 @@ def test_rename_strips_and_accepts_200_characters(use):
     assert fake.calls == [("update_title", "conv_a", "x" * 200)]
 
 
-def test_rename_returns_public_dict_with_offset_iso_and_unknown_is_not_found(use):
+def test_rename_returns_public_dict_and_unknown_is_not_found(use):
     use(update_title=ConversationSummary("conv_a", "New", WHEN))
     assert service.rename(None, "conv_a", "New") == {
         "conversation_id": "conv_a",
         "title": "New",
-        "updated_at": WHEN_ISO,
+        "updated_at": WHEN,
     }
 
     use(update_title=None)
@@ -89,7 +88,7 @@ def test_title_from_question_collapses_whitespace_and_cuts_at_80():
 def test_list_all_maps_rows_and_empty(use):
     use(list_all=[ConversationSummary("conv_a", "A", WHEN)])
     assert service.list_all(None) == [
-        {"conversation_id": "conv_a", "title": "A", "updated_at": WHEN_ISO}
+        {"conversation_id": "conv_a", "title": "A", "updated_at": WHEN}
     ]
     use(list_all=[])
     assert service.list_all(None) == []

@@ -33,7 +33,7 @@ def _summary(row: repo.ConversationSummary) -> dict:
     return {
         "conversation_id": row.public_id,
         "title": row.title,
-        "updated_at": row.updated_at.isoformat(),
+        "updated_at": row.updated_at,
     }
 
 
