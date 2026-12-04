@@ -141,8 +141,13 @@ gitleaks, whitespace) on staged files. CI runs the same hooks on every
 file, as the required `pre-commit` check. What each hook does:
 [docs/guides/pre-commit.md](docs/guides/pre-commit.md).
 
-- **Setup, once per clone:** `uvx pre-commit install`. `/rag-quick` stops
-  if `.git/hooks/pre-commit` is missing.
+- **Setup, once per clone:** `uvx pre-commit install` (installs the
+  `pre-commit` and `commit-msg` hooks). `/rag-quick` stops if
+  `.git/hooks/pre-commit` or `.git/hooks/commit-msg` is missing.
+- **Commit messages:** the subject reads `type[(area)]: summary (#N)`, with
+  type one of feat, fix, chore, refactor, docs, ci, test, perf, build,
+  revert. No `Co-Authored-By` trailer. The `commit-msg` hook rejects
+  anything else.
 - **Before committing,** run `uvx pre-commit run --files <changed files>`.
   It catches problems early and avoids a loop of failed commits.
 - **When a hook changes files,** the commit stops and the fixes stay in the

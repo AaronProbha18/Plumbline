@@ -2,6 +2,8 @@
 # Setup: uvx pre-commit install
 # Byte-sensitive files (fixtures compared byte for byte, eval corpus and golden sets)
 # are kept away from the hooks that rewrite files.
+default_install_hook_types: [pre-commit, commit-msg]
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -64,3 +66,9 @@ repos:
         entry: node frontend/node_modules/oxlint/bin/oxlint
         language: system
         files: ^frontend/.*\.(js|jsx|ts|tsx|mjs|cjs)$
+      # Subject must read `type[(area)]: summary (#N)`; no Co-Authored-By trailer.
+      - id: commit-msg
+        name: commit message
+        entry: uv run --no-project python scripts/check_commit_msg.py
+        language: system
+        stages: [commit-msg]

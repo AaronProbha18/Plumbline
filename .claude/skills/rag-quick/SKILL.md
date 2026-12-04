@@ -14,8 +14,9 @@ skill orchestrates; the work happens in `rag-plan`, `rag-execute`,
 
 1. **Preflight**
    - `gh auth status` is signed in; `git status --porcelain` is empty.
-   - `.git/hooks/pre-commit` exists. If not, stop and tell the user to run
-     `uvx pre-commit install`: without it, commits skip every hook.
+   - `.git/hooks/pre-commit` and `.git/hooks/commit-msg` both exist. If not,
+     stop and tell the user to run `uvx pre-commit install`: without it,
+     commits skip the hooks.
    - `gh issue view <N> --json number,title,labels,state,url`. The issue is
      open and has `status:ready-for-dev`. If not, stop and suggest
      `/rag-triage <N>`.
@@ -47,7 +48,8 @@ skill orchestrates; the work happens in `rag-plan`, `rag-execute`,
    2. `rag-execute <change>`. If it pauses or stops, surface why and wait.
       Never skip a failed check to keep the loop moving.
    3. Commit that task on the branch:
-      `<type>(<area>): <task summary> (#<N>)`. One commit per task.
+      `<type>(<area>): <task summary> (#<N>)`. One commit per task. No
+      `Co-Authored-By` trailer: the `commit-msg` hook rejects it.
    4. Report progress (`k/n tasks`) and continue to the next box.
 
    **Chore path** (no change): plan in the conversation, get approval,

@@ -80,6 +80,7 @@ jobs:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
       - run: uvx pre-commit run --all-files --show-diff-on-failure
+      - run: python3 scripts/test_check_commit_msg.py
 
   openspec:
     runs-on: ubuntu-latest
