@@ -192,10 +192,8 @@ def test_shared_sets_are_defined_once():
     # `typing` caches Literal types, so a copy with the same values can be the same
     # object: compare the source, not the types.
     sources = {p: p.read_text(encoding="utf-8") for p in FEATURES.glob("*/schemas.py")}
-    for value in (
-        "wrong_source",
-        "should_have_answered",
-    ):  # FeedbackReason: core/vocab.py only
+    # FeedbackReason is spelled in core/vocab.py only.
+    for value in ("wrong_source", "should_have_answered"):
         assert not [p for p, t in sources.items() if value in t], value
     spelled = [p for p, t in sources.items() if "not_a_problem" in t]  # DismissalReason
     assert spelled == [FEATURES / "unanswered" / "schemas.py"]
@@ -215,10 +213,9 @@ def test_request_and_response_name_the_shared_set():
     assert "DismissalReason" in _field_type_names(
         "unanswered", "UnansweredItem", "dismissal_reason"
     )
-    for schemas in (
-        "feedback",
-        "unanswered",
-    ):  # the feedback set comes from core, not a local copy
+    # A local `FeedbackReason = str` lists no values, so the source test above misses
+    # it, and the fields would still name it while silently widening to free text.
+    for schemas in ("feedback", "unanswered"):
         tree = ast.parse(
             (FEATURES / schemas / "schemas.py").read_text(encoding="utf-8")
         )

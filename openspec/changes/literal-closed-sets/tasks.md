@@ -11,3 +11,4 @@
 - [x] 2.2 `JobKind`, `JobState`, `EvalResult`, and the two system status `Literal`s; switch the remaining assertions to `get_args(...)`. Byte test green.
 - [x] 2.3 ADR 0005 anatomy section: "Sets shared across features live in `core`." `python scripts/check_links.py` passes.
 - [x] 2.4 Fixture regenerated in 2.1 and 2.2; diff checked to contain only these nine fields (`enum`/`const` on the response fields listed in the PR body). Both #109 snapshot tests stay green (if not, stop and ask). Full suite passes.
+- [x] 2.5 Backend guide §2.8: a closed set is a `Literal`, defined once (REVIEW.md: contract changed, guide changes in the same diff). Comment on the `FeedbackReason` loop in the one-definition test.
