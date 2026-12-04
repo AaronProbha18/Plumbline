@@ -110,3 +110,33 @@ latency against 61.0 s / 58.0 s (note it in the PR if much worse), and
 `retry_rate` / `retry_rescue_rate` per connector and run. A high
 `retry_rate` with a low `retry_rescue_rate` means the prompt still needs
 work.
+
+## Results
+
+Both runs on the reference M1 (macOS arm64), commit `ff824fc`, models and
+threshold as the baseline (`ollama:llama3.1:8b`, `ollama:nomic-embed-text`,
+judge `ollama:qwen2.5:7b`, threshold 0.3, top_k 5, no sampling). Judge
+agreement 1.0 (correctness) and 0.9 (faithfulness) in both. Evidence:
+`evals/baselines/answer-generation-format/agf-run{1,2}.summary.json`.
+**Pass rule met in both runs (both PASS, exit 0).**
+
+| Metric | Baseline docx / pdf | Run 1 docx / pdf | Run 2 docx / pdf | Spread docx / pdf |
+| --- | --- | --- | --- | --- |
+| Correctness (gate >= 0.80) | 0.767 / 0.700 | 0.867 / 0.967 | 0.900 / 0.967 | 0.033 / 0.000 |
+| Faithfulness (gate >= 0.80) | 0.897 / 0.875 | 0.931 / 0.931 | 0.931 / 0.897 | 0.000 / 0.034 |
+| Abstention (gate >= 0.80) | 1.000 / 1.000 | 0.900 / 1.000 | 0.900 / 1.000 | 0.000 / 0.000 |
+| Hit-rate@5 | 0.967 / 1.000 | 0.967 / 1.000 | 0.967 / 1.000 | 0 / 0 |
+| Latency p95 (s) | 61.0 / 58.0 | 60.0 / 48.6 | 44.5 / 73.3 | 15.5 / 24.7 |
+| `retry_rate` | n/a | 0.025 / 0.000 | 0.025 / 0.000 | |
+| `retry_rescue_rate` | n/a | 0.0 / null | 0.0 / null | |
+
+Reading:
+- Correctness rose 0.10 to 0.27 in both runs. Run-to-run spread is at most 0.034 (one question), so the gain is well outside the noise.
+- The retry did almost none of the work: 1 of 40 docx questions retried in each run (not rescued, still abstained), none on pdf. The lift comes from the answer-first prompt and temperature 0, not the retry. Retrieval is unchanged (hit-rate identical).
+- Docx abstention fell from 1.000 to 0.900 in both runs: one more unanswerable question was answered instead of refused. Still above the gate; worth watching, not blocking. The same docx question retried and abstained in both runs is a candidate cause (UNVERIFIED: needs the per-question reports).
+- p95 latency is not materially worse overall: docx 60.0 / 44.5 s and pdf 48.6 / 73.3 s against 61.0 / 58.0 s. Only pdf run 2 is above the baseline (+15 s), and the same configuration gave 48.6 s in run 1, so the swing is run noise, not the retry (pdf made no retries).
+
+### Failure causes
+
+PENDING: needs the full reports `agf-run1.json` / `agf-run2.json` (gitignored, on the M1) for the per-question `support_rank`, `support_score` and `retried`. Run 1 has 1 pdf and 4 docx answerable misses; run 2 has 1 pdf and 3 docx.
+
