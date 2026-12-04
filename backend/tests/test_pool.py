@@ -26,6 +26,10 @@ def _app(monkeypatch, url, size=1):
         conn.execute("SELECT pg_sleep(0.2)")
         return "ok"
 
+    @app.get("/_tz")
+    def tz(conn: Conn) -> str:
+        return conn.execute("SHOW TimeZone").fetchone()[0]
+
     return app
 
 
@@ -74,3 +78,12 @@ def test_unavailable_postgres_times_out_after_the_borrow_timeout(monkeypatch):
         elapsed = time.monotonic() - start
 
     assert 4.5 <= elapsed < 8  # the 5 s borrow timeout ended the request
+
+
+def test_pooled_connections_use_utc(database_url, monkeypatch):
+    # PGOPTIONS makes the server default differ; the pool's own option must win.
+    monkeypatch.setenv("PGOPTIONS", "-c TimeZone=Asia/Kolkata")
+    app = _app(monkeypatch, database_url)
+
+    with TestClient(app) as client:
+        assert client.get("/_tz").json() == "UTC"

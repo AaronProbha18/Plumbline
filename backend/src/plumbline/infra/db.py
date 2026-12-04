@@ -11,7 +11,11 @@ def make_pool(settings: Settings) -> ConnectionPool:
         settings.database_url,
         min_size=settings.db_pool_min,
         max_size=settings.db_pool_max,
-        kwargs={"autocommit": True, "connect_timeout": 5},
+        kwargs={
+            "autocommit": True,
+            "connect_timeout": 5,
+            "options": "-c TimeZone=UTC",
+        },
         check=ConnectionPool.check_connection,
         open=False,
     )
