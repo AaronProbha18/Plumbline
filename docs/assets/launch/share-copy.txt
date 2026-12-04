@@ -1,0 +1,1 @@
+Plumbline is open-source RAG that cites where every answer came from, or says it can't answer from your documents. Every connector has to clear a 0.80 bar on correctness, faithfulness and abstention. Pre-alpha, MIT: github.com/AaronProbha18/Plumbline
