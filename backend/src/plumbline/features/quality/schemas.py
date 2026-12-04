@@ -2,6 +2,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+EvalResult = Literal["PASS", "FAIL"]
+
 
 class NotMeasured(BaseModel):
     state: Literal["not_measured"]
@@ -21,7 +23,7 @@ class ConnectorMetrics(BaseModel):
 
 
 class ConnectorQuality(BaseModel):
-    result: str
+    result: EvalResult
     failed: list[str]
     metrics: ConnectorMetrics
     # Both or neither: summaries written before the counts existed lack them.
@@ -31,7 +33,7 @@ class ConnectorQuality(BaseModel):
 
 class Measured(BaseModel):
     state: Literal["measured"]
-    result: str
+    result: EvalResult
     run_at: str  # the summary's text, passed through as written
     models: QualityModels
     threshold: int | float

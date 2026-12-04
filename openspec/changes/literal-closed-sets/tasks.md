@@ -7,6 +7,6 @@
 ## 2. Literals
 
 - [x] 2.1 `core/vocab.py` with `FeedbackReason`; `DismissalReason` and `UnansweredReason` in unanswered's schemas; `FeedbackRequest`, `DismissRequest` and `UnansweredItem` use them. Switch the 1.1/1.2 assertions for these sets to `get_args(...)`. Byte test green; request schemas in the OpenAPI fixture unchanged.
-- [ ] 2.2 `JobKind`, `JobState`, `EvalResult`, and the two system status `Literal`s; switch the remaining assertions to `get_args(...)`. Byte test green.
+- [x] 2.2 `JobKind`, `JobState`, `EvalResult`, and the two system status `Literal`s; switch the remaining assertions to `get_args(...)`. Byte test green.
 - [ ] 2.3 ADR 0005 anatomy section: "Sets shared across features live in `core`." `python scripts/check_links.py` passes.
 - [ ] 2.4 Regenerate `tests/fixtures/openapi.json`; record which fields gained `enum` or `const` for the PR's "deliberate contract change" list. Both #109 snapshot tests stay green (if not, stop and ask). Full suite passes.

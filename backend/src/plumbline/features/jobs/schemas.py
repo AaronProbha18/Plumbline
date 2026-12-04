@@ -1,13 +1,16 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel
+
+JobKind = Literal["recheck_all"]
+JobState = Literal["queued", "running", "succeeded", "failed"]
 
 
 class JobResponse(BaseModel):
     id: str
-    kind: str
-    state: str
+    kind: JobKind
+    state: JobState
     done: int
     total: int
     result: dict[str, Any] | None  # its keys depend on `kind`

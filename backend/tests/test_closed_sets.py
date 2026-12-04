@@ -17,7 +17,10 @@ from plumbline.core.settings import Settings
 from plumbline.core.vocab import FeedbackReason
 from plumbline.features.feedback.schemas import FeedbackRequest
 from plumbline.features.feedback.service import record_answer, save_feedback
+from plumbline.features.jobs.schemas import JobKind, JobState
+from plumbline.features.quality.schemas import EvalResult
 from plumbline.features.quality.service import load_quality
+from plumbline.features.system.schemas import HealthResponse, ModelStatus
 from plumbline.features.unanswered.schemas import DismissalReason, UnansweredReason
 from plumbline.features.unanswered.service import list_groups
 
@@ -54,8 +57,8 @@ def check_values(conn, table: str, column: str) -> set[str]:
 @pytest.mark.parametrize(
     ("table", "column", "values"),
     [
-        ("jobs", "kind", {"recheck_all"}),
-        ("jobs", "state", {"queued", "running", "succeeded", "failed"}),
+        ("jobs", "kind", set(get_args(JobKind))),
+        ("jobs", "state", set(get_args(JobState))),
         ("feedback", "reason", set(get_args(FeedbackReason))),
         ("unanswered_questions", "dismissal_reason", set(get_args(DismissalReason))),
     ],
@@ -92,8 +95,8 @@ def test_unanswered_reason_values(conn):
 def test_quality_results(name):
     q = load_quality(QUALITY / f"{name}.json", RUNNING)
 
-    assert q["result"] in {"PASS", "FAIL"}
-    assert {c["result"] for c in q["connectors"].values()} <= {"PASS", "FAIL"}
+    assert q["result"] in set(get_args(EvalResult))
+    assert {c["result"] for c in q["connectors"].values()} <= set(get_args(EvalResult))
 
 
 def _ollama(monkeypatch, result):
@@ -157,8 +160,10 @@ def test_model_status_values(monkeypatch, branch):
 
     status, _ = model_status.check_chat_model(Settings.from_env())
 
-    assert status in {"active", "unavailable"}
+    assert status in get_args(ModelStatus.model_fields["status"].annotation)
 
 
 def test_health_status_is_ok():
-    assert TestClient(app).get("/health").json()["status"] == "ok"
+    assert TestClient(app).get("/health").json()["status"] in get_args(
+        HealthResponse.model_fields["status"].annotation
+    )
