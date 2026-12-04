@@ -1,0 +1,79 @@
+# Verification: pdf-table-rows
+
+## 1.1 Licenses
+
+Dependency set from `uv pip compile pdfplumber --python-version 3.13` for `x86_64-manylinux_2_28` and `aarch64-manylinux_2_28` (the Docker image platforms). Both resolve to the same 8 packages. Metadata and license files were read from the Linux wheels for both platforms (`pip download --only-binary`), not from a Windows install. `charset-normalizer` is already in `backend/uv.lock`; the other 7 are new.
+
+Stop rule: GPL, AGPL, non-open-source or unclear. Allowed: permissive, and LGPL as a normal library.
+
+| Package | Version | License (from wheel metadata) | New | Verdict |
+| --- | --- | --- | --- | --- |
+| pdfplumber | 0.11.11 | MIT (classifier + `LICENSE.txt`) | yes | OK |
+| pdfminer.six | 20260107 | MIT | yes | OK |
+| pypdfium2 | 5.15.2 | BSD-3-Clause, Apache-2.0, bundled third-party licenses (see below) | yes | OK |
+| pillow | 13.0.0 | MIT-CMU; bundled libs (see below) | yes | OK |
+| cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | yes | OK |
+| cffi | 2.1.1 | MIT-0 | yes | OK |
+| pycparser | 3.12 | BSD-3-Clause | yes | OK |
+| charset-normalizer | 3.5.3 | MIT | no (in lock) | OK |
+
+### pypdfium2 bundled binary
+
+The Linux wheels (both architectures) ship one native library, `pypdfium2_raw/libpdfium.so`. The wheel carries `LICENSES/` (Apache-2.0, BSD-3-Clause, CC-BY-4.0) and `BUILD_LICENSES/` for what is built in:
+
+- `pdfium-binaries.txt`: MIT (Benoit Blanchon's build). `pdfium.txt`: BSD-3-Clause (PDFium authors).
+- Other bundled components are permissive (abseil, freetype, harfbuzz, icu, lcms, libjpeg-turbo, openjpeg, libpng, libtiff, zlib, simdutf, and so on).
+- A search of `BUILD_LICENSES/` for GPL/LGPL/MPL/non-commercial terms found two files. `icu.txt` quotes GPL text only for autoconf build scripts, under the "special exception" for files distributed with an Autoconf-generated configure script; these are not linked code. `cibw_musl/libgcc_and_libstdc++.txt` is the GCC runtime exception and applies to musl builds only; the `manylinux` wheels are glibc.
+- The `android/`, `cibw_musl/`, `pbin_musl/` and `v8_xfa/` subfolders cover other build variants. Which PDFium variant `libpdfium.so` is does not change the verdict: PDFium is BSD-3-Clause, and V8, which only XFA builds add, is BSD-3-Clause too. The wheel has no V8/XFA module.
+
+### pillow bundled libraries
+
+Both wheels vendor shared libs in `pillow.libs/` (libavif, brotli, freetype, harfbuzz, libjpeg, lcms2, liblzma, openjp2, png16, sharpyuv, tiff, webp, xcb, Xau, zstd). Pillow's `LICENSE` documents them: freetype is dual FTL/GPLv2 (FTL applies; GPL is the alternative, not a requirement); liblzma is public domain (its GPL parts are scripts and build files, "none of these files end up in the binaries"). libXau and libxcb are covered by the X Consortium / MIT text in Pillow's `LICENSE`.
+
+The Pillow SBOM lists `libimagequant` (GPL-3.0-or-later) and `FriBiDi` (LGPL-2.1-or-later) as **optional**. Neither is in `pillow.libs/` or `PIL/` in the wheel, so they are not shipped. Using them would need a source build.
+
+### cryptography
+
+Rust crate `self_cell` is `Apache-2.0 OR GPL-2.0-only`: choose Apache-2.0. The wheel bundles OpenSSL 4.1.1 and states no licence for it. Confirmed from source: `LICENSE.txt` at tag `openssl-4.1.1` (commit 084cfcafe95b030d95397788996ddcd5a2130e80, github.com/openssl/openssl) is the Apache License 2.0. `cryptography` is a new transitive dependency, pulled in by pdfminer.six.
+
+### Verdict
+
+**PASS.** No GPL, AGPL, non-open-source or unclear licence in the shipped Linux set (x86-64 and ARM64), and no LGPL is linked.
+
+## 2.1 Baseline and premise check (no pre-run)
+
+Decision: no new pre-run. The baseline is #26's two committed PDF runs, `evals/baselines/answer-generation-format/agf-run1.summary.json` and `agf-run2.summary.json` (commit `ff824fc`, Apple M1 arm64, judge `ollama:qwen2.5:7b`, threshold 0.3, top-k 5). Answering code is unchanged since: #130 and #131 touched serialisation and types only. Evals run on the M1 with `qwen2.5:7b`, for the post run too.
+
+| Metric (PDF) | run 1 | run 2 |
+| --- | --- | --- |
+| correctness | 0.967 | 0.967 |
+| faithfulness | 0.931 | 0.897 |
+| abstention | 1.0 | 1.0 |
+| hit-rate | 1.0 | 1.0 |
+
+Failing PDF question, from #26's failure table (`archive/2026-12-04-answer-generation-format/eval-plan.md`): **pdf q21** only, "abstained, source retrieved", in both runs.
+
+**q21** ("Does the Trail E-Bike come in an XL frame size?", key fact "S, M, L", `trail-ebike-manual` p. 1). Its source is a row of the Specifications table (`Frame sizes | S, M, L`, `evals/corpus-src/trail-ebike-manual.md:14`). The current pypdf output on page 1 (read in this task) puts every cell of that table on its own line (`Frame sizes`, then `S, M, L`, with the other rows likewise), so the row is flattened. Premise check: **q21 is a table question, so the change has a real target.** That the flattening causes the abstention is plausible, not proven: the question is also a negation ("XL?") and the passage was retrieved.
+
+Consequence: the measurable effect is one question, 0.033, which is inside the run-to-run noise on faithfulness (0.931 vs 0.897). A correctness-threshold pass rule cannot work. The golden set has no other question that depends on table rows, so it cannot show more.
+
+## 3.1 / 3.2 Table-row test, red then green
+
+The five-row test `test_table_row_cells_on_one_line` was run on the **unchanged pypdf connector** before 3.2's change, and failed on every row:
+
+```
+FAILED tests/test_pdf_connector.py::test_table_row_cells_on_one_line[trail-ebike-manual-p. 1-cells0]
+FAILED tests/test_pdf_connector.py::test_table_row_cells_on_one_line[trail-ebike-manual-p. 1-cells1]
+FAILED tests/test_pdf_connector.py::test_table_row_cells_on_one_line[trail-ebike-manual-p. 2-cells2]
+FAILED tests/test_pdf_connector.py::test_table_row_cells_on_one_line[trail-ebike-manual-p. 2-cells3]
+FAILED tests/test_pdf_connector.py::test_table_row_cells_on_one_line[meeting-notes-2026-q3-p. 2-cells4]
+5 failed, 4 passed in 0.77s
+```
+
+After 3.2 (pdfplumber), `uv run pytest tests/test_pdf_connector.py`: 9 passed (conformance kit, corrupt files raise `ParseError`, page locators and title, no-text PDF, entry point, five table rows). Golden key facts on their supporting pages: 30/30 (ad-hoc script over `evals/connectors/pdf/golden.yaml`, first supporting page per question). Golden key-fact check output (ad-hoc script, first supporting page per answerable question, case-insensitive, newlines folded): `30 / 30`, no `MISS` lines.
+
+Full suite, clean setup (`uv sync --locked --extra ollama`, Postgres up via `docker compose up -d db`), `uv run python -m pytest -q -rs` in `backend/`: **624 passed, 1 skipped** (the skip is `tests/test_models.py:67`, needs a running Ollama). `ruff check` and `ruff format --check` clean.
+
+The first run of the suite was a setup problem (Postgres down, `ollama` extra missing) and is not a result. The clean run found one real break: `tests/test_error_map.py::test_parse_error_422` asserted pypdf's exception text in the log. It now asserts what #119 requires instead of any library's wording: the log record carries `exc_info` and its cause chain includes an exception from the PDF library (`pdfplumber` or `pdfminer`). The `ParseError` and its 422 body are unchanged.
+
+`pypdf` moved from runtime to the dev group, not removed: `tests/test_pdf_connector.py` still imports `PdfWriter` to build the blank-page fixture. Its locked version stays 7.1.0. New locked packages: pdfplumber 0.11.11, pdfminer-six, pypdfium2, pillow, cryptography, cffi, pycparser (the set licence-checked in 1.1).

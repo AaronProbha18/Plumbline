@@ -1,0 +1,55 @@
+## ADDED Requirements
+
+### Requirement: PDF table rows stay together
+
+The built-in PDF connector SHALL keep each table row's cells together on one line in a page's section text, in reading order.
+
+#### Scenario: Table rows on one line
+
+- **GIVEN** the PDF corpus pages that hold a table
+- **WHEN** the connector parses them
+- **THEN** each table row's cells appear together on one line in the section text (4/4 spike rows), and a unit test covers it
+
+### Requirement: PDF sections and errors unchanged
+
+The PDF connector SHALL produce one section per page with text, located as `p. N`, take the title from the PDF metadata or else the filename stem, remove control characters, raise `ParseError` for unreadable or text-less files, and pass the connector conformance kit.
+
+#### Scenario: Pages and key facts
+
+- **GIVEN** any PDF in the corpus
+- **WHEN** parsed
+- **THEN** sections are still one per page with locator `p. N`, and every golden key fact is still on its supporting page (30/30)
+
+#### Scenario: Corrupt files
+
+- **GIVEN** the corrupt PDFs in `evals/connectors/pdf/corpus/corrupt/`
+- **WHEN** parsed
+- **THEN** each raises `ParseError`, as today
+
+#### Scenario: Conformance
+
+- **GIVEN** the connector conformance kit
+- **WHEN** it runs against the PDF connector
+- **THEN** it passes
+
+### Requirement: PDF table question q21 is answered
+
+The change SHALL make the PDF eval answer q21 with a citation in the post-change run, without regressing any other PDF question, faithfulness, abstention or hit-rate beyond the run-to-run noise.
+
+#### Scenario: PDF eval
+
+- **GIVEN** the full PDF eval on the M1 with judge `qwen2.5:7b`, threshold 0.3, top-k 5, run once (a second time if the eval plan's trigger rule applies)
+- **WHEN** the run or runs finish
+- **THEN** q21 is answered with a citation, no question that passed in the baseline runs fails, and faithfulness, abstention and hit-rate are within the baseline spread, and `verification.md` compares the failing-question lists question by question
+
+#### Scenario: q21 still fails with the row fixed
+
+- **GIVEN** q21 still abstains in a post-change run
+- **WHEN** the extracted text of `trail-ebike-manual` p. 1 shows `Frame sizes` and `S, M, L` on one line
+- **THEN** the result is recorded as "parsing fix correct, remaining failure is the negation question", and is not a failed change
+
+#### Scenario: DOCX not run
+
+- **GIVEN** the change touches only the PDF connector and no shared code
+- **WHEN** the change is verified
+- **THEN** no DOCX eval is required; if shared code (chunking, for example) is touched, the DOCX eval is added
