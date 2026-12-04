@@ -133,13 +133,31 @@ agreement 1.0 (correctness) and 0.9 (faithfulness) in both. Evidence:
 Reading:
 - Correctness rose 0.10 to 0.27 in both runs. Run-to-run spread is at most 0.034 (one question), so the gain is well outside the noise.
 - The retry did almost none of the work: 1 of 40 docx questions retried in each run (not rescued, still abstained), none on pdf. The lift comes from the answer-first prompt and temperature 0, not the retry. Retrieval is unchanged (hit-rate identical).
-- Docx abstention fell from 1.000 to 0.900 in both runs: one more unanswerable question was answered instead of refused. Still above the gate; worth watching, not blocking. Whether it is the same question in both runs, and whether it is the one that retried, is UNVERIFIED: it needs the per-question reports. If the answer-first prompt is the cause, the PR must say so.
+- Docx abstention fell from 1.000 to 0.900 in both runs because of one question, docx `q31` ("How long does standard shipping take?", unanswerable). It is the same question in both runs, and it is not the one that retried (the retried question was `q40`, unanswerable, which abstained correctly after the retry). `q31` was answered on the first reply, with no retry: "Standard shipping takes 5 to 7 business days [c1]." The cited chunk is the refund-timing table in the returns policy ("Card online: 5 to 7 business days"), which is about refunds, not shipping; the judge marked it unfaithful. The baseline abstained on it. The new prompt (answer-first, worked example) and temperature 0 changed together, so this run cannot say which of the two caused it. Both runs show the same answer, consistent with temperature 0 making it repeatable. UNVERIFIED: the prompt as the cause; isolating it needs a run with one change at a time.
 - p95 latency, as measured: docx 60.0 / 44.5 s and pdf 48.6 / 73.3 s (runs 1 / 2) against the baseline's 61.0 / 58.0 s. No retries happened on pdf, so the pdf difference is not retry cost. Two runs are too few to say more.
 
 ### Failure causes
 
-PENDING: needs the full reports `agf-run1.json` / `agf-run2.json` (gitignored, on the M1) for the per-question `support_rank`, `support_score` and `retried`. Run 1 has 1 pdf and 4 docx answerable misses; run 2 has 1 pdf and 3 docx.
+Answerable questions not answered correctly, from the full reports (baseline: the 7.4 table in `design.md`). `support_rank` / `support_score` are the supporting chunk's retrieval position and similarity.
 
+| Cause | Baseline docx / pdf | Run 1 docx / pdf | Run 2 docx / pdf |
+| --- | --- | --- | --- |
+| Abstained with the source retrieved | 0 / 6 | 1 / 1 | 1 / 1 |
+| Citation-only reply | 4 / 1 | 0 / 0 | 0 / 0 |
+| Wrong or unsupported | 2 / 2 | 2 / 0 | 1 / 0 |
+| Abstained, retrieval missed | 1 / 0 | 1 / 0 | 1 / 0 |
+
+| Question | Cause | support_rank | support_score | Runs |
+| --- | --- | --- | --- | --- |
+| docx q20 | abstained, source retrieved | 5 | 0.633 | 1, 2 |
+| docx q21 | abstained, retrieval missed | null | null | 1, 2 |
+| docx q27 | wrong or unsupported | 1 | 0.889 | 1 only (correct in run 2) |
+| docx q28 | wrong or unsupported | 1 | 0.696 | 1, 2 |
+| pdf q21 | abstained, source retrieved | 1 | 0.655 | 1, 2 |
+
+- Citation-only replies are gone (5 in the baseline, 0 in both runs), and the six pdf abstentions with the source retrieved fell to one. These two causes were the target of this change.
+- The remaining misses are stable across runs except docx `q27`, the only question that differs between the runs on either connector; it accounts for the docx correctness spread.
+- The model was called for all 40 questions on both connectors in both runs. The one retry in each docx run was `q40` (see above).
 
 ### Decision: keep the retry
 
