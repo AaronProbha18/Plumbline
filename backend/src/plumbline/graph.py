@@ -15,7 +15,14 @@ NOT_IN_SOURCES = "NOT_IN_SOURCES"
 DEFAULT_THRESHOLD = 0.3
 
 PROMPT = """Answer the question using ONLY the sources below.
-Cite every claim with the source id in square brackets, e.g. [c1].
+Write the answer sentence first, then cite every claim with its source id in
+square brackets after it. Never reply with citations alone.
+
+Example:
+Sources: [c1] The office opens at 9am.
+Question: When does the office open?
+Answer: The office opens at 9am [c1].
+
 If the sources do not contain the answer, reply with exactly {sentinel} and nothing else.
 
 Sources:

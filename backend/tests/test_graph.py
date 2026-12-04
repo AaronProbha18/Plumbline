@@ -92,3 +92,11 @@ def test_prompt_contains_sources():
     assert "[c2] (Doc 2, p. 2)\ntext 2" in prompt
     assert "NOT_IN_SOURCES" in prompt
     assert "What is the refund window?" in prompt
+
+
+def test_prompt_asks_answer_first_with_worked_example():
+    _, llm = _run([_chunk(1, 0.9)], "x [c1]")
+
+    (prompt,) = llm.prompts
+    assert "answer sentence first" in prompt
+    assert "Answer: The office opens at 9am [c1]." in prompt
