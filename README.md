@@ -19,9 +19,9 @@ or say the answer is not in your sources. Answer quality is measured, not
 assumed: every supported connector must clear an 80% accuracy bar on its
 evaluation set.
 
-[![Plumbline launch video: cited answers, honest abstention, a 0.80 quality gate](docs/assets/launch/brag.jpg)](docs/assets/launch/brag.mp4)
+https://github.com/user-attachments/assets/dff6077b-1fc1-48f3-bed0-e9558695d972
 
-*20-second launch video (click to play). Made with [/brag-slim](https://github.com/latent-spaces/brag); the question, answer and document name in it are fictional.*
+*20-second launch video, made with [/brag-slim](https://github.com/latent-spaces/brag). The question, answer and document name in it are fictional.*
 
 **Status:** pre-alpha. PDF and Word (DOCX) documents, local models via
 Ollama or any provider LangChain supports.
