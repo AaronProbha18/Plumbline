@@ -70,6 +70,10 @@ FAILED tests/test_pdf_connector.py::test_table_row_cells_on_one_line[meeting-not
 5 failed, 4 passed in 0.77s
 ```
 
-After 3.2 (pdfplumber), `uv run pytest tests/test_pdf_connector.py`: 9 passed (conformance kit, corrupt files raise `ParseError`, page locators and title, no-text PDF, entry point, five table rows). Golden key facts on their supporting pages: 30/30 (ad-hoc script over `evals/connectors/pdf/golden.yaml`, first supporting page per question). Full `pytest`: 382 passed, 242 skipped, 1 failed: `tests/test_models.py::test_chat_model_temperature_is_zero_and_judge_has_no_override` fails with `ImportError: ... requires the langchain-ollama package`; it fails the same without this change (checked by stashing) and is unrelated. `ruff check` and `ruff format --check` clean.
+After 3.2 (pdfplumber), `uv run pytest tests/test_pdf_connector.py`: 9 passed (conformance kit, corrupt files raise `ParseError`, page locators and title, no-text PDF, entry point, five table rows). Golden key facts on their supporting pages: 30/30 (ad-hoc script over `evals/connectors/pdf/golden.yaml`, first supporting page per question). Golden key-fact check output (ad-hoc script, first supporting page per answerable question, case-insensitive, newlines folded): `30 / 30`, no `MISS` lines.
+
+Full suite, clean setup (`uv sync --locked --extra ollama`, Postgres up via `docker compose up -d db`), `uv run python -m pytest -q -rs` in `backend/`: **624 passed, 1 skipped** (the skip is `tests/test_models.py:67`, needs a running Ollama). `ruff check` and `ruff format --check` clean.
+
+The first run of the suite was a setup problem (Postgres down, `ollama` extra missing) and is not a result. The clean run found one real break: `tests/test_error_map.py::test_parse_error_422` asserted pypdf's exception text (`Stream has ended unexpectedly`) in the log. pdfplumber's text for the same input is `No /Root object! - Is this really a PDF?`, so the assertion now checks `No /Root object`. The `ParseError` and its 422 body are unchanged.
 
 `pypdf` moved from runtime to the dev group, not removed: `tests/test_pdf_connector.py` still imports `PdfWriter` to build the blank-page fixture. Its locked version stays 7.1.0. New locked packages: pdfplumber 0.11.11, pdfminer-six, pypdfium2, pillow, cryptography, cffi, pycparser (the set licence-checked in 1.1).
