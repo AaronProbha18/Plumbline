@@ -6,13 +6,19 @@ through **connectors**, is chunked and embedded into **Postgres +
 pgvector**, and is answered by a small **LangGraph** graph that runs inside
 the **FastAPI** process. A React + **assistant-ui** chat (the vendored
 styled kit on Tailwind, [ADR 0003](../adr/0003-styled-chat-kit.md)) is
-served from the same origin.
+served from the same origin. It is a small app shell: a sidebar and one
+page at a time: the chat, a Documents page, a Connectors page and an Unanswered page.
 
 ```mermaid
 flowchart LR
-  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /chat SSE; POST /feedback; GET /quality| API[FastAPI api/app.py]
-  API --> ING[ingestion.ingest]
+  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}; GET /quality; GET /models/chat/status; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck; POST /unanswered/recheck-all; GET /jobs/{job_id}| API[FastAPI create_app in api/app.py]
+  API --> DOCS[features/documents: service -> repo] --> DB
+  DOCS --> ING[ingestion.ingest]
   API --> G[graph.build_graph]
+  API --> CONV[features/conversations: service -> repo] --> DB
+  API --> UNA[features/unanswered: service -> repo] --> DB
+  API --> JOBS[features/jobs: service -> JobRunner] --> RUN[infra/jobs: worker thread] --> DB
+  API --> COL[features/collections: service -> repo] --> DB
   ING --> C[connectors via entry points]
   ING --> DB[(Postgres + pgvector)]
   G --> R[retrieval.retrieve] --> DB
@@ -22,30 +28,36 @@ flowchart LR
 ```
 
 Design decisions and their reasons live in
-[design.md](../../openspec/changes/archive/2026-11-26-rag-foundation/design.md) (D1–D10) and
-[docs/adr/](../adr/). This page is the map; those are the why.
+[design.md](https://github.com/AaronProbha18/Plumbline/blob/main/openspec/changes/archive/2026-11-26-rag-foundation/design.md) (D1–D10) and
+[docs/adr/](../adr/0001-connector-contract.md). This page is the map; those are the why.
 
 ## Where things live
 
-The full tree is in [AGENTS.md](../../AGENTS.md#layout). Where new work
+The full tree is in [AGENTS.md](https://github.com/AaronProbha18/Plumbline/blob/main/AGENTS.md#layout). Where new work
 goes:
 
 | Adding… | Goes in |
 | --- | --- |
 | a file connector | its own package, registered under the `plumbline.connectors` entry point ([guide](../guides/connector-development-guide.md)); built-ins in `backend/src/plumbline/connectors/builtin/` |
-| an API route | `backend/src/plumbline/api/app.py` (thin: validate, call a module, map errors to status codes) |
+| an API route | `backend/src/plumbline/features/<name>/routes.py`, an `APIRouter` that `create_app()` in `api/app.py` includes (thin: validate, call a module; errors are mapped once in `api/errors.py`). Providers (`get_conn`, `get_retriever`, `get_recorder`, ...) and the model caches live in `api/deps.py`. `get_conn` borrows a connection from the pool that the app's lifespan opens (`infra/db.py`, stored on `app.state.pool`); the pool is per process, so N workers hold up to N x `PLUMBLINE_DB_POOL_MAX` Postgres connections. `tests/test_boundaries.py` limits what a routes file may import (ADR 0005); today's flat-module imports sit in its temporary `LEGACY_ROUTE_IMPORTS` allowlist, and a service's (today `features/unanswered/service.py` -> `plumbline.graph`) in `LEGACY_SERVICE_IMPORTS`; each entry names the issue that removes it, and an entry the file no longer needs fails the test |
 | a schema change | a new revision in `backend/migrations/versions/` |
-| a UI component | `frontend/src/chat/` or `frontend/src/upload/`, or a new folder per feature; vendored kit parts in `frontend/src/components/` ([guide §4.1](../guides/frontend-development-guide.md#4-components)) |
-| the quality summary the UI shows | `backend/src/plumbline/quality.py` (`GET /quality`) |
-| answer feedback and its export | `backend/src/plumbline/feedback.py` (`plumbline-feedback-export`) |
+| a UI page or component | `frontend/src/chat/`, `conversations/`, `documents/`, `collections/`, `connectors/`, `unanswered/` or `shell/` (navigation and layout), or a new folder per feature; vendored kit parts in `frontend/src/components/` ([guide §4.1](../guides/frontend-development-guide.md#4-components)) |
+| the quality summary the UI shows | `backend/src/plumbline/features/quality/service.py` (`GET /quality`); the Connectors page reads it |
+| the chat model's status (active or unavailable, with a fixed reason) | `backend/src/plumbline/model_status.py`, called by `GET /models/chat/status[?refresh=true]`. An `ollama:` model is looked up with `GET {base}/api/tags` (2 s timeout); any other provider gets one tiny prompt. The result is cached in memory for 30 s per process and `refresh=true` skips the cache. Reasons are fixed ("Model server not reachable", "Model not installed", "Model check failed", "No model configured"); no URL, key or exception text reaches the client. `GET /health` is unchanged and never calls the model |
+| the list of loaded connectors | `features/quality/` (`GET /connectors`: `routes.py` calls `service.list_connectors`, over the registry) |
+| saved conversations (list, open, rename, delete) | `backend/src/plumbline/features/conversations/`: `routes.py` calls `service.py` (title rules, not-found and invalid-title errors, and `record_turn`, one transaction that creates or resolves the conversation, calls `features.feedback.service.record_answer` and touches the conversation), which calls `repo.py` (SQL). `POST /chat` records through the `Recorder` that `get_recorder` in `api/deps.py` builds |
+| the unanswered list (refused and wrong-marked questions), dismiss and restore | `backend/src/plumbline/features/unanswered/`: `routes.py` calls `service.py` (days, reason and not-found rules, the re-check, `ensure_row`), which calls `repo.py` (SQL), for `GET /unanswered` and `POST /unanswered/{id}/dismiss`, `/restore` and `/recheck`, and `POST /unanswered/recheck-all` (starts the Re-check all job); the Unanswered page and the sidebar count use them; `features/feedback/service.py` creates each question's row when it writes |
+| collections (create, rename, delete, membership) | `backend/src/plumbline/features/collections/`: `routes.py` calls `service.py` (name rules, not-found and duplicate errors), which calls `repo.py` (SQL). `POST /documents` and `GET /documents` call `service.py`, and `api/deps.py` calls its `resolve_scope` |
+| answer feedback and its export | `backend/src/plumbline/features/feedback/`: `routes.py` calls `service.py` (`record_answer`, `save_feedback`, `export_candidates`), which calls `repo.py` (SQL); `cli.py` is `plumbline-feedback-export` |
+| public ids (`new_public_id`) and the request error bases (`PlumblineError`, `NotFound`, `Conflict`, `InvalidInput`, `Unsupported`) | `backend/src/plumbline/core/` (`ids.py`, `errors.py`); the bottom layer ([ADR 0005](../adr/0005-backend-feature-packages.md)) |
 | an eval set | `evals/connectors/<name>/{corpus/,golden.yaml}` |
 
 ## Flows
 
 ### Ingest: `POST /documents`
 
-1. `api/app.py` `upload_document` passes the bytes and filename to
-   `ingestion.ingest`.
+1. `features/documents/routes.py` `upload_document` calls `features/documents/service.py`
+   `upload`, which passes the bytes and filename to `ingestion.ingest`.
 2. SHA-256 of the bytes. If that hash is already stored, return the
    existing document (**200**, `created: false`), with no other work.
 3. Pick the connector by file extension. If none matches:
@@ -57,9 +69,25 @@ goes:
 6. **Embed before writing anything**, so a provider failure stores nothing.
 7. Insert the document and all chunks in **one transaction** → **201**.
 
+**Into a collection.** `POST /documents` also takes an optional
+`collection_id` form field. The service's `upload` resolves it first (**404**
+for an unknown id, before any parsing or embedding), ingests as above, then
+adds the document to the collection, whether it is new or already indexed
+(`INSERT ... ON CONFLICT DO NOTHING`). Ingestion itself does not know about
+collections.
+
+### Index the samples: `POST /documents/samples`
+
+`features/documents/routes.py` `index_samples` calls `features/documents/service.py`
+`index_samples`, which runs `ingestion.ingest` on each file
+in `PLUMBLINE_SAMPLES_DIR` (`/app/samples` in the image), in name order, so
+the steps above apply to each file. Unreadable or unsupported files go into
+`failed`; the rest go into `indexed`. A missing directory returns **404**.
+
 ### Delete: `DELETE /documents/{document_id}`
 
-1. `api/app.py` `remove_document` calls `ingestion.delete_document`: one
+1. `features/documents/routes.py` `remove_document` calls `features/documents/service.py`
+   `delete`, which calls `features/documents/repo.py` `delete_document`: one
    `DELETE` by `public_id`. The chunks go with it through
    `ON DELETE CASCADE`.
 2. Deleted → **204**. Unknown or already deleted → **404**
@@ -70,10 +98,22 @@ goes:
 
 ### Ask: `POST /chat`
 
-1. `api/app.py` `chat` takes the last user message as the question and
-   builds the graph with an injected retriever and LLM.
+1. `features/chat/routes.py` `chat` passes the request and its injected
+   retriever, LLM, `Recorder`, scoper and threshold to `features/chat/service.py`
+   `answer`, which returns the stream's events in order and the route formats
+   them as SSE. `answer` takes the last user message as the question and
+   builds the graph with the retriever and LLM. The request may
+   carry a `conversation_id`; an unknown one is **404** before anything
+   runs, so no model call and no row. It may also carry `scope`, a list of
+   `col_` ids; `features/collections/service.py` `resolve_scope` drops unknown ids, and `null` or
+   `[]` means All documents. If the resolved scope holds no documents, the
+   stream is `scope_empty` then `done` (no `answer_id`), with no graph run
+   and nothing recorded.
 2. `graph.build_graph` runs `retrieve` (`retrieval.retrieve`: exact cosine
-   top-k).
+   top-k). With a scope, `collection_ids` filters the chunk query in SQL
+   (documents in those collections) before ranking, so top-k only sees
+   in-scope chunks; without one the query is unchanged. Unsorted documents
+   are searched only with All documents.
 3. If there are no chunks, or the best score is below
    `PLUMBLINE_ABSTAIN_THRESHOLD`, it goes to **abstain**, and the LLM is
    not called.
@@ -81,39 +121,201 @@ goes:
    must answer only from them and cite every claim. A reply of
    `NOT_IN_SOURCES`, or one with no valid citation, becomes an
    abstention.
-5. The result is recorded as one `answers` row (`feedback.record_answer`).
+5. The result is recorded as one `answers` row
+   (`features.feedback.service.record_answer`), through the `Recorder` (`features/conversations/service.py`) that
+   `get_recorder` builds. In one transaction it also
+   creates the conversation, titled from the question, when the request
+   named none, stores the answer's `conversation_id` and sets the
+   conversation's `updated_at`. `record_turn` raises `NotFound` for a
+   `conversation_id` that no longer exists and stores nothing; if the
+   conversation was deleted after step 1's check, the stream is the single
+   `error` of step 6. Answers are grouped only: the model still
+   sees just the last message.
 6. The whole result is computed **before** the response starts (D8,
    option A), then streamed as SSE: `delta…`, `citations`, `done`; or
-   `abstain`, `done`; each `done` carries the answer's public `answer_id`.
-   If anything fails, including recording, the stream is a single `error`
-   with a generic message and no `answer_id`. There is never a confidence
-   score.
+   `abstain`, `done`; each `done` carries the answer's public `answer_id`
+   and the `conversation_id`. If anything fails, including recording, the
+   stream is a single `error` with a generic message, no `answer_id`, and
+   no conversation created. There is never a confidence
+   score. A scoped refusal reads "I can't answer that from <names>."
+   The recorder copies the resolved scope (`[{id, name}]`) onto the
+   `answers` row and sets `conversations.scope` to it on each turn, so a
+   later rename or delete of a collection leaves it unchanged.
+
+### Collections: `/collections`
+
+Each route calls one function in `features/collections/service.py`. Collections organise
+documents; retrieval ignores them.
+
+1. `GET /collections` lists them by name, each with `id` (`col_<ULID>`),
+   `name` and `document_count`.
+2. `POST /collections` and `PATCH /collections/{id}` trim the name, which
+   must be 1 to 100 characters (**422**) and unique ignoring case (**409**,
+   from the unique index on `lower(name)`); `PATCH` on an unknown id is
+   **404**. `POST` is **201**.
+3. `DELETE /collections/{id}` is **204**, or **404** for an unknown id. The
+   documents stay; a document left in no collection is Unsorted.
+4. `PUT` and `DELETE /collections/{id}/documents/{document_id}` add or
+   remove one membership. Both are idempotent and **204**; an unknown
+   collection or document is **404**.
+5. `GET /documents` gives each document a `collections` list of
+   `{id, name}`, ordered by name; the Documents page filters on it.
+
+### Saved conversations: `/conversations`
+
+A conversation is a title plus the `answers` rows that point at it, in
+`created_at` order. Each route calls one function in `features/conversations/service.py`.
+
+1. `GET /conversations` lists them, newest `updated_at` first: `conversation_id`,
+   `title`, `updated_at`.
+2. `GET /conversations/{id}` returns the title, the chat's `scope`
+   (null for All documents) and the turns (question,
+   answer, `abstained`, `scope`, `answer_id` and citations). Each citation carries
+   `indexed`: true while its document still exists in `documents`, so a
+   deleted source still shows, marked. An unknown id is **404**.
+3. `PATCH /conversations/{id}` renames it. The title is trimmed and must be 1
+   to 200 characters, else **422**; an unknown id is **404**.
+4. `DELETE /conversations/{id}` is **204**, or **404** for an unknown id. The
+   answers and their feedback stay (`answers.conversation_id` becomes null),
+   because feedback feeds the export.
 
 ### Rate an answer: `POST /feedback`
 
 1. The UI shows thumbs up and down on a recorded answer (answers and
    abstentions alike); thumbs down can add a reason and comment.
-2. `feedback.save_feedback` upserts the one `feedback` row for that answer,
-   so a change replaces the earlier rating: **204**. An unknown `answer_id`
+2. `features.feedback.service.save_feedback` upserts the one `feedback` row for
+   that answer, so a change replaces the earlier rating: **204**. An unknown `answer_id`
    is **404**, an invalid body **422**.
+
+### List unanswered questions: `GET /unanswered`
+
+1. `days` is 7, 30 or 90, or absent for all time; any other value is **422**.
+   `dismissed` is `false` by default (dismissed groups are hidden) or `true`
+   (only dismissed groups).
+2. `service.list_groups` reads `answers LEFT JOIN feedback` for events that
+   are a refusal (`abstained`) or a thumbs down, skipping refusals that had a
+   scope (the answer may sit in a collection that was not searched; a thumbs
+   down on a scoped answer still counts), keeps those created in the
+   range, and groups them by question ignoring case and extra spaces. The
+   group's key is that normalised text, and it joins `unanswered_questions` on
+   the key for the group's opaque `uq_` id and its dismissal. Counts stay
+   derived from `answers` and `feedback`.
+3. Each group carries the `id`, the latest question text, the count and last
+   date of its in-range events, and the latest event's `reason`:
+   `not_in_documents` for a refusal, or `marked_wrong` with the stored
+   `feedback_reason` (null when none was given). `dismissal_reason` is set
+   only on dismissed groups. `dismissed_at` is the dismissal time (null when
+   open) and `count_since_dismissed` is the number of in-range events after
+   it (0 when open). `may_be_answered` is true when the newest document's
+   `created_at` is later than both the group's last event and its
+   `last_rechecked_at`; an upload marks rows and removes none. A resolved group
+   (`resolved_at` set) is hidden unless it has an event newer than
+   `resolved_at`. There are no scores, internal ids or answer text.
+4. The response is `{items, counts}`. `counts` is `{open, dismissed}`, the
+   number of groups in each state for the same `days`, whichever `dismissed`
+   value was asked for; the Open and Dismissed tabs show them. `items` holds
+   at most 100 groups, the newest by last asked date, while `counts` stays the
+   full total; the page says "Showing the 100 most recent of N" when the
+   current tab has more.
+5. The sidebar's Unanswered count is `counts.open` from the same call with
+   `days=30`, so it is the true number past the 100-item limit, refreshed
+   after every chat answer, dismiss and restore; a refusal in the chat links
+   to the page, also when the question is dismissed.
+
+### Dismiss and restore: `POST /unanswered/{id}/dismiss`, `/restore`
+
+1. `record_answer` (when the answer abstained) and `save_feedback` (when the
+   rating is down) create the question's `unanswered_questions` row
+   (`ON CONFLICT (key) DO NOTHING`), `record_answer` in its caller's
+   transaction and `save_feedback` in its own, so every listed group
+   has a row. Migration `0004` backfilled the existing ones.
+2. Dismiss stores `dismissed_at`, and optionally `dismissal_reason` (`fixed`,
+   `not_a_problem`, `other`) and `dismissal_note` (max 500 characters). When
+   the group's latest event is Marked wrong, a reason is required (**422**
+   without). An unknown id is **404**; success is **204**. Answers and feedback
+   are not touched, so a later refusal of the same question stays hidden while
+   its count grows.
+3. Restore clears the three columns (**204**; unknown id **404**) and the group
+   returns with its full count.
+
+### Re-check a question: `POST /unanswered/{id}/recheck`
+
+1. `service.recheck` takes the group's latest question text and runs it
+   through `build_graph` with the chat's retriever and model, without the
+   recorder: no answer, conversation or turn is written, so the ask count does
+   not change. An unknown or dismissed id is **404** `Not found`.
+2. A cited answer sets `resolved_at`, `resolved_document_id` (the first
+   citation's document, `ON DELETE SET NULL`), `resolved_document_title` (copied
+   so it survives a delete) and `last_rechecked_at`, and returns
+   `{resolved: true, document_title}`. A refusal sets only `last_rechecked_at`
+   and returns `{resolved: false}`. Any pipeline error is **503** `Re-check
+   failed` and nothing is written.
+3. Deleting the resolving document does not bring the group back; only a new
+   unanswered event after `resolved_at` does.
+4. Re-check all is a background job, below.
+
+### Re-check all: `POST /unanswered/recheck-all`, `GET /jobs/{job_id}`
+
+1. The body is `{"days": 7 | 30 | 90 | null}` (another value is **422**, as for
+   the list). `service.start_recheck_all` snapshots the ids of the open groups
+   the list would show for that range (at most 100) and calls
+   `JobRunner.submit("recheck_all", {days, ids})`. The route answers **202**
+   `{job_id}` for a new job, or **200** with the id of the job already running:
+   at most one `queued` or `running` job per kind, enforced by a partial unique
+   index on `jobs`, so two starts at once still make one job.
+2. `infra/jobs.InProcessJobRunner` hands the job to one worker thread, which
+   borrows its own pool connection and runs `service.recheck_all`: the
+   existing re-check for each id in turn, calling `progress(done, total)` after
+   each. A dismissed or failing group is added to `failed` and the rest go on.
+   The result is `{resolved, still, failed: [public ids]}`.
+3. `GET /jobs/{job_id}` returns `{id, kind, state, done, total, result, error,
+   created_at, started_at, finished_at}`, `state` being `queued`, `running`,
+   `succeeded` or `failed`; an unknown id is **404** `Job not found`. A failed
+   job's `error` is always the fixed text `job failed` (the exception is
+   logged) or `interrupted by restart`, never exception text or a path.
+4. The page polls the job every second while it runs (a failed poll is retried after 1 s, 2 s, then 4 s; a 404 or a fourth failure in a row stops it), keeping the id in
+   `sessionStorage` for the tab, so leaving the page stops polling, not the job,
+   and coming back in the same tab resumes its progress. A second tab, or a
+   browser without the stored id, shows nothing until Re-check all is clicked,
+   which returns the running job's id. There is no endpoint that finds the
+   active job.
+5. **Single API process.** Startup marks every `queued` or `running` job
+   `failed` (`interrupted by restart`), so a second API process would fail the
+   first one's live job when it started. `submit` heals the same way without a
+   restart: each row carries the `runner_id` of the process that queued it, and
+   an active row with another id (or none) is failed before the new job is
+   inserted; this process's own active job is never touched. Run one API process until a queue is
+   decided (F43). Other requests are served while a job runs: the work is off
+   the request path, on its own thread and connection.
 
 ### Review feedback: `plumbline-feedback-export`
 
-`feedback.export_candidates` turns every feedback row into a candidate in
-the `golden.yaml` shape and writes it to `evals/feedback/candidates.yaml`
+`features.feedback.service.export_candidates` turns every feedback row into a
+candidate in the `golden.yaml` shape and writes it to `evals/feedback/candidates.yaml`
 (git-ignored). A maintainer reviews it and copies entries into a golden set
-by hand; nothing is added automatically ([evals README](../../evals/README.md#feedback-candidates)).
+by hand; nothing is added automatically ([evals README](https://github.com/AaronProbha18/Plumbline/blob/main/evals/README.md#feedback-candidates)).
+
+### List connectors: `GET /connectors`
+
+1. The route returns the registry that `get_connectors` loaded at startup. It
+   uses no database and no model.
+2. Each entry has `name`, `extensions`, `contract_version` and `builtin` (true
+   for connectors shipped in this repo, derived from the class's module), sorted by name.
+   A connector the registry skipped (it failed to load, or declares another
+   contract version) is not listed. The names equal the keys of `/quality`.
 
 ### Show the last eval: `GET /quality`
 
 1. The route reads the runner's summary file on every request:
    `PLUMBLINE_EVAL_SUMMARY`, default `evals/reports/latest.summary.json`.
    It uses no database and no model.
-2. `quality.load_quality` returns `not_measured` (with the eval command) when
-   the file is missing or invalid, the run stopped at the judge gate (exit 2)
+2. `load_quality` in `features/quality/service.py` returns `not_measured` (with
+   the eval command) when the file is missing or invalid, the run stopped at the judge gate (exit 2)
    or was sampled. Otherwise it returns allowlisted fields only: PASS/FAIL per
    connector as the runner wrote it, the three gated metrics, run date, model
-   ids and threshold.
+   ids and threshold. Each connector also carries its answerable and
+   unanswerable question counts when the summary has them (the runner writes
+   them; an older summary has none, and the page omits them).
 3. `config_matches` compares the evaluated chat model, embedding model and
    abstain threshold with the running ones; the judge is not compared. The
    route always answers **200**.
@@ -131,6 +333,24 @@ by hand; nothing is added automatically ([evals README](../../evals/README.md#fe
 4. Write the JSON report → **exit 0** (all pass) or **1**. The database is
    always dropped.
 
+### Open a page: `/app/<page>`
+
+The chat is at `/`, a saved conversation at `/app/chats/{id}`, Documents at
+`/app/documents`, Connectors at `/app/connectors` and Unanswered at `/app/unanswered`. The UI owns routing
+(`frontend/src/shell/route.ts`, over the History API), and client pages live
+under `/app/` so they cannot collide with an API path. In production,
+`api/app.py` serves `index.html` for `GET /app/{path}` when
+`PLUMBLINE_UI_DIR` is set, so a reload or a shared page link works; any
+other unknown path still gets the API's own 404. The Documents page uses the `/documents` and `/collections` routes, the Unanswered page uses `GET /unanswered`, and the
+Connectors page joins `/connectors`, `/quality` and `/documents` in the
+browser, by connector name. The
+chat stays in memory while the person moves between pages
+([guide §1.4](../guides/frontend-development-guide.md#1-code-organisation)).
+A saved conversation is loaded with `GET /conversations/{id}` when its URL
+opens. After the first answer of a new chat the URL is replaced with
+`/app/chats/{id}` (no history entry) and the sidebar list refreshes; New
+chat goes back to `/` with an empty thread and leaves the list as it was.
+
 ## Boundary rules
 
 These are enforced by `backend/tests/test_boundaries.py`, so breaking one
@@ -143,13 +363,30 @@ fails CI.
   (`plumbline.connectors.contract`), the same surface a third-party
   connector gets. If a built-in needs more, the contract is missing
   something.
-- **Configuration is read in a few places only:** `models.py` (models),
-  `db.py` (database location), and the composition roots `api/app.py` and
-  `evals/runner.py` (thresholds), plus the migration (vector dimension).
-  `config.py` only rejects pre-rename variable names at startup.
-  Everything else takes its inputs as arguments.
+- **`core/settings.py` is the only reader of the environment.** It builds
+  one frozen `Settings` (`Settings.from_env()`); the API gets it per request
+  through `api/deps.get_settings`, `create_app()` builds it once at startup,
+  and `evals/runner.py` builds it once and passes it down. The one exception
+  is the vector dimension, which migration `0001` reads from
+  `PLUMBLINE_EMBEDDING_DIM`. `tests/test_boundaries.py` enforces the rule. `database_url` is
+  hidden from `repr`, and error messages name a variable, never its value.
+- **`core/` is the bottom layer.** It does no I/O and imports no `psycopg`,
+  `fastapi`, `httpx` or other `plumbline` package, so every module can use it.
 - **Evals exercise production code**, never a copy of it. A metric that
   moves reflects a real behaviour change.
+
+### Settings
+
+| Variable | Default | What fails, and when |
+| --- | --- | --- |
+| `DATABASE_URL` | local compose database | a wrong URL fails at the first connection; the app still starts, and a request waits up to 5 s for a connection, then returns 500 |
+| `PLUMBLINE_DB_POOL_MIN`, `PLUMBLINE_DB_POOL_MAX` | `1`, `5` | not an integer, below 1, or min above max: `PLUMBLINE_DB_POOL_MIN must not exceed PLUMBLINE_DB_POOL_MAX` (or the matching message), at startup. The pool is per process: N workers use up to N x `PLUMBLINE_DB_POOL_MAX` connections |
+| `PLUMBLINE_LLM`, `PLUMBLINE_EMBEDDINGS` | unset | API: starts, `/health` shows `chat_model: null`; first use of the model raises `PLUMBLINE_<X> is not set`. Eval runner: required at start (exit 2) |
+| `PLUMBLINE_JUDGE_LLM` | unset | same: required by the eval runner, raised on first use elsewhere |
+| `PLUMBLINE_MODEL_BASE_URL` | unset | none at startup; a bad endpoint fails when a model is used |
+| `PLUMBLINE_ABSTAIN_THRESHOLD` | `0.3` | not a number: `PLUMBLINE_ABSTAIN_THRESHOLD must be a number`, at startup (API) or runner start |
+| `PLUMBLINE_EVAL_SUMMARY`, `PLUMBLINE_SAMPLES_DIR` | `evals/reports/latest.summary.json`, `evals/connectors/pdf/corpus` | a missing summary shows quality as not measured; a missing samples directory returns 404 from `POST /documents/samples` |
+| `PLUMBLINE_UI_DIR` | unset | unset or not a directory: the UI is not served |
 
 ## Data model and migrations
 
@@ -157,11 +394,22 @@ fails CI.
 | --- | --- | --- |
 | `documents` | one row per unique file | `content_hash` (SHA-256) is unique: the idempotency key. `public_id` is `doc_<ULID>`, the only id clients ever see. |
 | `chunks` | text + locator + `embedding vector(N)` | `ON DELETE CASCADE` from `documents`; unique `(document_id, ordinal)` |
-| `answers` | one row per answer or abstention `/chat` returned | `public_id` is `ans_<ULID>`. Holds the question, answer text, `abstained`, model ids and abstain threshold, and `citations` as JSONB (`document_id`, `title`, `filename`, `locator`) **copied** so a later document delete doesn't lose it. |
+| `answers` | one row per answer or abstention `/chat` returned | `public_id` is `ans_<ULID>`. Holds the question, answer text, `abstained`, model ids and abstain threshold, and `citations` as JSONB (`document_id`, `title`, `filename`, `locator`) **copied** so a later document delete doesn't lose it. `scope` is JSONB `[{id, name}]` copied at answer time, null for All documents. `conversation_id` points at `conversations` with `ON DELETE SET NULL` (null for answers recorded before conversations existed, or after their chat was deleted). |
+| `conversations` | one row per saved chat | `scope` is the chat's current scope, same shape as `answers.scope`. `public_id` is `conv_<ULID>`. `title` is 1 to 200 characters (`CHECK`); `updated_at` is set when an answer is added or the chat is renamed. Created with the first answer, so there are no empty ones. |
+| `unanswered_questions` | one row per distinct refused or thumbs-down question | `public_id` is `uq_<ULID>`. `key` is unique: the question lower-cased with spaces collapsed, the same expression the list groups by. `dismissed_at`, `dismissal_reason` (`fixed`, `not_a_problem`, `other`) and `dismissal_note` (max 500) hold a dismissal; `CHECK`s enforce the allowed values and length. `resolved_at`, `resolved_document_id` (`ON DELETE SET NULL` from `documents`), `resolved_document_title` and `last_rechecked_at` hold the result of a re-check. |
+| `jobs` | one row per background job | `public_id` is `job_<ULID>`. `kind` is `recheck_all`, `state` is `queued`, `running`, `succeeded` or `failed` (`CHECK`s). `done` and `total` hold progress, `payload` the input (JSONB), `result` the output once it succeeded, `error` fixed text, `runner_id` (nullable text, a uuid4 per process start) the API process that queued it. A partial unique index on `kind` where `state` is `queued` or `running` allows one active job per kind. |
+| `collections` | one row per named group of documents | `public_id` is `col_<ULID>`. `name` is trimmed, 1 to 100 characters (`CHECK`), unique on `lower(name)` (unique index). |
+| `document_collections` | which documents are in which collections | Surrogate `id`, unique `(document_id, collection_id)`; `ON DELETE CASCADE` from both `documents` and `collections`. A document with no row is Unsorted; that is not stored. |
 | `feedback` | at most one row per answer | `answer_id` is unique; `ON DELETE CASCADE` from `answers`. `rating` up or down, optional `reason` (down only) and `comment` (max 2000), enforced by `CHECK`s. |
+
+The Unanswered list is still derived from `answers` and `feedback` on every call; `unanswered_questions` only adds each question's public id, its dismissal and its re-check result.
 
 **Stored locally:** every question asked and every answer is kept, with no
 retention limit, so nobody should type real personal data into the chat.
+A conversation's title is its first question (or a name the person typed),
+so it carries the same text; the open question on classifying it and on
+retention is OQ-ANSWERS-001. `unanswered_questions.key` (the normalised question) and
+`dismissal_note` (free text) are stored text too and share that open question, as do collection names.
 The exported candidates file holds the same text.
 
 - Internal integer ids never leave the backend.
@@ -177,7 +425,7 @@ The exported candidates file holds the same text.
 `datamodel/` is a separate toolkit: a YAML description of Plumbline's schema that
 checks and generates DDL and an explorer
 ([ADR 0004](../adr/0004-yaml-data-model.md),
-[datamodel/README.md](../../datamodel/README.md)). Alembic remains the
+[datamodel/README.md](https://github.com/AaronProbha18/Plumbline/blob/main/datamodel/README.md)). Alembic remains the
 source of Plumbline's schema; `datamodel/models/plumbline/` mirrors it, and
 the `plumbline-drift` CI job fails when the two differ. The toolkit never
 reads `backend/` or touches Plumbline's database outside that job.
@@ -185,7 +433,7 @@ reads `backend/` or touches Plumbline's database outside that job.
 ## Configuration
 
 Every environment variable, with examples, is in the
-[README](../../README.md#quickstart-docker). Models are chosen as
+[README](https://github.com/AaronProbha18/Plumbline/blob/main/README.md#quickstart-docker). Models are chosen as
 `provider:model` strings and created through LangChain's provider-agnostic
 initializers, so switching provider is a `.env` change plus installing that
 provider's package (a `pyproject.toml` extra), never a code change.
@@ -200,4 +448,4 @@ provider's package (a `pyproject.toml` extra), never a code change.
   the question.
 - **Measurement:** the eval gates above, per connector, with a judge that
   is itself validated first. Details are in the
-  [eval plan](../../openspec/changes/archive/2026-11-26-rag-foundation/eval-plan.md).
+  [eval plan](https://github.com/AaronProbha18/Plumbline/blob/main/openspec/changes/archive/2026-11-26-rag-foundation/eval-plan.md).

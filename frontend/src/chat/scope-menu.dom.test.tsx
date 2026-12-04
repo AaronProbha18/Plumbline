@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { afterEach, expect, test, vi } from 'vitest'
+import type { Scope } from './adapter'
+import { ScopeChip } from './ScopeChip'
+import { ScopeContext } from './scopeContext'
+import { ScopeMenu } from './ScopeMenu'
+
+const collections = [
+  { id: 'col_hr', name: 'HR Policies', document_count: 2 },
+  { id: 'col_it', name: 'IT', document_count: 1 },
+]
+
+function Harness({ initial = null }: { initial?: Scope }) {
+  const [scope, setScope] = useState<Scope>(initial)
+  return (
+    <ScopeContext.Provider value={scope}>
+      <ScopeMenu collections={collections} scope={scope} onChange={setScope} />
+      <ScopeChip />
+    </ScopeContext.Provider>
+  )
+}
+
+afterEach(cleanup)
+vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }) // jsdom has none
+
+test('opens and closes from the keyboard, and announces each choice with its state', async () => {
+  const user = userEvent.setup()
+  render(<Harness />)
+  const trigger = screen.getByRole('button', { name: 'Search scope: All documents' })
+
+  trigger.focus()
+  await user.keyboard('{Enter}')
+  expect((await screen.findByRole('menuitemradio', { name: /All documents/ })).getAttribute('aria-checked')).toBe('true')
+  expect(screen.getByRole('menuitemcheckbox', { name: /HR Policies/ }).getAttribute('aria-checked')).toBe('false')
+
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(document.activeElement).toBe(trigger)
+})
+
+test('ticking collections scopes the chat and shows the chip; unticking the last returns to All documents', async () => {
+  const user = userEvent.setup()
+  render(<Harness />)
+  expect(screen.queryByText(/^Searching:/)).toBeNull()
+
+  await user.click(screen.getByRole('button', { name: /Search scope/ }))
+  await user.click(await screen.findByRole('menuitemcheckbox', { name: /HR Policies/ }))
+  await user.click(screen.getByRole('menuitemcheckbox', { name: /IT/ }))
+
+  expect(screen.getByText('Searching: HR Policies, IT')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Search scope: HR Policies, IT' })).toBeTruthy()
+
+  await user.click(screen.getByRole('menuitemcheckbox', { name: /HR Policies/ }))
+  await user.click(screen.getByRole('menuitemcheckbox', { name: /IT/ }))
+
+  expect(screen.queryByText(/^Searching:/)).toBeNull()
+  expect(screen.getByRole('button', { name: 'Search scope: All documents' })).toBeTruthy()
+})
+
+test('All documents clears the scope', async () => {
+  const user = userEvent.setup()
+  render(<Harness initial={[{ id: 'col_hr', name: 'HR Policies' }]} />)
+
+  await user.click(screen.getByRole('button', { name: /Search scope/ }))
+  await user.click(await screen.findByRole('menuitemradio', { name: /All documents/ }))
+
+  expect(screen.getByRole('button', { name: 'Search scope: All documents' })).toBeTruthy()
+})
+
+test('says so when there are no collections', async () => {
+  const user = userEvent.setup()
+  render(<ScopeMenu collections={[]} scope={null} onChange={() => {}} />)
+
+  await user.click(screen.getByRole('button', { name: /Search scope/ }))
+
+  expect(await screen.findByText('No collections yet')).toBeTruthy()
+})

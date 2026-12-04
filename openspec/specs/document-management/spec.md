@@ -3,26 +3,38 @@
 ## Purpose
 
 Listing and deleting indexed documents, through the API and the chat UI: what a person sees, what deletion removes, and that a deleted document is never used again. Introduced by the `document-list-delete` change (issue #12).
-
 ## Requirements
-
 ### Requirement: Document list
 
-The chat UI SHALL list indexed documents with title, type and date added,
-newest first, and SHALL show an empty state that points to upload when
-there are none.
+The Documents page SHALL list indexed documents with title, type and date
+added, newest first, SHALL let the person search by title and filter by
+type (All, PDF, Word), and SHALL show an empty state that points to upload
+when there are none. Uploading or deleting a document SHALL update the list
+and the sidebar's document count.
 
 #### Scenario: Two documents
 
 - **GIVEN** two indexed documents
-- **WHEN** the person opens the document list
+- **WHEN** the person opens the Documents page
 - **THEN** both appear with title, type and date added, newest first
 
 #### Scenario: No documents
 
 - **GIVEN** no indexed documents
-- **WHEN** the list opens
+- **WHEN** the Documents page opens
 - **THEN** an empty state points to upload
+
+#### Scenario: Search and filter
+
+- **GIVEN** a PDF titled "Alpha" and a Word document titled "Beta"
+- **WHEN** the person searches "alp", or filters by Word
+- **THEN** only "Alpha", or only "Beta", is listed
+
+#### Scenario: Count follows upload and delete
+
+- **GIVEN** the Documents page
+- **WHEN** the person uploads a file or deletes a document
+- **THEN** each works as the dialog did before, and the sidebar's document count updates
 
 ### Requirement: Delete a document
 
@@ -74,3 +86,14 @@ contrast in both themes.
 - **GIVEN** the list and its delete controls
 - **WHEN** used by keyboard only
 - **THEN** every control has an accessible name and a visible focus ring, delete asks for confirmation, and text meets 4.5:1 contrast in both themes
+
+### Requirement: Keyboard-only upload
+
+Uploading a file on the Documents page SHALL work by keyboard alone, with a visible focus indicator on every control the upload uses.
+
+#### Scenario: Keyboard-only upload
+
+- **GIVEN** a keyboard-only user on the Documents page
+- **WHEN** they upload a file
+- **THEN** every step is reachable with a visible focus indicator
+

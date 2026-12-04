@@ -1,6 +1,6 @@
 /// <reference types="node" /> // this test reads index.css from disk
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 // Guards the styling rules in docs/guides/frontend-development-guide.md §6.
@@ -13,16 +13,21 @@ const COLOUR = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|\boklch\(/
  * contrast depends on what is painted behind them.
  */
 const PAIRS: [text: string, background: string][] = [
-  ['--foreground', '--background'], // page text
-  ['--foreground', '--muted'], // assistant messages, user bubble
-  ['--muted-foreground', '--background'], // secondary text
+  ['--foreground', '--background'], // page text, Connectors page and cards, chat header title
+  ['--foreground', '--muted'], // assistant messages, user bubble, current sidebar item, metric bar fill and 0.80 mark on their track
+  ['--muted-foreground', '--background'], // secondary text, card extensions, run line, the first-run citation line and the chat header scope label
   ['--muted-foreground', '--muted'], // secondary text on muted surfaces
-  ['--primary-foreground', '--primary'], // primary buttons
+  ['--primary-foreground', '--primary'], // primary buttons, incl. Upload documents on the first-run screen
   ['--secondary-foreground', '--secondary'], // secondary buttons
   ['--accent-foreground', '--accent'], // hovered items
   ['--popover-foreground', '--popover'], // menus
+  ['--muted-foreground', '--popover'], // the menu's "Add to collections" heading
   ['--background', '--foreground'], // tooltips
-  ['--destructive', '--background'], // errors
+  ['--foreground', '--card'], // the model name in the sidebar card
+  ['--muted-foreground', '--card'], // the card's Model label
+  ['--success', '--card'], // the card's Active status
+  ['--destructive', '--card'], // the card's Unavailable status
+  ['--destructive', '--background'], // errors, Below bar, not-current note
 ]
 
 function tokenBlocks(source: string): { light: string; dark: string; rest: string } {
@@ -69,6 +74,18 @@ describe('design tokens', () => {
     expect(stray).toEqual([])
   })
 
+  it('measures every text colour the collections panel, chips and menus use', () => {
+    const files = ['collections/CollectionsPanel.tsx', 'collections/CollectionActions.tsx', 'collections/NewCollectionDialog.tsx', 'collections/RowMenu.tsx', 'documents/DocumentList.tsx', 'documents/DocumentsPage.tsx']
+    const colours = new Set(
+      files.flatMap((f) => [...readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf-8').matchAll(/\btext-([a-z-]+)\b/g)].map((m) => m[1])),
+    )
+    for (const c of [...colours].filter((c) => !/^(xs|sm|base|lg|xl|start|end|center|\d+xl)$/.test(c)))
+      expect(PAIRS.map(([t]) => t), `text-${c} is not measured`).toContain(`--${c}`)
+    // active panel item and chips (foreground or muted-foreground on muted), menu item hover, menu, errors
+    for (const pair of [['--foreground', '--muted'], ['--muted-foreground', '--muted'], ['--accent-foreground', '--accent'], ['--popover-foreground', '--popover'], ['--muted-foreground', '--popover'], ['--destructive', '--background']])
+      expect(PAIRS).toContainEqual(pair)
+  })
+
   it.each([
     ['light', light],
     ['dark', dark],
@@ -79,6 +96,44 @@ describe('design tokens', () => {
       expect(t[bg], `${bg} missing`).toBeDefined()
       expect(contrast(t[fg], t[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
     }
+  })
+
+  it('measures every text colour the chat header uses, on the background it sits on', () => {
+    const source = readFileSync(fileURLToPath(new URL('./chat/ChatHeader.tsx', import.meta.url)), 'utf-8')
+    const colours = [...source.matchAll(/\btext-([a-z-]+)\b/g)].map((m) => m[1]).filter((c) => !/^(xs|sm|base|lg|xl|\d+xl)$/.test(c))
+
+    expect(colours.length).toBeGreaterThan(0)
+    // text-background is the Undo toast's text on bg-foreground: the tooltip pair
+    for (const c of colours) expect(PAIRS, `text-${c} is not measured`).toContainEqual(c === 'background' ? ['--background', '--foreground'] : [`--${c}`, '--background'])
+  })
+
+  it('measures every text colour the Unanswered page uses, and the pairs its buttons use', () => {
+    const source = readFileSync(fileURLToPath(new URL('./unanswered/UnansweredPage.tsx', import.meta.url)), 'utf-8')
+    const colours = [...source.matchAll(/\btext-([a-z-]+)\b/g)].map((m) => m[1]).filter((c) => !/^(xs|sm|base|lg|xl|\[.*|\d+xl)$/.test(c))
+
+    expect(colours.length).toBeGreaterThan(0)
+    // text-background is the Undo toast's text on bg-foreground: the tooltip pair
+    for (const c of colours) expect(PAIRS, `text-${c} is not measured`).toContainEqual(c === 'background' ? ['--background', '--foreground'] : [`--${c}`, '--background'])
+    // Dismiss question (default), Dismiss and Restore (outline), Cancel (ghost, hover)
+    for (const pair of [['--primary-foreground', '--primary'], ['--foreground', '--background'], ['--foreground', '--muted']])
+      expect(PAIRS).toContainEqual(pair)
+  })
+
+  it.each([
+    ['light', light],
+    ['dark', dark],
+  ])('keeps the focus ring at 3:1 against the background in %s mode', (_, block) => {
+    const t = tokens(block)
+    expect(contrast(t['--ring'], t['--background'])).toBeGreaterThanOrEqual(3)
+  })
+
+  it('uses no translucent focus ring anywhere in src', () => {
+    const dir = fileURLToPath(new URL('.', import.meta.url))
+    const files = (readdirSync(dir, { recursive: true }) as string[]).filter(
+      (f) => /\.(tsx?|css)$/.test(f) && !/\.test\.tsx?$/.test(f),
+    )
+    const hits = files.filter((f) => /(outline-ring|ring-ring)\/\d+/.test(readFileSync(dir + f, 'utf-8')))
+    expect(hits).toEqual([])
   })
 
   it('computes contrast like the WCAG formula', () => {

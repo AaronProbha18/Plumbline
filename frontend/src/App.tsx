@@ -1,31 +1,65 @@
-import { AssistantRuntimeProvider, AuiConfig, Suggestions, useLocalRuntime } from '@assistant-ui/react'
-import { Thread } from '@/components/assistant-ui/elements/thread.aui'
-import { chatAdapter } from './chat/adapter'
-import { Upload } from './upload/Upload'
-
-// Welcome-screen suggestions: generic, so they fit any uploaded documents.
-const config = AuiConfig({
-  suggestions: Suggestions([
-    { title: 'Summarise', label: 'the main points of my documents', prompt: 'Summarise the main points of my documents.' },
-    { title: 'Find', label: 'key dates and deadlines', prompt: 'What key dates or deadlines do my documents mention?' },
-    {
-      title: 'Explain',
-      label: 'a term used in my documents',
-      prompt: 'Which technical terms do my documents use, and what do they mean?',
-    },
-  ]),
-})
+import { useState } from 'react'
+import { useConversation } from './conversations/useConversation'
+import { useConversations } from './conversations/useConversations'
+import { useDocuments } from './documents/useDocuments'
+import { useQuality } from './quality/useQuality'
+import { useUnanswered } from './unanswered/useUnanswered'
+import { AppShell } from './shell/AppShell'
+import { useCollapsed } from './shell/collapsed'
+import { adopt, leavesAfterDelete, newChat, syncTarget, type Target } from './shell/chatTarget'
+import { useChatModel, useModelStatus } from './shell/health'
+import { navigate, replace, useChatId, useRoute } from './shell/route'
 
 export default function App() {
-  const runtime = useLocalRuntime(chatAdapter)
+  const page = useRoute()
+  const chatId = useChatId()
+  const [collapsed, toggleCollapsed] = useCollapsed()
+  const documents = useDocuments()
+  const quality = useQuality()
+  const chatModel = useChatModel()
+  const { status: modelStatus, recheck } = useModelStatus()
+  const conversations = useConversations()
+  const unanswered = useUnanswered(30)
+  // What the chat shows. It follows the URL only while the chat page is open, so the chat
+  // survives a visit to Documents; a new `key` remounts it.
+  const [target, setTarget] = useState<Target>(() => syncTarget({ key: 0, adopted: false }, chatId))
+  const next = page === 'chat' ? syncTarget(target, chatId) : target
+  if (next !== target) setTarget(next)
+  const saved = useConversation(next.id && !next.adopted ? next.id : undefined)
+  const startNewChat = () => {
+    navigate('/')
+    setTarget((t) => newChat(t))
+  }
+
   return (
-    <AssistantRuntimeProvider runtime={runtime} config={config}>
-      <div className="flex h-dvh flex-col">
-        <Upload />
-        <div className="min-h-0 flex-1">
-          <Thread />
-        </div>
-      </div>
-    </AssistantRuntimeProvider>
+    <AppShell
+      page={page}
+      collapsed={collapsed}
+      onToggleCollapse={toggleCollapsed}
+      chat={next}
+      saved={saved}
+      onConversation={(id) => {
+        setTarget((t) => adopt(t, id))
+        replace(`/app/chats/${encodeURIComponent(id)}`)
+        conversations.refresh()
+      }}
+      onNewChat={startNewChat}
+      chats={{
+        items: conversations.conversations,
+        currentId: page === 'chat' ? next.id : undefined,
+        message: conversations.message,
+        onRename: (id, title) => void conversations.rename(id, title),
+        onDelete: async (id) => {
+          if (leavesAfterDelete(await conversations.remove(id), id, next.id)) startNewChat()
+        },
+      }}
+      unansweredCount={unanswered.counts.open}
+      onAnswer={unanswered.refresh}
+      documents={documents}
+      quality={quality}
+      chatModel={chatModel}
+      modelStatus={modelStatus}
+      onChatError={recheck}
+    />
   )
 }

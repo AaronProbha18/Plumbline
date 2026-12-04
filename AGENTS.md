@@ -28,7 +28,9 @@ Versions are not pinned here; check the lockfiles.
 ```text
 backend/                   Python package `plumbline` (uv project)
   src/plumbline/
-    api/app.py             FastAPI routes (/health, /documents, /chat); serves the built UI in Docker
+    api/app.py             create_app(): includes the routers, serves the built UI in Docker
+    api/deps.py            dependency providers, model caches
+    features/<name>/routes.py  one APIRouter per feature (ADR 0005)
     connectors/            contract.py (v1), registry.py (entry points),
                            builtin/ (pdf, docx), testing/ (conformance kit)
     ingestion.py           hash -> dedupe -> parse -> chunk -> embed -> atomic insert
@@ -53,6 +55,7 @@ docs/adr/                  architecture decision records - why things are the wa
 docs/architecture/         overview.md: components, flows, boundary rules, data model
 docs/guides/               backend, frontend and connector development guides
 docs/brand/                Plumbline logos and icons (source files; README has usage)
+mkdocs.yml                 docs site config (MkDocs Material, reads docs/); docs-requirements.txt pins the tooling; netlify.toml deploys it
 openspec/                  specs (living), changes (in flight), schemas (our workflow)
 .claude/                   Claude Code skills, commands, hooks; launch.json (dev servers for Desktop preview)
 Dockerfile                 one image: built UI + API
@@ -80,10 +83,10 @@ carry the handoff:
 
 | Group | Labels | Meaning |
 | --- | --- | --- |
-| `type:*` | feature, bug, chore, docs | what kind of work; issue and PR |
+| `type:*` | feature, bug, chore, docs, refactor | what kind of work; issue and PR |
 | `area:*` | backend, frontend, connector, evals, docs, infra | where it lands; issue and PR |
 | `status:*` | needs-triage -> ready-for-dev -> in-progress; blocked | where the issue is in the loops; issues only |
-| `answer-quality-change` | | can change answers: an eval run is required before merge |
+| `answer-quality-change` | | can change answers (form "Yes", or triage finds a retrieval, prompting, ranking, chunking, model or judge change): an eval run is required before merge |
 | `db-change` | | adds or changes an Alembic revision: update `datamodel/models/plumbline` in the same PR; the `plumbline-drift` CI job must pass |
 
 1. **Tier.** `rag-standard` is the default (proposal -> design -> specs +
@@ -94,6 +97,8 @@ carry the handoff:
 2. **No change needed** for repo-internal work: CI, lint, `.claude/`,
    `openspec/schemas/`, dependency bumps, ADR-only edits. Ship as a
    `chore/` PR.
+   A refactor of production code is not repo-internal: it gets a change, with
+   the tier chosen by rule 1.
 3. **One checkbox per loop.** A task that does not fit one plan/execute
    loop is split in `tasks.md`, not absorbed.
 4. **Evals are evidence.** A change with Answer quality = yes ships an
@@ -137,7 +142,7 @@ uv sync --extra ollama             # install, incl. the Ollama provider
 uv run ruff check . && uv run ruff format --check .
 uv run pytest                      # db tests skip if Postgres is down
 
-# frontend (from frontend/; on Windows use an upper-case drive letter, D:\...)
+# frontend (from frontend/)
 npm run lint && npm run build
 npm test
 
@@ -160,6 +165,10 @@ make validate MODEL=models/plumbline   # any target takes MODEL= (default models
 PYTHONPATH=tools uv run python tools/validate.py   # without make; same for ddl, explorer
 uv run pytest -q -rs
 
+# docs site (from repo root; tooling in docs-requirements.txt, see docs/guides/docs-site.md)
+pip install -r docs-requirements.txt
+mkdocs build --strict           # CI gate; a broken link fails it
+
 # openspec
 openspec list                      # active changes
 openspec schema validate <name>    # after editing a schema
@@ -168,3 +177,10 @@ openspec validate --all            # before opening a PR
 # GitHub (repo admin, from repo root; re-run after editing the files)
 sh scripts/apply_rulesets.sh       # branch ruleset for main + squash-only merging
 ```
+
+**Windows.** If a command fails with the error shown, use the alternative:
+
+| Command | Error | Use instead |
+| --- | --- | --- |
+| `npm test` (in `frontend/`) | `Vitest failed to find the current suite` on every file | Run from an upper-case drive path (`D:\...`, not `/d/...`) |
+| `uv run pytest` (in `backend/`) | `uv trampoline failed to canonicalize script path` | `uv run python -m pytest` |

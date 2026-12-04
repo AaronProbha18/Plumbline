@@ -49,8 +49,9 @@ def build_objects(m: Model) -> dict:
 
         idx: dict[str, str] = {}
         for ix in t.indexes:
-            name = f"ix_{t.table}_{'_'.join(ix.columns)}"
-            sql = f"CREATE {'UNIQUE ' if ix.unique else ''}INDEX {name} ON {t.table} ({', '.join(ix.columns)})"
+            name = ix.name(t.table)
+            target = f"({ix.expr})" if ix.expr else ", ".join(ix.columns)
+            sql = f"CREATE {'UNIQUE ' if ix.unique else ''}INDEX {name} ON {t.table} ({target})"
             if ix.where:
                 sql += f" WHERE {ix.where}"
             idx[name] = sql + ";"

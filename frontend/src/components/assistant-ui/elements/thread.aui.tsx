@@ -28,8 +28,11 @@ import {
   SquareIcon,
 } from "lucide-react";
 import type { FC } from "react";
-import { type Citation } from "@/chat/adapter";
+import { type Citation, type Scope } from "@/chat/adapter";
+import { AddedToUnanswered } from "@/chat/AddedToUnanswered";
 import { Citations } from "@/chat/Citations";
+import { ScopeChip } from "@/chat/ScopeChip";
+import { ScopeNote } from "@/chat/ScopeNote";
 import { FeedbackControls } from "@/feedback/FeedbackControls";
 
 const isNewChatView = (s: AssistantState) => s.thread.messages.length === 0;
@@ -139,7 +142,7 @@ const ThreadSuggestionItem: FC = () => {
       <SuggestionPrimitive.Trigger send asChild>
         <button
           type="button"
-          className="aui-thread-welcome-suggestion group hover:bg-foreground/[0.03] focus-visible:ring-ring/50 flex w-full items-baseline gap-2.5 rounded-md px-2 py-2 text-start text-sm transition-colors outline-none focus-visible:ring-1 motion-reduce:transition-none"
+          className="aui-thread-welcome-suggestion group hover:bg-foreground/[0.03] focus-visible:ring-ring flex w-full items-baseline gap-2.5 rounded-md px-2 py-2 text-start text-sm transition-colors outline-none focus-visible:ring-1 motion-reduce:transition-none"
         >
           <span
             aria-hidden
@@ -164,6 +167,7 @@ const Composer: FC = () => {
         data-slot="aui_composer-shell"
         className="border-foreground/10 focus-within:border-foreground/25 flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color]"
       >
+        <ScopeChip />
         <ComposerPrimitive.Input
           placeholder="Ask a question about your documents"
           className="aui-composer-input caret-primary placeholder:text-muted-foreground max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-1 text-base leading-6 outline-none"
@@ -231,6 +235,12 @@ const AssistantMessage: FC = () => {
   const citations = useAuiState(
     (s) => (s.message.metadata.custom?.citations as Citation[]) ?? NO_CITATIONS,
   );
+  const abstained = useAuiState((s) => s.message.metadata.custom?.abstained === true);
+  // A refusal inside a scope is not added to Unanswered (the server skips it).
+  const scoped = useAuiState((s) => !!(s.message.metadata.custom?.scope as Scope | undefined)?.length);
+  const answerId = useAuiState(
+    (s) => s.message.metadata.custom?.answerId as string | undefined,
+  );
 
   return (
     <MessagePrimitive.Root
@@ -244,6 +254,8 @@ const AssistantMessage: FC = () => {
       >
         <MessagePrimitive.Parts components={{ Text: MarkdownText }} />
         <Citations citations={citations} />
+        <ScopeNote />
+        <AddedToUnanswered abstained={abstained && !scoped} answerId={answerId} />
         <MessageError />
       </div>
 

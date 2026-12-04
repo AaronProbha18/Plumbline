@@ -25,18 +25,55 @@ backend side of the `/chat` contract is in the
 
 ```text
 src/
-  App.tsx              composes Upload + Thread, welcome suggestions; no logic
+  App.tsx              wiring only: route, collapse state, documents, saved chats, which chat the pane shows
+  shell/  route.ts     useRoute(), navigate(): pages over the History API
+          collapsed.ts sidebar collapse, kept in localStorage
+          chatTarget.ts   what the chat pane shows: syncTarget, newChat, adopt
+          Sidebar.tsx  navigation: New chat, the Chats section, Documents, Unanswered (count), Connectors and quality, the Model card, docs link
+          health.ts    the chat model id from `/health` and `useModelStatus` (`GET /models/chat/status`: on load, every 60 s, `recheck` with `refresh=true`)
+          SidebarDrawer.tsx  menu button + the sidebar as a drawer below md
+          AppShell.tsx layout and page switch
   chat/   sse.ts       SSE parser
-          adapter.ts   assistant-ui adapter for POST /chat
+          adapter.ts   assistant-ui adapter for POST /chat (createChatAdapter)
+          restore.ts   saved turns -> initial thread messages
+          ChatHeader.tsx  conversation title and "Searching all N documents"
+          ScopedChat.tsx  header plus chat; owns the chat's scope, remounted per chat
+          ScopeMenu.tsx   header menu: All documents / Selected collections with counts
+          ScopeChip.tsx   composer chip naming the scope; nothing for All documents
+          ScopeNote.tsx   "Searched: <names>" under scoped answers; "Search all documents instead" on a scoped refusal or empty scope
+          ChatPane.tsx runtime, welcome suggestions and Thread
           Citations.tsx
+          AddedToUnanswered.tsx  "Added to Unanswered" link under a recorded refusal
+          FirstRun.tsx first-run screen: upload link, "Try the sample documents" (trySamples)
+  conversations/ api.ts   GET, PATCH, DELETE /conversations: list, get, rename, delete
+          useConversations.ts  the sidebar list: fetched on mount and after refresh, a rename or a delete
+          useConversation.ts   one saved chat for the page that opens it: loading, found, not-found, error
+          ChatList.tsx         the sidebar Chats section: a bubble icon and link per chat; Rename and Delete show on hover or focus (always on touch); inline rename and delete confirm
+          saveAction.ts        what Save does with an entered title
   upload/ api.ts       POST /documents -> user-facing outcome
-          Upload.tsx
-  documents/ api.ts    GET /documents, DELETE /documents/{id}
-          DocumentList.tsx   rows: title, type, date, delete button
-          Documents.tsx      "Documents (n)" button, dialog, delete confirm
+  documents/ api.ts    GET /documents (each with its `collections`), DELETE /documents/{id}, POST /documents/samples
+          useDocuments.ts    list, `loaded`, refresh and delete, shared by page and sidebar count; trySamples
+          pageLogic.ts       title search, type filter, upload-then-refresh, count per connector
+          DocumentList.tsx   rows: title, type, date, collection chips, Collections menu, delete button
+          DocumentsPage.tsx  collections panel, upload (into the selected collection), search, type filter, list, delete confirm
+  collections/ api.ts  GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}
+          useCollections.ts  the collections with counts: fetched on mount and after refresh
+          CollectionsPanel.tsx  All documents, each collection with its count, Unsorted; the current one is `aria-current` and announced; selecting filters the list on the client
+          CollectionActions.tsx New, Rename and Delete (alert dialog) for the selected collection; 409 and 422 shown inline
+          Icon.tsx           the shared 16px stroke icons (doc, folder, upload, trash, search, more), aria-hidden
+          RowMenu.tsx        a row's Collections menu: a checkbox per collection and "New collection"
+          NewCollectionDialog.tsx  names a collection from a row menu and adds the document to it
+  connectors/ api.ts   GET /connectors
+          useConnectors.ts   the loaded connectors, fetched when the page shows
+          ConnectorCard.tsx  one connector: subtitle, status pill, metric bars, last-checked footer
+          ConnectorsPage.tsx title, intro, 0.80 explainer, card grid, Build your own card;
+                             joins /connectors, /quality and /documents by connector name
+  unanswered/ api.ts   GET /unanswered?days= (items plus open/dismissed counts), POST /unanswered/recheck-all, GET /jobs/{id}
+          useRecheckAllJob.ts   Re-check all as a server job: starts it, polls every second (a failed poll is retried after 1 s, 2 s, then 4 s; a 404 or the fourth failure in a row stops with "Re-check all stopped. Try again."), keeps the job id in sessionStorage, stops polling on unmount, resumes a stored id on mount
+          useUnanswered.ts   the refused and wrong-marked groups for a range: fetched on mount, on a range change and after refresh
+          UnansweredPage.tsx title, Date range select, rows (question, Asked N times, last date, reason text, Add a document link, dismissal date and asks since on dismissed rows), Open/Dismissed tabs with counts, empty state
   quality/ api.ts      GET /quality
-          QualityPanel.tsx   per-connector PASS/FAIL, metrics, mismatch warning
-          Quality.tsx        "Quality: <state>" button and dialog
+          useQuality.ts      the latest eval result, fetched once in App and passed to the Connectors page
   components/
     assistant-ui/elements/  vendored kit: thread.aui.tsx, markdown-text.tsx,
                             tooltip-icon-button.tsx (ADR 0003)
@@ -48,13 +85,28 @@ src/
 Vendored files are imported through the `@/` alias (`@/components/...`),
 set in both tsconfigs and `vite.config.ts`.
 
-**1.2 File names must differ by more than case.** `upload.ts` next to
-`Upload.tsx` collides on Windows and macOS, whose filesystems ignore case,
-and TypeScript then can't tell which file `./upload` means. That's why the
-helper is `api.ts`.
+**1.2 File names must differ by more than case.** A file `upload.ts` beside
+a component `Upload.tsx` would collide on Windows and macOS, whose
+filesystems ignore case, and TypeScript then can't tell which file
+`./upload` means. That's why a feature's network code is `api.ts`.
 
 **1.3 Tests sit next to the code they test** (`sse.test.ts` beside
 `sse.ts`).
+
+**1.4 Pages are URLs under `/app/`.** The chat is at `/`, a saved chat at
+`/app/chats/{id}` (`chatIdFor` reads the id; `replace(path)` changes the URL
+without a history entry), Documents at `/app/documents`, Connectors at
+`/app/connectors` and Unanswered at `/app/unanswered`. A client page never reuses an API path (`/documents`,
+`/connectors`, `/conversations` and `/unanswered` are the API), so the prefix can't collide with a route. Routing is the built-in
+`shell/route.ts`: `useRoute()` reads the path and `navigate(path)` pushes
+history; back and forward work through `popstate`. There is no router
+library, and one comes when pages need nested routes or loaders. Sidebar
+links are real `<a href>` elements, and only a plain left-click is handled
+(`isPlainClick`), so middle-click and copy-link keep working. In
+production the backend serves `index.html` for `GET /app/{path}` when
+`PLUMBLINE_UI_DIR` is set, so a reload or a shared page link works; paths
+outside `/app/` keep their API behaviour. *Enforced by*
+`backend/tests/test_ui_mount.py`.
 
 ## 2. The chat runtime
 
@@ -62,9 +114,41 @@ helper is `api.ts`.
 **only** code that knows the `/chat` wire format (design D8):
 
 ```tsx
-// ✅ App.tsx
-  const runtime = useLocalRuntime(chatAdapter)
+// ✅ chat/ChatPane.tsx
+  const runtime = useLocalRuntime(adapter, { initialMessages })
 ```
+
+The runtime lives in `ChatPane`. `AppShell` keeps `ChatPane` mounted but
+`hidden` while another page shows, so the conversation survives
+navigation.
+
+**What the pane shows** is the `Target` in `App.tsx` (`shell/chatTarget.ts`):
+a `key`, the saved chat's `id` and whether it was `adopted`. A new `key`
+remounts the pane. `syncTarget` follows the URL, but only while the chat page
+is open, so a visit to Documents does not reset the chat. `newChat` gives an
+empty thread, and the sidebar list keeps the previous chat.
+`useConversation` loads a saved chat (`/app/chats/{id}`) and `AppShell` mounts
+it with its `turns`; `initialMessages` is read on mount only, which is why
+switching chats means a new `key`. After the first `done` of a new chat,
+`adopt` records the id under the same `key`, so the live thread stays while
+the URL is replaced with `/app/chats/{id}` and the list refreshes.
+`createChatAdapter(conversation)` sends the `conversation_id` it holds and
+learns it from `done`; the `onConversation` callback is captured when the
+pane mounts.
+
+**Scope.** `ScopedChat` holds the chat's scope (`null` is All documents),
+starting from the saved conversation's `scope` and remounted with the chat's
+`key`. `createChatAdapter(conversation, scope)` sends the `col_` ids and omits
+`scope` for `null` or `[]`; the adapter turns a `scope_empty` event into a
+message with `custom.scopeEmpty`. `ScopeNote` re-asks a refused question as a
+new turn with `runConfig.custom.searchAll`, which sends All documents for that
+request only; the chat's own scope is unchanged.
+
+On the chat page, `AppShell` shows nothing until `useDocuments` reports
+`loaded`, so there is no first-run flash. It then shows `FirstRun` when the
+list is empty and loaded without an error, and the chat otherwise. `ChatPane`
+stays mounted but hidden while `FirstRun` shows, so deleting every document
+does not lose the conversation.
 
 **2.2 Citations travel in `metadata.custom`**, not in assistant-ui
 `source` parts. Those can't carry a locator or the quoted text (finding
@@ -78,6 +162,13 @@ from the 2.1 spike).
 The `done` event's `answer_id` arrives in a last update as
 `metadata.custom.answerId`; it is absent on the error path, which is how the
 feedback controls know not to appear.
+
+A restored answer (`chat/restore.ts`) carries the same `metadata.custom`, so
+its citations and feedback controls render through the same components. Saved
+citations keep only `document_id`, `title`, `locator` and `indexed`: no `id` and
+no quoted `text`. `Citations` shows such a citation as `title — locator` with
+nothing to expand, and adds "Source no longer indexed" when `indexed` is
+false; the inline `[c3]` markers in a restored answer have no matching label.
 
 **2.3 Failures throw**, so assistant-ui marks the message as failed rather
 than showing partial text:
@@ -104,15 +195,22 @@ network chunks:
 markup. They are generic so they fit any uploaded documents:
 
 ```tsx
-// ✅ App.tsx
+// ✅ chat/ChatPane.tsx
     <AssistantRuntimeProvider runtime={runtime} config={config}>
 ```
+
+After **Try the sample documents** indexes the samples (`POST
+/documents/samples`, idempotent), `AppShell` passes `samples` to `ChatPane`,
+which puts one question about the sample returns policy first.
 
 ## 3. Calling the API
 
 **3.1 Relative paths only** (`/chat`, `/documents`). In Docker, FastAPI
 serves the UI on the same origin. In dev, Vite proxies to the backend,
-which you can point elsewhere with `VITE_BACKEND`:
+which you can point elsewhere with `VITE_BACKEND`. Vite serves
+`index.html` for page URLs like `/app/documents` itself, so they need no
+proxy entry. A new API route that the UI calls needs a proxy entry; a new
+UI page does not (rule 1.4):
 
 ```ts
 // ✅ vite.config.ts
@@ -175,20 +273,26 @@ for an empty list, so abstentions show no sources without a special case:
   bottom"), suggestions via their text, and each source via its
   `<summary>`. *Checked by* `src/App.test.tsx` and
   `components/assistant-ui/elements/thread.aui.test.tsx`.
-- **The documents dialog:** the button's text ("Documents (n)") is its name, each delete button is named `Delete <title>`, deleting asks for confirmation in an alert dialog, and load/delete failures appear in a `role="status"` region. *Checked by* `documents/DocumentList.test.tsx` and `documents/Documents.test.tsx`.
-- **The quality dialog:** the button's text ("Quality", "Quality: PASS", "Quality: FAIL" or "Quality: Not measured") is its name; PASS and FAIL are words next to an `aria-hidden` icon, never colour alone; a configuration mismatch is a `role="status"` warning. *Checked by* `quality/QualityPanel.test.tsx` and `quality/Quality.test.tsx`.
+- **The sidebar:** a `<nav aria-label="Main">`. The current page is `aria-current="page"` on its link. Documents is a real link whose text includes the count ("Documents (n)"). Unanswered is a real link to `/app/unanswered` whose text includes the number of groups in the last 30 days that are not dismissed ("Unanswered (n)"); `App` refreshes it through the adapter's `onAnswer`, which fires after every answer or refusal, and the Unanswered page calls the same refresh after a dismiss or restore. "Connectors and quality" is a real link to `/app/connectors`, marked current there. The Model card above the docs link shows the chat model id and its checked status in words (Checking, Active or Unavailable), never colour alone; the reason is in its `title` and accessible name, and no UI text says "Configured". `App` re-checks it with `refresh=true` when a chat answer ends in an `error` event. There is no Quality item, no Insights group and no quality state in the sidebar. Collapsed to icons, every item keeps its name as `sr-only` text, and the collapse button is "Collapse sidebar" or "Expand sidebar" with `aria-expanded`. Below `md` a button named "Open menu" opens the sidebar as a drawer, with base-ui's focus trap and Escape. *Checked by* `shell/Sidebar.test.tsx`, `shell/SidebarDrawer.test.tsx`, `shell/AppShell.test.tsx` and `shell/health.dom.test.tsx`.
+- **The Collections panel and row menus:** the panel is a `nav` named Collections whose buttons are named `<name>, <n> documents` and carry `aria-current` on the selected one, with a `role="status"` line "Showing <name>"; each row has chips in a list named `Collections of <title>` and a `Collections for <title>` menu button (Base UI menu: Enter opens, arrows move, Space toggles a checkbox). *Checked by* `collections/collections.dom.test.tsx`, `collections/rows.dom.test.tsx` and `documents/documents.dom.test.tsx`.
+- **The Documents page:** the file input and the Search box each have an accessible name, the type filter is a `Filter by type` group of `aria-pressed` buttons, each delete button is named `Delete <title>`, deleting asks for confirmation in an alert dialog, and load/delete failures appear in a `role="status"` region. *Checked by* `documents/DocumentList.test.tsx` and `documents/DocumentsPage.test.tsx`.
+- **The Connectors page:** each connector is a card (`<section>` named by the connector). Passes, Below bar and Not measured are words next to an `aria-hidden` icon, never colour alone; the metric bars are `aria-hidden` and the number is text; a configuration mismatch ("This result is not current") and load or error messages are `role="status"`. The two external links ("How it's measured", "Connector guide") are real `<a>` elements with a visible focus ring and `rel="noreferrer"`, and the "Build your own" card appears only once the page has loaded. *Checked by* `connectors/ConnectorCard.test.tsx`, `connectors/ConnectorsPage.test.tsx`, `shell/Sidebar.test.tsx` and `shell/a11y.test.tsx`.
+- **The first-run screen:** one `<h1>`; Upload documents is a real link to `/app/documents` (plain click only is handled, as in the sidebar); Try the sample documents is a native button, disabled while it runs; a failure appears in a `role="status"` line with a generic message. *Checked by* `chat/FirstRun.test.tsx` and `shell/a11y.test.tsx`.
 - **Feedback controls:** "Good answer" and "Bad answer" are named buttons
   with `aria-pressed`; the thumbs-down form is a native `<fieldset>` with a
   `<legend>`, radio inputs and a labelled textarea; the outcome
   ("Feedback recorded" or a generic failure) is a `role="status"` line.
   *Checked by* `feedback/FeedbackControls.test.tsx` and
   `components/assistant-ui/elements/thread.aui.test.tsx`.
-- **Async results are announced:** the upload outcome lives in a
-  `role="status"` / `aria-live="polite"` region.
+- **The Unanswered page:** the Date range select is named by an `sr-only` label (a visible one is not needed because the options say what they are); each row's reason is text ("Not in your documents", "Marked wrong: wrong source"), never colour alone; each Add a document link is a real `<a href="/app/documents">` named with its question (plain click only is handled); each row has a Dismiss button named `Dismiss: <question>`; on a Marked wrong row it opens a modal dialog (base-ui `Dialog`, with its focus trap and Escape) holding a labelled form: a native `<fieldset>` of radios for the required reason with Fixed preselected, and an optional note. Focus moves to the first radio and Cancel returns it to Dismiss; a refused row dismisses at once, and either way a toast offers Undo for 8 seconds; an Open / Dismissed pair of `aria-pressed` buttons in a `<nav aria-label="Filter questions">` switches the list, and on Dismissed each row has a Restore button named `Restore: <question>` and its reason as text ("Reason: Fixed"); the empty state is text; a load, dismiss or restore failure is a `role="status"` line; Re-check all starts one server job and its progress ("Re-checking 2 of 5"), summary ("Re-checked 5 questions: 3 now answered, 1 failed") and "Re-check all stopped. Try again." (a 404 for the job, or the fourth failed poll in a row) are announced in the polite live region, in `text-foreground`, a pair the contrast test measures; each failed row shows its error state, and leaving the page stops polling, not the job. *Checked by* `unanswered/UnansweredPage.test.tsx`, `unanswered/unanswered.dom.test.tsx`, `unanswered/useRecheckAllJob.dom.test.tsx` and `shell/a11y.test.tsx`.
+- **"Added to Unanswered":** a real `<a href="/app/unanswered">` under a refusal, shown only once the refusal is recorded (it has an `answerId`); plain click only is handled. *Checked by* `chat/AddedToUnanswered.test.tsx` and `components/assistant-ui/elements/thread.aui.test.tsx`.
+- **Async results are announced:** the upload outcome on the Documents
+  page lives in a `role="status"` / `aria-live="polite"` region.
 - **Focus is always visible:** controls use `focus-visible:` outline or
   ring utilities (the kit's buttons have them built in).
-- **Keyboard-only use works:** upload, ask, stop, copy, regenerate and open
-  a source without a mouse. Check this by hand whenever you add a control.
+- **Keyboard-only use works:** ask, stop, copy, regenerate and open a source
+  in the chat, and upload on the Documents page, without a mouse. Check this
+  by hand whenever you add a control.
 
 ## 6. Styling
 
@@ -201,6 +305,9 @@ for an empty list, so abstentions show no sources without a special case:
   components use `bg-background`, `text-muted-foreground`, `border-border`,
   and never raw colours or palette classes like `amber-500`. There are no
   colour literals outside the two token blocks.
+- **Content pages share one layout.** Documents, Connectors and Unanswered
+  use `PageHeader` and `PageBody` (`shell/PageHeader.tsx`). The chat and
+  first-run screens don't.
 - **Dark mode follows the OS.** There is no `@custom-variant dark` line, so
   Tailwind's `dark:` variant is `prefers-color-scheme`. Don't add a `.dark`
   class toggle without an ADR.
@@ -215,7 +322,7 @@ for an empty list, so abstentions show no sources without a special case:
 
 ## 7. Testing
 
-**7.1 Vitest in Node, without jsdom or testing-library.** Components are
+**7.1 Vitest in Node by default; jsdom only per file.** Components are
 stateless enough to check as static markup with React's own
 `renderToStaticMarkup`:
 
@@ -234,15 +341,56 @@ populated thread with `ReadonlyThreadProvider`, or one answer with
     <TextMessagePartProvider text={text} isRunning={false}>
 ```
 
+`useRoute` renders as `chat` on the server, so page-specific markup is
+tested through `AppShell` with an explicit `page`. A component with no
+hooks, like `Sidebar`, can be called as a function; walk the element it
+returns and call a handler with a fake event (`shell/SidebarDrawer.test.tsx`).
+Stub `window` with `vi.stubGlobal` for code that uses the History API
+(`shell/route.test.ts`). `AppShell` takes the saved chat's load result as a
+prop (`saved`), so its loading, not-found and error screens are static tests too.
+A static render cannot show effects, events or focus. Test those in a file
+named `*.dom.test.tsx` that starts with `// @vitest-environment jsdom` and uses
+Testing Library and `user-event`; every other file stays in Node. Each file
+opts in on its own, and `npm test` runs both kinds
+(`chat/new-chat.dom.test.tsx`, `documents/documents.dom.test.tsx`,
+`shell/drawer-focus.dom.test.tsx`). Three things to know:
+
+- jsdom has no `ResizeObserver`, which the chat thread needs. A test that
+  mounts it stubs one with `vi.stubGlobal('ResizeObserver', ...)`.
+- `fetch` is stubbed per file and throws on a URL it does not know, so a
+  missed endpoint fails the test (see 7.2).
+- No stylesheet is loaded in tests, so Tailwind classes have no effect and a
+  `md:hidden` element is still present. Assert focus and roles, not CSS
+  visibility.
+
+Clean up in `afterEach` (`cleanup()`, `vi.unstubAllGlobals()`, and reset the
+URL if the test moved it).
+
+Check these by hand in the running app: a restored thread keeps its
+`metadata.custom` after the runtime loads `initialMessages`; the sidebar list
+refreshes after a rename or delete; focus moves into the rename input; the
+thread's height under the chat header.
+
 A read-only thread can't run or cancel, so Stop, Copy (the clipboard),
 Regenerate and scrolling are checked by hand in a browser, and so is the
 feedback form (Tab order through Copy, Regenerate, Good, Bad; Enter and
 Space; arrow keys across the reasons; Cancel and Send return focus to the
 Bad button; focus rings; light and dark themes) and the
-documents dialog (open and close, Tab order, focus ring and focus return,
-confirm and cancel, light and dark themes) and the quality dialog (open with
-Enter or Space, Tab to Close, Esc closes, focus returns to the Quality
-button, focus ring, light and dark themes).
+Documents page (Tab order, search and type filter, upload outcome, delete
+confirm and cancel, focus rings, light and dark themes) and the
+Connectors page (Tab reaches the Connectors and quality link, Enter opens
+the page, focus rings, light and dark themes) and the first-run screen (Tab
+reaches Upload documents then Try the sample documents, focus rings, light
+and dark themes; the samples button indexes them, the screen gives way to the
+chat with the sample question, and deleting every document brings it back)
+and the Unanswered page (Tab reaches the Date range select then each Add a
+document link, the select changes the list, focus rings, light and dark
+themes) and the shell: New
+chat clears a conversation, including while an answer streams; going to
+Documents and back leaves the chat unchanged; the drawer opens from the menu
+button, closes on Escape, the backdrop and navigation, and returns focus to
+the menu button; the collapsed state survives a reload; resizing across
+768 px switches between the inline sidebar and the menu button.
 
 **7.2 Network code is tested with a stubbed `fetch`** that returns real
 `Response` objects, so status codes and streaming bodies behave as they do

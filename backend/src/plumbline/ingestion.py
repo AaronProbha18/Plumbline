@@ -1,8 +1,6 @@
 """Ingest one file: hash -> dedupe -> parse -> chunk -> embed -> atomic insert."""
 
 import hashlib
-import secrets
-import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,11 +9,11 @@ from psycopg import errors
 
 from plumbline.chunking import chunk
 from plumbline.connectors.contract import FileConnector
+from plumbline.core.errors import Unsupported
+from plumbline.core.ids import new_public_id
 
-_CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
-
-class UnsupportedFileType(Exception):
+class UnsupportedFileType(Unsupported):
     """No registered connector handles this file's extension."""
 
 
@@ -26,13 +24,6 @@ class IngestResult:
     connector: str
     chunks: int
     created: bool
-
-
-def new_public_id(prefix: str) -> str:
-    """`<prefix>_` + ULID: 48-bit ms timestamp + 80 random bits, Crockford base32."""
-    value = (time.time_ns() // 1_000_000) << 80 | secrets.randbits(80)
-    ulid = "".join(_CROCKFORD[(value >> shift) & 31] for shift in range(125, -1, -5))
-    return f"{prefix}_{ulid}"
 
 
 def new_document_id() -> str:
@@ -47,16 +38,6 @@ def _existing(conn: psycopg.Connection, content_hash: str) -> IngestResult | Non
         (content_hash,),
     ).fetchone()
     return IngestResult(*row, created=False) if row else None
-
-
-def delete_document(conn: psycopg.Connection, document_id: str) -> bool:
-    """Delete by public id; chunks go via ON DELETE CASCADE. False if absent."""
-    return (
-        conn.execute(
-            "DELETE FROM documents WHERE public_id = %s", (document_id,)
-        ).rowcount
-        > 0
-    )
 
 
 def ingest(

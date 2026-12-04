@@ -10,6 +10,7 @@ dependencies = [
     "langchain>=1.5.0",
     "langchain-text-splitters>=1.1.3",
     "langgraph>=1.2.22",
+    "psycopg-pool>=3.2.1",
     "psycopg[binary]>=3.3.9",
     "pydantic>=2",
     "pypdf>=7.1.0",
@@ -48,7 +49,7 @@ docx = "plumbline.connectors.builtin.docx:DocxConnector"
 
 [project.scripts]
 plumbline-eval = "plumbline.evals.runner:main"
-plumbline-feedback-export = "plumbline.feedback:main"
+plumbline-feedback-export = "plumbline.features.feedback.cli:main"
 
 [project.optional-dependencies]
 ollama = [

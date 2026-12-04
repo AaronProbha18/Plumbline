@@ -4,7 +4,7 @@ Rules for writing backend code in Plumbline, for people and AI agents
 alike. Every rule describes how the code already works; where a rule is
 enforced by a test, the test is named. For the system's shape, read
 [the architecture overview](../architecture/overview.md) first. For coding
-style in general, follow the guidelines in [CLAUDE.md](../../CLAUDE.md):
+style in general, follow the guidelines in [CLAUDE.md](https://github.com/AaronProbha18/Plumbline/blob/main/CLAUDE.md):
 think first, keep it simple, make surgical changes, and verify.
 
 ## Contents
@@ -22,27 +22,39 @@ think first, keep it simple, make surgical changes, and verify.
 
 ## 1. Code organisation
 
+The target layering is in [ADR 0005](../adr/0005-backend-feature-packages.md).
+
 **1.1 Routes are thin.** A route validates input, calls one module, and
-maps that module's errors to status codes. Logic lives in `ingestion.py`,
-`retrieval.py`, `graph.py` and so on, where it can be tested without HTTP.
+lets that module's errors propagate; `api/errors.py` maps them to status codes.
+Logic lives in `ingestion.py`, `retrieval.py`, `graph.py` and so on, where it
+can be tested without HTTP.
 
 ```python
-# ✅ api/app.py: the route only translates
-    except UnsupportedFileType as exc:
-        raise HTTPException(415, str(exc)) from exc
-    except ParseError as exc:
-        raise HTTPException(422, str(exc)) from exc
+# ✅ features/documents/routes.py: the route calls the service; no try/except for mapped errors
+    service.delete(conn, document_id)
 ```
 
-**1.2 Two composition roots.** Only `api/app.py` and `evals/runner.py`
-wire together the database, models, connectors and graph. Every other
-module receives what it needs as arguments.
+To add a route: put it in `features/<name>/routes.py` on that file's
+`router`, import providers from `api/deps.py`, and (for a new feature)
+include the router in `create_app()` in `api/app.py`. A routes file imports
+only `fastapi`, its own `service` and `schemas`, and `api.deps`; a flat
+module not yet behind a service goes in `LEGACY_ROUTE_IMPORTS` in
+`tests/test_boundaries.py` with the `#<issue>` that removes it. A service's own
+flat-module import goes in `LEGACY_SERVICE_IMPORTS` the same way, and
+`service.py` may import only its own repo, other features' services,
+`answering`, `ingest`, `core` and `psycopg`. A stale entry fails the test. Keep the
+OpenAPI fixture (`tests/fixtures/openapi.json`) in step when the contract
+changes on purpose.
+
+**1.2 Composition roots.** Only `api/app.py`, `evals/runner.py` and a
+feature's `cli.py` (a command's entry point) wire together the database,
+models, connectors and graph. Every other module receives what it needs as arguments.
 
 **1.3 Inject dependencies; don't import them.** The graph gets a retriever
 *function* and an LLM, so its tests need no database and no model:
 
 ```python
-# ✅ api/app.py
+# ✅ api/deps.py
 def get_retriever(conn: Conn, embeddings: Annotated[object, Depends(get_embeddings)]):
     return lambda question, top_k: retrieve(conn, embeddings, question, top_k)
 ```
@@ -54,16 +66,40 @@ import psycopg
 
 *Enforced by* `tests/test_boundaries.py`.
 
-**1.4 Configuration has owners.** Environment variables are read only in
-`models.py`, `db.py`, `config.py` (the legacy-variable check) and the two
-composition roots. *Enforced by*
-`tests/test_boundaries.py`.
+**1.4 One environment reader.** Environment variables are read only in
+`core/settings.py` (`Settings.from_env()`). Routes take `Cfg` from
+`api/deps.py`; the eval runner builds `Settings` once. Error messages name a
+variable, never its value. The variables and what fails when are listed in
+the Settings table of `docs/architecture/overview.md`. The vector dimension
+(`PLUMBLINE_EMBEDDING_DIM`) is the one read outside it, in migration `0001`.
+*Enforced by* `tests/test_boundaries.py`.
 
-**1.5 Sync routes, one connection per request.** Routes are plain `def`,
-so FastAPI runs them in a threadpool, and `get_conn` opens one psycopg
-connection per request with a 5-second connect timeout. That's simple and
-enough for v1. A pool (`psycopg_pool`) comes when load demands it; the
-code marks this with a `ponytail:` comment.
+**1.5 Sync routes, connections from a pool.** Routes are plain `def`,
+so FastAPI runs them in a threadpool, and `get_conn` borrows one psycopg
+connection per request from a `psycopg_pool` pool, waiting at most 5
+seconds. The app's lifespan opens the pool (`infra/db.py`, `app.state.pool`)
+and closes it on shutdown; it opens without waiting, so the app starts while
+Postgres is down. Connections are autocommit and checked before they are
+handed out. The pool is per process: N workers hold up to N x
+`PLUMBLINE_DB_POOL_MAX` Postgres connections (default 5 each). A test that
+needs the database either overrides `get_conn` or runs the lifespan with
+`with TestClient(app)`.
+
+**1.6 Long work is a job.** Work that outlasts a request runs through the
+`JobRunner` protocol (`core/protocols.py`), never in a route: a service calls
+`runner.submit(kind, payload)` and returns the job id at once, and the route
+gets the runner from `api/deps.get_job_runner`. `infra/jobs.InProcessJobRunner`
+runs one job at a time on a worker thread with its own pool connection, one
+active job per kind (a partial unique index on `jobs`), and a handler
+`(conn, payload, progress) -> result` registered in `create_app()`. A failed
+job's `error` is fixed text; the exception goes to the log. A feature never
+imports `infra` (`tests/test_boundaries.py`). Startup fails every active job,
+and `submit` fails an active row left by another process (`jobs.runner_id`),
+so jobs assume a single API process. A handler must call `progress()`
+regularly: shutdown stops a job only at its next `progress()` call, so a
+handler that never calls it cannot be stopped. To add a kind: add it to the `jobs.kind`
+`CHECK` in a migration and the data model, write the handler, and register it
+in `create_app()`.
 
 ## 2. API conventions
 
@@ -77,13 +113,27 @@ code marks this with a `ponytail:` comment.
 | 404 | `DELETE /documents/{document_id}` for an unknown or already-deleted id; the message is always "Document not found" |
 | 204 | (also) `POST /feedback` stored the rating, or replaced the earlier one for that answer |
 | 404 | (also) `POST /feedback` for an unknown `answer_id`; the message is always "Answer not found" |
+| 200 | `GET /conversations` (newest first, `[]` when empty) and `GET /conversations/{conversation_id}` (with the chat's `scope` and each turn's, null for All documents); `PATCH /conversations/{conversation_id}` returns the stored title and `updated_at` |
+| 204 | (also) `DELETE /conversations/{conversation_id}`; the answers and their feedback stay |
+| 404 | (also) an unknown `conversation_id` on any `/conversations/{conversation_id}` route, or in a `POST /chat` request (checked before anything is generated); the message is always "Conversation not found" |
+| 200 | (also) `GET /unanswered`: refused and thumbs-down questions grouped by question; `days` of 7, 30 or 90 limits the range, absent means all time; each group has an opaque `id`, and `dismissed=true` lists only dismissed groups (default `false` hides them); the response is `{items, counts}` with `counts: {open, dismissed}` for the same range, and each item has `dismissed_at` and `count_since_dismissed` (null and 0 when open); `items` holds at most the 100 newest groups while `counts` stays the full total |
+| 422 | (also) `GET /unanswered` with a `days` other than 7, 30 or 90 |
+| 204 | (also) `POST /unanswered/{id}/dismiss` hid the group; answers and feedback are unchanged |
+| 204 | (also) `POST /unanswered/{id}/restore` showed it again with its full count; 404 "Not found" for an unknown id |
+| 404 | (also) `POST /unanswered/{id}/dismiss` for an unknown id; the message is always "Not found" |
+| 200 | (also) `POST /unanswered/{id}/recheck`: `{resolved, document_title?}`; it records no answer, conversation or turn. 404 "Not found" for an unknown or dismissed id, 503 "Re-check failed" when the pipeline fails (nothing written). A re-check holds the local model for its whole run, so chat requests wait behind it |
+| 202 | (also) `POST /unanswered/recheck-all` with `{"days": 7 \| 30 \| 90 \| null}` started a job: `{job_id}`; 200 with the running job's id when one is already active; 422 for another `days` |
+| 200 | (also) `GET /jobs/{job_id}`: `{id, kind, state, done, total, result, error, created_at, started_at, finished_at}`; 404 "Job not found" for an unknown id; a failed job's `error` is `job failed` or `interrupted by restart` |
+| 422 | (also) `POST /unanswered/{id}/dismiss` on a Marked wrong group without a `reason` of `fixed`, `not_a_problem` or `other`, or with a `note` over 500 characters |
 | 200 | `GET /quality` always; no usable summary is `state: "not_measured"`, never an error |
+| 200 | (also) `GET /connectors` always; a connector that failed to load or declares another contract version is not listed |
+| 404 | (also) `POST /documents/samples` when the samples directory is missing; the body is fixed text and the path is logged |
 | 415 | no connector handles the file type; the message lists the supported types |
-| 422 | the connector can't read the file (`ParseError`), or the request body is invalid (for `/feedback`: unknown rating or reason, a reason on thumbs up, a comment over 2000 characters) |
+| 422 | the connector can't read the file (`ParseError`), or the request body is invalid (for `/feedback`: unknown rating or reason, a reason on thumbs up, a comment over 2000 characters; for `PATCH /conversations/{id}`: a title that is empty or over 200 characters after trimming, or a missing `title`) |
 | 500 | anything else; the client never sees internal details |
 
-**2.2 Public ids only.** Clients see `document_id` (`doc_<ULID>`) and
-`answer_id` (`ans_<ULID>`). Internal integer ids, `RetrievedChunk.chunk_id`
+**2.2 Public ids only.** Clients see `document_id` (`doc_<ULID>`),
+`answer_id` (`ans_<ULID>`) and `conversation_id` (`conv_<ULID>`). Internal integer ids, `RetrievedChunk.chunk_id`
 and a source file's `filename` (kept on the recorded answer for the
 feedback export) never leave the backend: `/chat` strips `filename` from the
 `citations` event.
@@ -93,29 +143,101 @@ confidence or a retrieval score. Trust comes from citations and evals.
 *Enforced by* `test_no_confidence_field_anywhere` in `tests/test_chat_api.py`.
 
 **2.4 `/chat` is a contract.** Its SSE events (`delta`, `citations`,
-`abstain`, `error`, `done`) are fixed in design D8, and
+`abstain`, `scope_empty`, `error`, `done`) are fixed in design D8, and
 `frontend/src/chat/adapter.ts` consumes them. Changing one means changing
-the other **in the same PR**. `done` carries `{"answer_id": "ans_<ULID>"}`
+the other **in the same PR**. The request may carry `conversation_id`
+(`conv_<ULID>`): an unknown one is a 404 before the graph runs. It may also carry
+`scope`, a list of `col_` ids (`null` or `[]` is All documents):
+`features/collections/service.py` `resolve_scope` drops unknown ids, retrieval filters in SQL to
+the documents in those collections, and the resolved `[{id, name}]` is
+recorded on the answer and the conversation. A scope whose collections hold
+no documents gets `scope_empty` then `done` with a null `answer_id`, no graph
+run and nothing recorded. `done`
+carries `{"answer_id": "ans_<ULID>", "conversation_id": "conv_<ULID>"}`
 for answers and abstentions, and is absent on the error path. An answer is
-recorded (`feedback.record_answer`) before it streams; if recording fails
-the client gets `error`, never an answer it cannot rate.
+recorded before it streams, by the `Recorder` (`features/conversations/service.py`)
+that `get_recorder` returns:
+in one transaction it creates the conversation when the request named none,
+inserts the answer (`features.feedback.service.record_answer`) and touches the
+conversation. If recording fails the client gets `error`, never an answer it cannot
+rate, and no conversation is created. `/chat` still answers only the last
+message; a conversation groups answers and does not give the model history.
 
-**2.5 `/quality` is an allowlist.** `quality.load_quality` reads the eval
-runner's summary file (`PLUMBLINE_EVAL_SUMMARY`, default
+**2.5 `/quality` is an allowlist.** `load_quality` in
+`features/quality/service.py` reads the eval runner's summary file (`PLUMBLINE_EVAL_SUMMARY`, default
 `evals/reports/latest.summary.json`) and builds the response from named
 fields only: the three gated metrics, PASS/FAIL and `failed` as the runner
 wrote them, the run date, model ids, threshold and a `config_matches` check
 of chat model, embedding model and threshold. `host`, `git_commit`, `report`,
 `reason`, latency and every other summary field are never returned. A missing,
-malformed, sampled or exit-2 summary is `not_measured`. *Enforced by*
-`test_no_internal_fields_leak` in `tests/test_quality.py` and
-`tests/test_quality_api.py`.
+malformed, sampled or exit-2 summary is `not_measured`. Each connector entry
+also carries `answerable_questions` and `unanswerable_questions` when the
+summary has both as non-negative integers (both or neither, and never a
+reason for `not_measured`): the runner writes them, and a summary from
+before that has none. *Enforced by* `test_no_internal_fields_leak` in
+`tests/test_quality.py` and `tests/test_quality_api.py`, and by
+`tests/test_runner.py` for the runner's side.
+
+**2.6 `/connectors` is an allowlist.** The route lists the registry that
+`get_connectors` returns, sorted by name, and builds each entry from four
+named fields: `name`, `extensions`, `contract_version` and `builtin`, which is
+true when the connector class's module is under
+`plumbline.connectors.builtin` (so `pdf` and `docx` are, a third-party
+connector is not). Module paths, entry-point names and every other
+attribute stay out. A connector the
+registry skipped (it failed to load, or declares another contract version)
+is not listed. The names equal the keys of `/quality`, which the Connectors
+page uses to join the two. *Enforced by* `tests/test_connectors_api.py`.
+
+**2.7 `/documents/samples` indexes the shipped samples.** `POST` with no body
+runs `ingest()` on every file directly in `PLUMBLINE_SAMPLES_DIR` (the Docker
+image sets `/app/samples`, which holds the four PDFs from
+`evals/connectors/pdf/corpus`; unset in local dev, it defaults to that repo
+folder). The response is `{"indexed": [...], "failed": [...]}`: each `indexed`
+item is the upload response plus `filename`, each `failed` item is
+`{"filename", "reason"}`. It is 200 even when some files fail, so callers must
+read `failed`; only `ParseError` and `UnsupportedFileType` land there, and
+anything else is a 500 as for upload. A missing directory is a 404 with fixed
+text (the path is logged, not returned). A `failed` reason is the connector's
+fixed message, or `file could not be parsed` if it contains a path or traceback.
+Calling it again adds nothing (`created: false`), because ingestion dedupes on
+the content hash. *Enforced by* the `test_samples_*` tests in
+`tests/test_documents_api.py`.
+
+**2.8 Every JSON route declares a response model.** The route sets
+`response_model=<model>` (from its feature's `schemas.py`) and
+`response_model_exclude_unset=True`; the service still returns a dict. Routes
+that return 204 and the `/chat` stream have no JSON body and are exempt. The
+`-> dict` annotation can stay: an explicit `response_model` wins.
+
+- **Field order is the order sent.** Declare fields in the service dict's key order.
+- **A key the service may leave out** is `T | None = None`. With
+  `exclude_unset` an absent key stays absent and a real `None` stays `null`.
+  A key that is always there but may be `null` is `T | None` with no default.
+- **Numbers.** `int | float` where a value may be either (a bare `float` turns
+  `1` into `1.0`); `int` for counts.
+- **Timestamps.** A raw `datetime` field is `datetime`: Pydantic writes a UTC
+  value with `Z`, which is what these routes sent before this change. A field the service
+  already formats with `.isoformat()` is `IsoDatetime` (`core/types.py`): it
+  keeps `+00:00` and the `date-time` format in the schema. Swapping one for the
+  other changes the text on the wire.
+- **A model drops a key it does not declare, silently.** When a service adds a
+  key, add it to the model too.
+
+*Enforced by* `tests/test_response_bytes.py` (each route's body equals what the
+service's dict serializes to, for every shape variant), and by
+`tests/test_openapi_contract.py` (every JSON success response names a model;
+paths, parameters and status codes are unchanged).
 
 ## 3. Errors
 
 **3.1 Domain exceptions, mapped at the edge.** Modules raise
-`UnsupportedFileType`, `ParseError` or `JudgeNotValidated`. Routes and the
-eval CLI turn them into status codes and exit codes.
+`UnsupportedFileType`, `ParseError` or `JudgeNotValidated`. Services raise;
+routes do not catch them. `api/errors.py` holds the one table from error base
+(`InvalidInput` 422, `Conflict` 409, `Unsupported` 415, `NotFound` 404,
+`ParseError` 422) to status code, and the eval CLI turns its errors into exit codes.
+Request errors subclass a base from `plumbline.core.errors` (`InvalidInput`,
+`Conflict`, `NotFound`, `Unsupported`; all derive from `PlumblineError`).
 
 **3.2 A broad `except` belongs only at a trust boundary**, where it turns
 an unknown failure into a contract outcome:
@@ -123,7 +245,7 @@ an unknown failure into a contract outcome:
 ```python
 # ✅ connectors/builtin/pdf.py: a malformed upload becomes a 422, never a 500
         except Exception as exc:  # any malformed upload is a ParseError, never a 500
-            raise ParseError(f"unreadable PDF: {exc}") from exc
+            raise ParseError("unreadable PDF") from exc
 ```
 
 ```python
@@ -134,14 +256,14 @@ except Exception:
     vectors = []
 ```
 
-**3.3 Log details; send generic messages.** The chat route logs the
+**3.3 Log details; send generic messages.** The chat service logs the
 exception and sends the client only a fixed message:
 
 ```python
-# ✅ api/app.py
+# ✅ features/chat/service.py
     except Exception:
         log.exception("answer generation failed")
-        events = [_sse("error", {"message": "answer generation failed"})]
+        return [("error", {"message": "answer generation failed"})]
 ```
 
 ## 4. Ingestion invariants
@@ -205,7 +327,7 @@ silently change the judge that grades it.
 
 ```python
 # ✅ models.py
-    base_url = os.environ.get("PLUMBLINE_MODEL_BASE_URL")
+    base_url = Settings.from_env().model_base_url
     return {"base_url": base_url} if base_url else {}
 ```
 
@@ -222,8 +344,8 @@ one.
 `PLUMBLINE_EMBEDDING_DIM`, with no default. A different embedding model
 means a new migration and re-ingestion (ADR 0002).
 
-**7.4 One default database location:** `db.database_url()`. Don't
-hard-code a URL anywhere else.
+**7.4 One default database location:** `core/settings.py`
+(`db.database_url()` returns it). Don't hard-code a URL anywhere else.
 
 **7.5 A new revision also updates `datamodel/models/plumbline/`** in the
 same PR. The `plumbline-drift` CI job applies Alembic head and the generated
@@ -238,7 +360,10 @@ recording or scripted LLMs that keep the prompts they receive.
 
 **8.1a `/chat` tests inject a fake recorder** through the `get_recorder`
 dependency (`FakeRecorder` in `tests/test_chat_api.py`), so they need no
-database; `tests/test_feedback.py` checks the stored row against real tables.
+database; the turn's rules run with fakes in `tests/test_chat_service.py`. The fake has the same two members as `Recorder`: `resolve(conversation_id)`
+and a call that returns `(answer_id, conversation_id)`. The real `Recorder` is
+tested without a database in `tests/test_conversations_service.py` and on real
+tables in `tests/test_conversations_record_turn.py`; `tests/test_feedback.py` checks the stored row against real tables.
 
 **8.2 Database tests are marked `db`** and use the `database_url` and
 `migrate` fixtures from `tests/conftest.py`. Each run gets its own

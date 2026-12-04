@@ -9,5 +9,5 @@ const backend = process.env.VITE_BACKEND ?? 'http://localhost:8000'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.join(import.meta.dirname, 'src') } },
-  server: { proxy: { '/chat': backend, '/documents': backend, '/feedback': backend, '/health': backend, '/quality': backend } },
+  server: { proxy: { '/chat': backend, '/connectors': backend, '/conversations': backend, '/documents': backend, '/feedback': backend, '/health': backend, '/jobs': backend, '/quality': backend, '/unanswered': backend } },
 })

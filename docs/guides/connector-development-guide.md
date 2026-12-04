@@ -47,6 +47,13 @@ Rules the conformance kit enforces:
 - **Unreadable input raises `ParseError`**, never another exception. Wrap
   your parser's own errors. The API turns `ParseError` into a 422 for that
   file; anything else would be a 500.
+- **A `ParseError` message is shown to users**: use fixed text and keep the
+  library error as `__cause__` (`raise ParseError("not UTF-8 text") from
+  exc`). The API replaces a message that contains a path or traceback with
+  `file could not be parsed` and logs the original. That net catches obvious
+  leaks only. The operator owns the messages of third-party connectors. The
+  logged cause can quote parts of the document, so set log retention with that
+  in mind.
 
 ## 2. A complete example
 
@@ -74,7 +81,7 @@ class TextConnector:
         try:
             text = data.decode("utf-8")
         except UnicodeDecodeError as exc:
-            raise ParseError(f"not UTF-8 text: {exc}") from exc
+            raise ParseError("not UTF-8 text") from exc
         paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
         if not paragraphs:
             raise ParseError("no text found")
@@ -143,5 +150,5 @@ listed as **supported**, it must also show its answers can be trusted:
    least 20% of them unanswerable from the corpus. Copy the shape from
    `evals/connectors/pdf/golden.yaml`.
 3. Run `uv run plumbline-eval --connectors <name>` (see
-   [evals/README.md](../../evals/README.md)). Correctness, faithfulness and
+   [evals/README.md](https://github.com/AaronProbha18/Plumbline/blob/main/evals/README.md)). Correctness, faithfulness and
    abstention must each reach **0.80**.

@@ -3,9 +3,7 @@
 ## Purpose
 
 What the chat interface shows and lets a user do: empty state, markdown answers, stop/copy/regenerate, scrolling, citations, upload, accessibility and theming. Introduced by the `assistant-ui-styled-chat` change (issue #3, ADR 0003).
-
 ## Requirements
-
 ### Requirement: Empty-state welcome and suggestions
 
 The chat SHALL show a welcome message and at least one suggested question when the thread has no messages, and selecting a suggestion SHALL send it as the user's question.
@@ -92,13 +90,21 @@ Each assistant answer with citations SHALL show its sources inside the message, 
 
 ### Requirement: Upload in the new kit
 
-The upload control SHALL use the new kit's styling while keeping its behaviour: a labelled file input, and outcomes announced in a polite live region.
+The upload control SHALL live on the Documents page, not above the chat,
+and SHALL keep its behaviour: a labelled file input, and outcomes announced
+in a polite live region.
 
 #### Scenario: Upload outcome is announced
 
-- **GIVEN** the user selects a file to upload
+- **GIVEN** the person selects a file to upload on the Documents page
 - **WHEN** the upload finishes with any outcome
 - **THEN** the outcome text appears in a `role="status"` region
+
+#### Scenario: Upload bar is gone
+
+- **GIVEN** this change has landed
+- **WHEN** the chat page shows
+- **THEN** there is no upload bar or Documents dialog above the chat
 
 ### Requirement: Accessible, responsive, themed
 
@@ -113,7 +119,7 @@ The chat SHALL give every control an accessible name and a visible focus indicat
 #### Scenario: Keyboard-only use
 
 - **GIVEN** a keyboard-only user
-- **WHEN** they upload a file, ask a question, stop, copy, regenerate and open a source
+- **WHEN** they ask a question, stop, copy, regenerate and open a source
 - **THEN** every step is reachable with a visible focus indicator
 
 ### Requirement: Chat with streamed answers
@@ -163,3 +169,4 @@ meeting 4.5:1 contrast in both themes.
 - **GIVEN** an assistant message that is still running or ended with an error
 - **WHEN** it is shown
 - **THEN** no feedback controls are shown for it
+

@@ -1,0 +1,160 @@
+# app-shell Specification
+
+## Purpose
+
+How the app is laid out and navigated: the sidebar, a URL for each page, keeping the chat while moving between pages, collapsing the sidebar and the narrow-window drawer, and keyboard accessibility of the shell. Introduced by the `app-shell-sidebar` change (issue #33).
+
+## Requirements
+
+### Requirement: Sidebar navigation
+
+The app SHALL show a persistent left sidebar holding, top to bottom: the
+Plumbline logo and a collapse button; New chat; a Knowledge group with
+Documents (showing the document count) and "Connectors and quality", which
+links to the Connectors page; and a link to the docs. There SHALL be no
+separate Quality item, no Insights group, no quality state in the sidebar
+and no quality dialog. The sidebar SHALL mark the current page.
+
+#### Scenario: Open Documents from the sidebar
+
+- **GIVEN** the app is open
+- **WHEN** the person clicks Documents in the sidebar
+- **THEN** the Documents page shows at `/app/documents`, and the sidebar marks Documents as the current page
+
+#### Scenario: Open Connectors and quality from the sidebar
+
+- **GIVEN** the app is open
+- **WHEN** the person activates "Connectors and quality" in the sidebar
+- **THEN** the Connectors page shows at `/app/connectors`, the sidebar marks that item as the current page, and no quality dialog exists
+
+#### Scenario: Quality opens its dialog
+
+- **GIVEN** this change has landed
+- **WHEN** the person looks for the quality results in the sidebar
+- **THEN** there is no Quality item, no Insights group and no quality dialog, and exactly one link, "Connectors and quality", goes to `/app/connectors`
+
+### Requirement: Page URLs
+
+Each page SHALL have its own URL (chat at `/`, Documents at
+`/app/documents`, Connectors at `/app/connectors`). Browser back and forward
+SHALL move between pages, and loading a page URL directly SHALL show that
+page.
+
+#### Scenario: Back returns to the chat
+
+- **GIVEN** the person moved from the chat to Connectors
+- **WHEN** they press the browser's back button
+- **THEN** the chat shows at `/`
+
+#### Scenario: Shared link in production
+
+- **GIVEN** the backend serves the built UI
+- **WHEN** a browser requests `/app/connectors` directly
+- **THEN** the response is the UI's `index.html`, and the Connectors page shows
+
+#### Scenario: API paths are not affected
+
+- **GIVEN** the backend serves the built UI
+- **WHEN** a client requests `GET /connectors`, `GET /documents` or an unknown path outside `/app/`
+- **THEN** the API answers as before, and no `index.html` is returned for it
+
+### Requirement: Chat survives navigation
+
+The current conversation SHALL stay open while the person moves between pages.
+New chat SHALL open an empty conversation and SHALL keep the previous one in
+the Chats list.
+
+#### Scenario: Return to an unchanged chat
+
+- **GIVEN** a chat with answers
+- **WHEN** the person opens Documents and then returns to the chat
+- **THEN** the chat is unchanged
+
+#### Scenario: New chat clears it
+
+- **GIVEN** a chat with answers
+- **WHEN** the person activates New chat
+- **THEN** the chat page shows an empty thread, and the previous conversation stays in the Chats list
+
+### Requirement: Collapsible and responsive sidebar
+
+Below about 768 px the sidebar SHALL be hidden behind a menu button and the
+main area SHALL use the full width. At 768 px and wider, the collapse button
+SHALL shrink the sidebar to icons, and the choice SHALL survive a reload.
+
+#### Scenario: Narrow window
+
+- **GIVEN** a window narrower than about 768 px
+- **WHEN** the app loads
+- **THEN** the sidebar collapses behind a menu button and the main area uses the full width
+
+#### Scenario: Collapse persists
+
+- **GIVEN** the collapse button
+- **WHEN** the person presses it and reloads the page
+- **THEN** the sidebar is still collapsed to icons
+
+### Requirement: Accessible shell
+
+Every sidebar and page control SHALL be reachable by keyboard, have an
+accessible name and a visible focus ring, the current page SHALL be
+announced (`aria-current="page"`), and text SHALL meet 4.5:1 contrast in
+light and dark mode.
+
+#### Scenario: Keyboard only
+
+- **GIVEN** the sidebar and pages
+- **WHEN** used by keyboard only
+- **THEN** every control is reachable, has an accessible name and a visible focus ring, the current page is announced, and text meets 4.5:1 contrast in light and dark mode
+
+### Requirement: Running chat model in the sidebar footer
+
+`GET /health` SHALL return `chat_model`: the backend's configured chat model id, or `null` when none is configured. The sidebar footer SHALL show that id when it is present, as a card above the Docs link labelled Model, with a status from `GET /models/chat/status`: Checking until the first result, then Active or Unavailable with its reason in the tooltip and accessible name. The status SHALL be shown in words, not colour alone, and re-checked on load, every 60 seconds, and after a failed chat answer. No UI text SHALL say "Configured". When `chat_model` is `null`, or `/health` fails, the footer SHALL show nothing in its place and no error.
+
+#### Scenario: Footer shows the configured model
+
+- **GIVEN** the backend runs with a chat model configured
+- **WHEN** the app loads
+- **THEN** the sidebar footer shows that model's name
+
+#### Scenario: Active model
+
+- **GIVEN** the configured chat model is reachable
+- **WHEN** the sidebar loads
+- **THEN** the Model card shows "Active"
+
+#### Scenario: Unavailable model
+
+- **GIVEN** the model provider is stopped or unreachable
+- **WHEN** the sidebar loads or re-checks
+- **THEN** the card shows "Unavailable" with a short reason, and no URL, key or internal detail
+
+#### Scenario: Provider comes back
+
+- **GIVEN** the provider comes back
+- **WHEN** the next check runs
+- **THEN** the card returns to "Active" without a page reload
+
+#### Scenario: Status announced and readable
+
+- **GIVEN** the card
+- **WHEN** used by keyboard and screen reader, in light and dark mode
+- **THEN** the status is announced in words, and text meets 4.5:1 contrast
+
+#### Scenario: Model shown as configured
+
+- **GIVEN** a chat model is configured
+- **WHEN** the app loads
+- **THEN** the footer card above Docs is labelled Model and shows its checked status, and no UI text says "Configured"
+
+#### Scenario: No model name available
+
+- **GIVEN** no model name is available, because none is configured or `/health` fails
+- **WHEN** the app loads
+- **THEN** the footer shows nothing in its place and no error
+
+#### Scenario: Health reports the model
+
+- **GIVEN** `PLUMBLINE_LLM` is set
+- **WHEN** a client calls `GET /health`
+- **THEN** the response is `status: "ok"` with `chat_model` equal to that value, and `chat_model` is `null` when the variable is unset or empty

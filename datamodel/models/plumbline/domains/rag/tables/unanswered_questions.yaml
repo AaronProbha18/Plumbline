@@ -1,0 +1,22 @@
+table: unanswered_questions
+domain: rag
+status: published
+public_id_prefix: uq
+system_columns: [public_id, created_at, updated_at]
+description: One row per distinct unanswered question (refused or rated thumbs down), so the Unanswered list can hand out an opaque id and remember a dismissal.
+columns:
+  - {name: key, type: text, unique: true, description: "The question lower-cased with spaces collapsed; the same expression the Unanswered list groups by."}
+  - {name: dismissed_at, type: timestamptz, nullable: true, description: "When the question was dismissed; null while it is listed."}
+  - {name: dismissal_reason, type: text, nullable: true, description: "Why it was dismissed: fixed, not_a_problem or other. The API requires it only when the latest event is Marked wrong."}
+  - {name: dismissal_note, type: text, nullable: true, description: "Optional free-text note, at most 500 characters."}
+  - {name: resolved_at, type: timestamptz, nullable: true, description: "When a re-check first got a cited answer; the question stays hidden until a newer unanswered event."}
+  - {name: resolved_document_id, type: bigint, nullable: true, references: documents.id, on_delete: set null, description: "The first cited document of that answer; set null if the document is deleted."}
+  - {name: resolved_document_title, type: text, nullable: true, description: "The resolving document's title, copied so it survives deletion."}
+  - {name: last_rechecked_at, type: timestamptz, nullable: true, description: "When a re-check last ran; a document added after this and after the last event marks the question may be answered."}
+checks:
+  - {name: unanswered_questions_dismissal_reason_check, expr: "dismissal_reason IN ('fixed', 'not_a_problem', 'other')"}
+  - {name: unanswered_questions_dismissal_note_check, expr: "char_length(dismissal_note) <= 500"}
+open_questions:
+  - id: OQ-UNANSWERED_QUESTIONS-001
+    owner: Business Tech Review
+    text: key holds the normalised question text and dismissal_note is free text, so both share OQ-ANSWERS-001 (personal details typed into free text; retention). No separate decision here.

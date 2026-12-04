@@ -4,8 +4,8 @@ import type { DocumentSummary } from './api'
 import { DocumentList } from './DocumentList'
 
 const docs: DocumentSummary[] = [
-  { document_id: 'doc_B', title: 'Handbook', connector: 'docx', created_at: '2026-11-02T10:00:00Z' },
-  { document_id: 'doc_A', title: 'Returns', connector: 'pdf', created_at: '2026-11-01T10:00:00Z' },
+  { document_id: 'doc_B', title: 'Handbook', connector: 'docx', created_at: '2026-11-02T10:00:00Z', collections: [] },
+  { document_id: 'doc_A', title: 'Returns', connector: 'pdf', created_at: '2026-11-01T10:00:00Z', collections: [] },
 ]
 
 const render = (documents: DocumentSummary[]) =>
@@ -17,8 +17,11 @@ describe('DocumentList', () => {
 
     expect(html.indexOf('Handbook')).toBeGreaterThan(-1)
     expect(html.indexOf('Handbook')).toBeLessThan(html.indexOf('Returns'))
-    expect(html).toContain('DOCX')
-    expect(html).toContain('PDF')
+    expect(html).toContain('>DOCX<')
+    expect(html).toContain('>PDF<')
+    expect(html).toContain('<table')
+    expect(html.match(/<th scope="col"/g)).toHaveLength(5)
+    expect(html.match(/Unsorted/g)).toHaveLength(2) // no collections: plain text, not chips
     for (const d of docs) {
       expect(html).toContain(`<time dateTime="${d.created_at}">${new Date(d.created_at).toLocaleDateString()}</time>`)
     }
@@ -36,6 +39,15 @@ describe('DocumentList', () => {
 
     expect(html).toContain('aria-label="Delete Handbook"')
     expect(html).toContain('aria-label="Delete Returns"')
+  })
+
+  it('shows a chip per collection and a named Collections menu button', () => {
+    const html = render([{ ...docs[0], collections: [{ id: 'col_1', name: 'HR Policies' }] }])
+
+    expect(html).toContain('aria-label="Collections of Handbook"')
+    expect(html).toContain('HR Policies')
+    expect(html).toContain('aria-label="Collections for Handbook"')
+    expect(html).not.toContain('aria-label="Collections of Returns"')
   })
 
   it('escapes titles', () => {

@@ -1,0 +1,107 @@
+"""Request-scoped dependency providers shared by every router."""
+
+from collections.abc import Iterator
+from functools import cache
+from typing import Annotated
+
+import psycopg
+from fastapi import Depends, Request
+
+from plumbline import models
+from plumbline.connectors import FileConnector
+from plumbline.connectors.registry import load_connectors
+from plumbline.core.protocols import JobRunner
+from plumbline.core.settings import Settings
+from plumbline.features.collections import service as collections_service
+from plumbline.features.conversations import service as conversations_service
+from plumbline.retrieval import retrieve
+
+
+def get_settings() -> Settings:
+    # ponytail: rebuilt per request so env-patching tests work; cache when #23 adds saved settings
+    return Settings.from_env()
+
+
+Cfg = Annotated[Settings, Depends(get_settings)]
+
+
+def get_conn(request: Request) -> Iterator[psycopg.Connection]:
+    # Waits at most 5 s for a free connection, then raises PoolTimeout (a 500, as before).
+    with request.app.state.pool.connection(timeout=5) as conn:
+        yield conn
+
+
+@cache
+def get_connectors() -> dict[str, FileConnector]:
+    return load_connectors()
+
+
+@cache
+def _embeddings(settings: Settings):
+    return models.embeddings(settings)
+
+
+class _LazyEmbeddings:
+    """Builds the model on first embed, so 415/422 work without a model configured."""
+
+    def __init__(self, settings: Settings):
+        self.settings = settings
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return _embeddings(self.settings).embed_documents(texts)
+
+    def embed_query(self, text: str) -> list[float]:
+        return _embeddings(self.settings).embed_query(text)
+
+
+def get_embeddings(settings: Cfg) -> _LazyEmbeddings:
+    return _LazyEmbeddings(settings)
+
+
+@cache
+def _chat_model(settings: Settings):
+    return models.chat_model(settings)
+
+
+class _LazyLLM:
+    """Builds the model on first use, so abstentions work without a model configured."""
+
+    def __init__(self, settings: Settings):
+        self.settings = settings
+
+    def invoke(self, prompt):
+        return _chat_model(self.settings).invoke(prompt)
+
+
+def get_llm(settings: Cfg) -> _LazyLLM:
+    return _LazyLLM(settings)
+
+
+Conn = Annotated[psycopg.Connection, Depends(get_conn)]
+
+
+def make_retriever(conn: psycopg.Connection, embeddings: object):
+    return lambda question, top_k, collection_ids=None: retrieve(
+        conn, embeddings, question, top_k, collection_ids
+    )
+
+
+def get_retriever(conn: Conn, embeddings: Annotated[object, Depends(get_embeddings)]):
+    return make_retriever(conn, embeddings)
+
+
+def get_job_runner(request: Request) -> JobRunner:
+    return request.app.state.job_runner
+
+
+Runner = Annotated[JobRunner, Depends(get_job_runner)]
+
+
+def get_scoper(conn: Conn):
+    return lambda public_ids: collections_service.resolve_scope(conn, public_ids)
+
+
+def get_recorder(conn: Conn, settings: Cfg) -> conversations_service.Recorder:
+    return conversations_service.Recorder(
+        conn, settings.llm or "", settings.embeddings or ""
+    )

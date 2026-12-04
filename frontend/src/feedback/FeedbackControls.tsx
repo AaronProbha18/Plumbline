@@ -3,17 +3,10 @@ import { ThumbsDownIcon, ThumbsUpIcon } from 'lucide-react'
 import { TooltipIconButton } from '@/components/assistant-ui/elements/tooltip-icon-button'
 import { Button } from '@/components/ui/button'
 import { sendFeedback, type Feedback } from './api'
+import { REASONS } from './reasons'
 
 type Reason = NonNullable<Feedback['reason']>
 type Rating = Feedback['rating']
-
-const REASONS: { value: Reason; label: string }[] = [
-  { value: 'wrong', label: 'Wrong' },
-  { value: 'incomplete', label: 'Incomplete' },
-  { value: 'wrong_source', label: 'Wrong source' },
-  { value: 'should_have_answered', label: 'Should have answered' },
-  { value: 'other', label: 'Other' },
-]
 
 export type FeedbackState =
   | { kind: 'idle' }
@@ -65,7 +58,7 @@ export function FeedbackView({ state, onUp, onDown, onCancel, onSubmit }: ViewPr
             <legend className="text-foreground mb-1 font-medium">What went wrong? (optional)</legend>
             {REASONS.map((r) => (
               <label key={r.value} className="flex items-center gap-2">
-                <input type="radio" name="reason" value={r.value} className="focus-visible:ring-ring/50 focus-visible:ring-2" />
+                <input type="radio" name="reason" value={r.value} className="focus-visible:ring-ring focus-visible:ring-2" />
                 {r.label}
               </label>
             ))}
@@ -76,7 +69,7 @@ export function FeedbackView({ state, onUp, onDown, onCancel, onSubmit }: ViewPr
               name="comment"
               maxLength={2000}
               rows={3}
-              className="border-input bg-background focus-visible:ring-ring/50 rounded-md border p-2 outline-none focus-visible:ring-2"
+              className="border-input bg-background focus-visible:ring-ring rounded-md border p-2 outline-none focus-visible:ring-2"
             />
           </label>
           <div className="flex gap-2">

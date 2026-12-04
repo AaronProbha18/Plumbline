@@ -3,10 +3,11 @@ export type UploadOutcome = {
   message: string
 }
 
-/** POST /documents and turn the response into user-facing feedback (contract: task 5.4). */
-export async function uploadDocument(file: File): Promise<UploadOutcome> {
+/** POST /documents, optionally into a collection, and turn the response into user-facing feedback (contract: task 5.4). */
+export async function uploadDocument(file: File, collectionId?: string): Promise<UploadOutcome> {
   const form = new FormData()
   form.append('file', file)
+  if (collectionId) form.append('collection_id', collectionId)
   let response: Response
   try {
     response = await fetch('/documents', { method: 'POST', body: form })

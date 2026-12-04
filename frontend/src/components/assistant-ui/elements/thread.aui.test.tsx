@@ -6,7 +6,7 @@ import {
   type ThreadMessage,
   useLocalRuntime,
 } from '@assistant-ui/react'
-import { chatAdapter } from '@/chat/adapter'
+import { createChatAdapter } from '@/chat/adapter'
 import { Thread } from './thread.aui'
 
 const button = (name: string) =>
@@ -14,7 +14,7 @@ const button = (name: string) =>
 
 function Live() {
   return (
-    <AssistantRuntimeProvider runtime={useLocalRuntime(chatAdapter)}>
+    <AssistantRuntimeProvider runtime={useLocalRuntime(createChatAdapter())}>
       <Thread />
     </AssistantRuntimeProvider>
   )
@@ -46,7 +46,7 @@ const conversation = (status: 'complete' | 'running', custom: object = {}) =>
 
 function Readonly({ status, custom }: { status: 'complete' | 'running'; custom?: object }) {
   return (
-    <AssistantRuntimeProvider runtime={useLocalRuntime(chatAdapter)}>
+    <AssistantRuntimeProvider runtime={useLocalRuntime(createChatAdapter())}>
       <ReadonlyThreadProvider messages={conversation(status, custom)}>
         <Thread />
       </ReadonlyThreadProvider>
@@ -80,6 +80,14 @@ describe('thread controls have accessible names', () => {
       expect(html).toContain('Good answer')
       expect(html).toContain('Bad answer')
     }
+  })
+
+  it('links a recorded refusal to Unanswered, and an answer does not', () => {
+    const html = (custom: object) => renderToStaticMarkup(<Readonly status="complete" custom={custom} />)
+
+    expect(html({ citations: [], abstained: true, answerId: 'ans_1' })).toContain('href="/app/unanswered"')
+    expect(html({ citations: [], abstained: false, answerId: 'ans_1' })).not.toContain('Added to Unanswered')
+    expect(html({ citations: [], abstained: true })).not.toContain('Added to Unanswered')
   })
 
   it('offers no feedback while running or without an answer id', () => {
