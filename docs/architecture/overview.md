@@ -118,9 +118,11 @@ the steps above apply to each file. Unreadable or unsupported files go into
    `PLUMBLINE_ABSTAIN_THRESHOLD`, it goes to **abstain**, and the LLM is
    not called.
 4. Otherwise, **generate**: sources are numbered `[c1]…[cN]`, and the model
-   must answer only from them and cite every claim. A reply of
-   `NOT_IN_SOURCES`, or one with no valid citation, becomes an
-   abstention.
+   (temperature 0) must answer only from them: the answer sentence first,
+   then its `[cN]` citations. A reply of `NOT_IN_SOURCES` abstains. A reply
+   that is citation-only, or has text but no valid citation, is retried once
+   with a corrective instruction; if the second reply still fails, it
+   becomes an abstention. At most two model calls.
 5. The result is recorded as one `answers` row
    (`features.feedback.service.record_answer`), through the `Recorder` (`features/conversations/service.py`) that
    `get_recorder` builds. In one transaction it also

@@ -296,7 +296,8 @@ Don't break them without an eval-backed reason and a design note.
 
 **5.2 Three ways to abstain:** an empty index, a best score below the
 threshold (the LLM isn't called), or a model reply that is
-`NOT_IN_SOURCES` or uncited. An abstention carries no citations.
+`NOT_IN_SOURCES`, or still uncited or citation-only after one corrective
+retry (`graph._classify`). An abstention carries no citations.
 
 **5.3 Prompt and threshold changes are answer-quality changes.** Editing
 `PROMPT`, `DEFAULT_THRESHOLD`, `top_k` or chunk sizes changes behaviour.

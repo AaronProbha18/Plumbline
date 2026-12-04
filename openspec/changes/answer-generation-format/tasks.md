@@ -10,5 +10,5 @@
 
 ## 3. Eval and docs
 
-- [ ] 3.1 Docs: `docs/architecture/overview.md` Ask flow step 4 (answer-first format, one corrective retry, temperature 0) and the backend development guide section 5 if it describes the generate step. Test: `python scripts/check_links.py` passes.
+- [x] 3.1 Docs: `docs/architecture/overview.md` Ask flow step 4 (answer-first format, one corrective retry, temperature 0) and the backend development guide section 5 if it describes the generate step. Test: `python scripts/check_links.py` passes.
 - [ ] 3.2 Eval run 1 and run 2 on the reference M1 per `eval-plan.md` (owner runs them; needs the M1 and Ollama). Commit both summaries to `evals/baselines/answer-generation-format/`, and record in `eval-plan.md` a results table against 7.4, the failure-cause table with `support_rank`/`support_score`, and the run-to-run spread. Test: the pass rule in `eval-plan.md` is met in both runs, or the task is reported as FAIL with the evidence.
