@@ -16,6 +16,7 @@ from plumbline.features.documents import routes as documents
 from plumbline.features.feedback import routes as feedback
 from plumbline.features.jobs import routes as jobs
 from plumbline.features.quality import routes as quality
+from plumbline.features.starter_questions import routes as starter_questions
 from plumbline.features.starter_questions import service as starter_questions_service
 from plumbline.features.system import routes as system
 from plumbline.features.unanswered import routes as unanswered
@@ -95,6 +96,7 @@ def create_app() -> FastAPI:
         conversations,
         collections,
         unanswered,
+        starter_questions,
         feedback,
         jobs,
     ):

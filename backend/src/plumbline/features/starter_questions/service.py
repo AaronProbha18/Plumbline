@@ -5,10 +5,12 @@ from collections.abc import Callable
 
 import psycopg
 
+from plumbline.features.collections import service as collections_service
 from plumbline.features.starter_questions import repo
 
 TOP_K = 5  # as the chat retrieves
-MAX_QUESTIONS = 3
+MAX_QUESTIONS = 3  # written per document
+SERVED = 3  # returned per request, from different documents
 MAX_LENGTH = 300  # matches the CHECK on starter_questions.question
 
 PROMPT = """You write starter questions for a document search tool. Below are numbered passages from one document. Write up to 3 questions a new user could ask about it.
@@ -130,3 +132,22 @@ def sweep(
             return {"documents": done, "generated": generated, "kept": kept}
         g, k = process_document(conn, pending.pk, llm, retriever, threshold)
         done, generated, kept = done + 1, generated + g, kept + k
+
+
+def list_questions(conn: psycopg.Connection, scope: list[str] | None) -> dict:
+    """`{"questions": [...]}`: at most SERVED, from different documents, newest
+    documents first, one random question each. `scope` is `col_` public ids (none or
+    empty means all documents); unknown ids are dropped, so only unknown ones give an
+    empty list. Public ids only."""
+    resolved = collections_service.resolve_scope(conn, scope)
+    ids = None if resolved is None else resolved["pks"]
+    return {
+        "questions": [
+            {
+                "question": r.question,
+                "document_id": r.document_public_id,
+                "document_title": r.document_title,
+            }
+            for r in repo.pick(conn, SERVED, ids)
+        ]
+    }

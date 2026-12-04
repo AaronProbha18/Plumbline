@@ -75,3 +75,34 @@ def insert_run(
         " VALUES (%s, %s, %s)",
         (document_pk, generated, kept),
     )
+
+
+@dataclass(frozen=True)
+class Served:
+    question: str
+    document_public_id: str
+    document_title: str
+
+
+def pick(
+    conn: psycopg.Connection, limit: int, collection_ids: list[int] | None
+) -> list[Served]:
+    """One random question for each document that has any, newest documents first, at
+    most `limit`. With `collection_ids`, only documents in one of those collections."""
+    scope, args = "", ()
+    if collection_ids is not None:
+        scope = (
+            " WHERE d.id IN (SELECT document_id FROM document_collections"
+            " WHERE collection_id = ANY(%s))"
+        )
+        args = (collection_ids,)
+    rows = conn.execute(
+        "SELECT question, public_id, title FROM ("
+        " SELECT DISTINCT ON (d.id) q.question, d.public_id, d.title, d.created_at, d.id"
+        " FROM starter_questions q JOIN documents d ON d.id = q.document_id"
+        + scope
+        + " ORDER BY d.id, random()) one_each"
+        " ORDER BY created_at DESC, id DESC LIMIT %s",
+        (*args, limit),
+    ).fetchall()
+    return [Served(*r) for r in rows]

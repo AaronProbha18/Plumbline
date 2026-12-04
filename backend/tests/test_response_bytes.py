@@ -39,6 +39,7 @@ from plumbline.features.feedback.schemas import FeedbackRequest
 from plumbline.features.feedback.service import record_answer, save_feedback
 from plumbline.features.jobs import service as jobs_service
 from plumbline.features.quality import service as quality_service
+from plumbline.features.starter_questions import service as starter_questions_service
 from plumbline.features.unanswered import service as unanswered_service
 
 needs_db = pytest.mark.db
@@ -400,6 +401,63 @@ def test_unanswered_recheck_all_new_then_existing(
 
     assert new.json()["job_id"].startswith("job_")
     assert existing.json() == new.json()
+
+
+# starter questions
+
+
+def _starter_question(db, public_id, title, question):
+    _document(db, public_id, title)
+    doc = db.execute(
+        "SELECT id FROM documents WHERE public_id = %s", (public_id,)
+    ).fetchone()[0]
+    chunk = db.execute(
+        "INSERT INTO chunks (document_id, ordinal, text, locator, embedding)"
+        " VALUES (%s, 0, 't', 'p. 1', %s::vector) RETURNING id",
+        (doc, str([1.0] + [0.0] * 7)),
+    ).fetchone()[0]
+    db.execute(
+        "INSERT INTO starter_questions (document_id, chunk_id, question)"
+        " VALUES (%s, %s, %s)",
+        (doc, chunk, question),
+    )
+
+
+@needs_db
+def test_starter_questions_empty(client, spy):
+    listed = spy(starter_questions_service, "list_questions")
+
+    empty = check(client, "GET", "/starter-questions", listed)
+
+    assert empty.content == b'{"questions":[]}'
+
+
+@needs_db
+def test_starter_questions_all_documents_and_a_collection(client, db, spy):
+    listed = spy(starter_questions_service, "list_questions")
+    _starter_question(db, "doc_A", "Leave policy", "How much leave is there?")
+    _starter_question(db, "doc_B", "Café menu", "What is on the café menu?")
+    col = client.post("/collections", json={"name": "Café"}).json()["id"]
+    client.put(f"/collections/{col}/documents/doc_B")
+
+    everything = check(client, "GET", "/starter-questions", listed)
+    scoped = check(client, "GET", "/starter-questions", listed, params={"scope": col})
+    unknown = check(
+        client, "GET", "/starter-questions", listed, params={"scope": "col_nope"}
+    )
+
+    assert [q["document_id"] for q in everything.json()["questions"]] == [
+        "doc_B",
+        "doc_A",
+    ]
+    assert scoped.json()["questions"] == [
+        {
+            "question": "What is on the café menu?",
+            "document_id": "doc_B",
+            "document_title": "Café menu",
+        }
+    ]
+    assert unknown.content == b'{"questions":[]}'
 
 
 # jobs
