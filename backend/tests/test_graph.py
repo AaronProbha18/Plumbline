@@ -103,6 +103,20 @@ def test_prompt_asks_answer_first_with_worked_example():
     assert "Answer: The office opens at 9am [c1]." in prompt
 
 
+def test_retried_flag():
+    good, _ = _run([_chunk(1, 0.9)], "Refunds take 14 days [c1].")
+    fixed, _ = _run([_chunk(1, 0.9)], ["Probably 30 days.", "30 days [c1]."])
+    failed, _ = _run([_chunk(1, 0.9)], ["[c1]", "[c1]"])
+    refused, _ = _run([_chunk(1, 0.9)], "NOT_IN_SOURCES")
+
+    assert [r["retried"] for r in (good, fixed, failed, refused)] == [
+        False,
+        True,
+        True,
+        False,
+    ]
+
+
 def test_citation_only_is_retried_then_answered():
     result, llm = _run([_chunk(1, 0.9)], ["[c1]", "Refunds take 14 days [c1]."])
 

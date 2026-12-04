@@ -21,6 +21,7 @@ class QuestionScore:
     citations: list[dict] = field(default_factory=list)
     support_rank: int | None = None  # 1-based; None = not retrieved / unanswerable
     support_score: float | None = None
+    retried: bool | None = None  # corrective retry ran; None = no model call
 
 
 def score_question(
@@ -54,6 +55,7 @@ def score_question(
         result["citations"],
         support_rank,
         support_score,
+        result.get("retried"),
     )
 
 
@@ -62,12 +64,19 @@ def _rate(values: list[bool]) -> float:
     return sum(values) / len(values) if values else 0.0
 
 
-def aggregate(scores: list[QuestionScore]) -> dict[str, float]:
+def aggregate(scores: list[QuestionScore]) -> dict[str, float | None]:
+    retried = [s for s in scores if s.retried]
     return {
         "correctness": _rate([s.correct for s in scores if s.correct is not None]),
         "faithfulness": _rate([s.faithful for s in scores if s.faithful is not None]),
         "abstention": _rate([s.abstained for s in scores if not s.answerable]),
         "hit_rate": _rate([s.hit for s in scores if s.hit is not None]),
+        # Of the questions the model was called for, how many needed the retry...
+        "retry_rate": _rate([s.retried for s in scores if s.retried is not None]),
+        # ...and of those, how many ended in an answer. None when nothing retried.
+        "retry_rescue_rate": _rate([not s.abstained for s in retried])
+        if retried
+        else None,
     }
 
 

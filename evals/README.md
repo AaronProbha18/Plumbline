@@ -66,7 +66,13 @@ The report (`reports/latest.json`, gitignored) records the model ids, the
 threshold, the golden-set version, every metric, latency, and each
 question's result, including `support_rank` and `support_score` (the
 position and similarity of the first retrieved chunk that supports an
-answerable question; null when it was not retrieved).
+answerable question; null when it was not retrieved) and `retried`:
+`true` = the first reply was unusable and the corrective retry ran; `false` =
+the model was called and no retry was needed; `null` = no model call, because
+the question was refused at the retrieval threshold. The summary's metrics add
+`retry_rate` (retried ÷ questions the model was called for) and
+`retry_rescue_rate` (retried and then answered ÷ retried; null when nothing
+was retried).
 
 Next to it, `reports/latest.summary.json` is the **shareable** result: models,
 threshold, judge agreement, PASS/FAIL and the four metrics per connector,

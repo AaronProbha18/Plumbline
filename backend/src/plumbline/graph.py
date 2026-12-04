@@ -48,6 +48,7 @@ class State(TypedDict, total=False):
     answer: str
     citations: list[dict]
     abstained: bool
+    retried: bool
 
 
 def _cited(reply: str, n_chunks: int) -> list[int]:
@@ -95,7 +96,8 @@ def build_graph(
         )
         reply = llm.invoke(prompt).content.strip()
         verdict = _classify(reply, len(chunks))
-        if verdict.startswith("retry"):
+        retried = verdict.startswith("retry")
+        if retried:
             # One corrective retry; the instruction goes to the model only.
             fix = RETRY_NO_TEXT if verdict == "retry_no_text" else RETRY_NO_CITATION
             reply = llm.invoke(
@@ -103,7 +105,7 @@ def build_graph(
             ).content.strip()
             verdict = _classify(reply, len(chunks))
         if verdict != "answer":
-            return _abstain(state)
+            return {**_abstain(state), "retried": retried}
         answer = reply
         cited = _cited(answer, len(chunks))
         citations = [
@@ -117,7 +119,12 @@ def build_graph(
             }
             for i in cited
         ]
-        return {"answer": answer, "citations": citations, "abstained": False}
+        return {
+            "answer": answer,
+            "citations": citations,
+            "abstained": False,
+            "retried": retried,
+        }
 
     g = StateGraph(State)
     g.add_node("retrieve", retrieve)

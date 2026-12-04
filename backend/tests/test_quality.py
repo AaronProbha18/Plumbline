@@ -83,6 +83,16 @@ def test_question_counts_pass_through():
     assert q["connectors"]["docx"]["answerable_questions"] == 28
 
 
+def test_retry_metrics_with_null_are_ignored(tmp_path):
+    s = json.loads((FIX / "both_pass.json").read_text(encoding="utf-8"))
+    for c in s["connectors"].values():
+        c["metrics"].update(hit_rate=0.5, retry_rate=0.0, retry_rescue_rate=None)
+    p = tmp_path / "summary.json"
+    p.write_text(json.dumps(s), encoding="utf-8")
+
+    assert load_quality(p, RUNNING) == load("both_pass")
+
+
 def test_summary_without_counts_still_measures():
     q = load("both_pass")
     assert q["state"] == "measured"

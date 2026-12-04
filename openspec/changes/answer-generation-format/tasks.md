@@ -8,6 +8,8 @@
 
 - [x] 2.1 `support_rank` and `support_score` in `QuestionScore` and `score_question` (first retrieved chunk matching a golden `(document, locator)`, 1-based; null when not retrieved or unanswerable); written per question in the full report, with the summary unchanged (so `GET /quality`, which reads only the summary, and #109's byte cases and OpenAPI fixture do not change; no API JSON body changes). Test: retrieved at position 2 -> rank 2 and its score; not retrieved -> null/null; unanswerable -> null/null.
 
+- [x] 2.2 `retried` flag and `retry_rate`: `graph.generate` sets `retried: bool` in its result (answer, citations and abstention unchanged); `QuestionScore.retried` (`bool | None`, default `None` = no model call, last) is written per question; `aggregate` adds `retry_rate` (retried ÷ questions the model was called for) and `retry_rescue_rate` (retried then answered ÷ retried; `None` when nothing retried), so they appear in the summary's metrics (the quality panel reads only the three gated metrics). `evals/README.md` lists both. Test: no-citation then valid -> `retried` true; good first reply -> false; threshold refusal -> null; rates include a retried-then-abstained case and the null rescue rate. Done before 3.2 so both runs record it.
+
 ## 3. Eval and docs
 
 - [x] 3.1 Docs: `docs/architecture/overview.md` Ask flow step 4 (answer-first format, one corrective retry, temperature 0) and the backend development guide section 5 if it describes the generate step. Test: `python scripts/check_links.py` passes.
