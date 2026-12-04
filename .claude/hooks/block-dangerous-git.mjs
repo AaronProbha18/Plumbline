@@ -2,6 +2,11 @@
 // PreToolUse hook (Bash). Denies destructive git commands and asks before
 // rm -rf. Heuristic string match, not a shell parser: errs toward flagging.
 // See docs/adr/0001-development-workflow.md.
+//
+// Also denies the known ways to skip git hooks: --no-verify and -n on a
+// commit, SKIP= set for a commit, -c core.hooksPath=, pre-commit uninstall.
+// It cannot see: deleting .git/hooks/pre-commit directly, or SKIP set by an
+// earlier command that persists in the shell. AGENTS.md (Hooks) is the rule.
 
 let input = "";
 process.stdin.on("data", (c) => (input += c));
@@ -37,6 +42,19 @@ process.stdin.on("end", () => {
     decide("deny", "git push --no-verify skips pre-push checks.");
   if (/\bgit\s+commit\b.*--no-verify\b/.test(command))
     decide("deny", "git commit --no-verify skips pre-commit checks.");
+  // Quoted text (commit messages) blanked, so "-n" inside a message does not match.
+  const bare = command.replace(/"[^"]*"|'[^']*'/g, '""');
+  const commit = /\bgit\s+(-c\s+\S+\s+)*commit\b/.test(bare);
+  // -n alone or inside a short-flag group (-an, -nm), only on `git commit`:
+  // `git clean -n` and `git log -n 5` are innocent.
+  if (commit && /\bcommit\b[^;&|\n]*\s-[a-zA-Z]*n[a-zA-Z]*(\s|$)/.test(bare))
+    decide("deny", "git commit -n is --no-verify and skips hooks.");
+  if (commit && /(^|[\s;&|])(export\s+)?SKIP=|\$env:SKIP\b|\bset\s+SKIP=/.test(command))
+    decide("deny", "SKIP= skips pre-commit hooks. If a hook is wrong, fix the config in its own commit.");
+  if (/\bgit\b[^;&|\n]*\s-c\s+core\.hooksPath\b/i.test(command))
+    decide("deny", "-c core.hooksPath= bypasses the git hooks.");
+  if (/\bpre-commit\s+uninstall\b/.test(command))
+    decide("deny", "pre-commit uninstall removes the git hooks.");
   if (/\bgit\s+reset\s+--hard\b/.test(command))
     decide("deny", "git reset --hard discards uncommitted work.");
   if (/\bgit\s+clean\s+-\w*f/.test(command))

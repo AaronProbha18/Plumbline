@@ -14,6 +14,8 @@ skill orchestrates; the work happens in `rag-plan`, `rag-execute`,
 
 1. **Preflight**
    - `gh auth status` is signed in; `git status --porcelain` is empty.
+   - `.git/hooks/pre-commit` exists. If not, stop and tell the user to run
+     `uvx pre-commit install`: without it, commits skip every hook.
    - `gh issue view <N> --json number,title,labels,state,url`. The issue is
      open and has `status:ready-for-dev`. If not, stop and suggest
      `/rag-triage <N>`.

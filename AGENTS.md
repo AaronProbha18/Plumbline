@@ -134,6 +134,23 @@ carry the handoff:
 - Unverified library or vendor behaviour is marked UNVERIFIED with how to
   confirm it, never asserted.
 
+## Hooks
+
+`.pre-commit-config.yaml` runs the fast checks (Ruff, oxlint, typos,
+gitleaks, whitespace) on staged files. CI runs the same hooks on every
+file, as the required `pre-commit` check. What each hook does:
+[docs/guides/pre-commit.md](docs/guides/pre-commit.md).
+
+- **Setup, once per clone:** `uvx pre-commit install`. `/rag-quick` stops
+  if `.git/hooks/pre-commit` is missing.
+- **Before committing,** run `uvx pre-commit run --files <changed files>`.
+  It catches problems early and avoids a loop of failed commits.
+- **When a hook changes files,** the commit stops and the fixes stay in the
+  working tree. Review them, stage them and commit again.
+- **Never skip a hook, by flag or by `SKIP=`.** If a hook is wrong, fix the
+  config in its own commit. `.claude/hooks/block-dangerous-git.mjs` denies
+  the known bypasses.
+
 ## Commands
 
 ```bash
