@@ -1,0 +1,77 @@
+"""Plain SQL for starter questions: one function per query."""
+
+from dataclasses import dataclass
+
+import psycopg
+
+
+@dataclass(frozen=True)
+class Pending:
+    pk: int  # internal; never leaves the backend
+    remaining: int  # unprocessed documents, this one included
+
+
+@dataclass(frozen=True)
+class Chunk:
+    id: int  # internal
+    text: str
+
+
+def next_unprocessed(conn: psycopg.Connection) -> Pending | None:
+    """The newest document with no run row, and how many have none."""
+    row = conn.execute(
+        "SELECT d.id, count(*) OVER () FROM documents d"
+        " WHERE NOT EXISTS (SELECT 1 FROM starter_question_runs r WHERE r.document_id = d.id)"
+        " ORDER BY d.created_at DESC, d.id DESC LIMIT 1"
+    ).fetchone()
+    return Pending(*row) if row else None
+
+
+def chunk_count(conn: psycopg.Connection, document_pk: int) -> int:
+    return conn.execute(
+        "SELECT count(*) FROM chunks WHERE document_id = %s", (document_pk,)
+    ).fetchone()[0]
+
+
+def chunks_at(
+    conn: psycopg.Connection, document_pk: int, positions: list[int]
+) -> list[Chunk]:
+    """The chunks at these 0-based positions in `ordinal` order, in position order."""
+    rows = conn.execute(
+        "SELECT id, text FROM (SELECT id, text,"
+        " row_number() OVER (ORDER BY ordinal) - 1 AS pos"
+        " FROM chunks WHERE document_id = %s) t WHERE pos = ANY(%s) ORDER BY pos",
+        (document_pk, positions),
+    ).fetchall()
+    return [Chunk(*r) for r in rows]
+
+
+def lock_document(conn: psycopg.Connection, document_pk: int) -> bool:
+    """Hold the document row until the transaction ends, so a delete waits for it.
+    False when the document is gone. Call inside a transaction."""
+    return (
+        conn.execute(
+            "SELECT 1 FROM documents WHERE id = %s FOR SHARE", (document_pk,)
+        ).fetchone()
+        is not None
+    )
+
+
+def insert_question(
+    conn: psycopg.Connection, document_pk: int, chunk_id: int, question: str
+) -> None:
+    conn.execute(
+        "INSERT INTO starter_questions (document_id, chunk_id, question)"
+        " VALUES (%s, %s, %s)",
+        (document_pk, chunk_id, question),
+    )
+
+
+def insert_run(
+    conn: psycopg.Connection, document_pk: int, generated: int, kept: int
+) -> None:
+    conn.execute(
+        "INSERT INTO starter_question_runs (document_id, generated, kept)"
+        " VALUES (%s, %s, %s)",
+        (document_pk, generated, kept),
+    )

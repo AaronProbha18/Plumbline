@@ -1,9 +1,27 @@
-"""Which passages to send the model, and which of its questions to trust."""
+"""Starter questions: which passages to send the model, which of its questions to trust, and the per-document check."""
 
 import re
 
+import psycopg
+
+from plumbline.features.starter_questions import repo
+
+TOP_K = 5  # as the chat retrieves
 MAX_QUESTIONS = 3
 MAX_LENGTH = 300  # matches the CHECK on starter_questions.question
+
+PROMPT = """You write starter questions for a document search tool. Below are numbered passages from one document. Write up to 3 questions a new user could ask about it.
+
+- Put one question on each line.
+- Each line ends with the number of the passage that answers it, in square brackets, for example [2].
+- Use the document's own terms.
+- Each question must be answerable from that one passage alone.
+- Do not copy a sentence from a passage word for word.
+- Write only the question lines, nothing else.
+
+Passages:
+
+{passages}"""
 
 # A line is `question [k]`, optionally behind a bullet or `1.` / `1)` numbering.
 _LINE = re.compile(r"^\s*(?:[-*•]\s+|\d+[.)]\s+)?(.*?)\s*\[(\d+)\]\s*$")
@@ -49,3 +67,43 @@ def parse_questions(reply: str, passages: list[str]) -> list[tuple[int, str]]:
         if len(kept) == MAX_QUESTIONS:
             break
     return kept
+
+
+def process_document(
+    conn: psycopg.Connection, document_pk: int, llm, retriever, threshold: float
+) -> tuple[int, int]:
+    """Write and check starter questions for one document; `(generated, kept)`.
+
+    Passages, model call, parsing and retrieval checks run first, outside any
+    transaction: the model can take minutes. Then one short transaction stores the
+    kept questions and the run row. Any error before that propagates and stores
+    nothing, so the document stays unprocessed. `generated` counts the questions that
+    survived parsing; a question is kept when `retriever(question, TOP_K)` has a top
+    score at or above `threshold` and returns the chunk it was written from. If the
+    document was deleted meanwhile, nothing is stored and `kept` is 0.
+    """
+    chunks = repo.chunks_at(
+        conn, document_pk, pick_passages(repo.chunk_count(conn, document_pk))
+    )
+    pairs: list[tuple[int, str]] = []
+    if chunks:
+        sources = "\n\n".join(f"[{i}] {c.text}" for i, c in enumerate(chunks, 1))
+        reply = llm.invoke(PROMPT.format(passages=sources)).content
+        pairs = parse_questions(reply, [c.text for c in chunks])
+    kept = []
+    for index, question in pairs:
+        found = retriever(question, TOP_K)
+        source = chunks[index].id
+        if (
+            found
+            and found[0].score >= threshold
+            and any(c.chunk_id == source for c in found)
+        ):
+            kept.append((source, question))
+    with conn.transaction():
+        if not repo.lock_document(conn, document_pk):
+            return len(pairs), 0
+        for source, question in kept:
+            repo.insert_question(conn, document_pk, source, question)
+        repo.insert_run(conn, document_pk, len(pairs), len(kept))
+    return len(pairs), len(kept)
