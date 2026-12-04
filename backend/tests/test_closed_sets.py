@@ -3,6 +3,7 @@
 import re
 import time
 from pathlib import Path
+from typing import get_args
 
 import httpx
 import psycopg
@@ -13,9 +14,11 @@ from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from plumbline import model_status, models
 from plumbline.api.app import app
 from plumbline.core.settings import Settings
+from plumbline.core.vocab import FeedbackReason
 from plumbline.features.feedback.schemas import FeedbackRequest
 from plumbline.features.feedback.service import record_answer, save_feedback
 from plumbline.features.quality.service import load_quality
+from plumbline.features.unanswered.schemas import DismissalReason, UnansweredReason
 from plumbline.features.unanswered.service import list_groups
 
 QUALITY = Path(__file__).parent / "fixtures" / "quality"
@@ -53,16 +56,8 @@ def check_values(conn, table: str, column: str) -> set[str]:
     [
         ("jobs", "kind", {"recheck_all"}),
         ("jobs", "state", {"queued", "running", "succeeded", "failed"}),
-        (
-            "feedback",
-            "reason",
-            {"wrong", "incomplete", "wrong_source", "should_have_answered", "other"},
-        ),
-        (
-            "unanswered_questions",
-            "dismissal_reason",
-            {"fixed", "not_a_problem", "other"},
-        ),
+        ("feedback", "reason", set(get_args(FeedbackReason))),
+        ("unanswered_questions", "dismissal_reason", set(get_args(DismissalReason))),
     ],
 )
 def test_check_matches_the_set(conn, table, column, values):
@@ -90,7 +85,7 @@ def test_unanswered_reason_values(conn):
 
     reasons = {i["reason"] for i in list_groups(conn, None, False)["items"]}
 
-    assert reasons == {"not_in_documents", "marked_wrong"}
+    assert reasons == set(get_args(UnansweredReason))
 
 
 @pytest.mark.parametrize("name", ["both_pass", "docx_fails_faithfulness"])
