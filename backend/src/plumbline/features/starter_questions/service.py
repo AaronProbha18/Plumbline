@@ -1,6 +1,7 @@
 """Starter questions: which passages to send the model, which of its questions to trust, and the per-document check."""
 
 import re
+from collections.abc import Callable
 
 import psycopg
 
@@ -107,3 +108,25 @@ def process_document(
             repo.insert_question(conn, document_pk, source, question)
         repo.insert_run(conn, document_pk, len(pairs), len(kept))
     return len(pairs), len(kept)
+
+
+def sweep(
+    conn: psycopg.Connection,
+    llm,
+    retriever,
+    threshold: float,
+    progress: Callable[[int, int], None],
+) -> dict:
+    """The job: process unprocessed documents, newest first, re-querying after each
+    so a document uploaded meanwhile is picked up, until none remain. Returns
+    `{"documents", "generated", "kept"}`. A model error propagates and fails the job;
+    that document stays unprocessed and earlier ones stay processed.
+    `progress(done, total)` reports documents done of documents seen so far."""
+    done = generated = kept = 0
+    while True:
+        pending = repo.next_unprocessed(conn)
+        progress(done, done + (pending.remaining if pending else 0))
+        if pending is None:
+            return {"documents": done, "generated": generated, "kept": kept}
+        g, k = process_document(conn, pending.pk, llm, retriever, threshold)
+        done, generated, kept = done + 1, generated + g, kept + k
