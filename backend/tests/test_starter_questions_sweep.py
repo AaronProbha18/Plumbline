@@ -5,6 +5,8 @@ from types import SimpleNamespace
 
 import psycopg
 import pytest
+from fake_connectors import GoodConnector
+from fake_jobs import FakeJobRunner
 from fastapi.testclient import TestClient
 from test_starter_questions_process import (
     ONE,
@@ -17,6 +19,7 @@ from test_starter_questions_process import (
 )
 
 from plumbline.api.app import create_app
+from plumbline.features.documents import service as documents_service
 from plumbline.features.starter_questions import repo, service
 
 pytestmark = pytest.mark.db
@@ -151,3 +154,41 @@ def test_the_app_registers_the_starter_questions_job(
 
     assert job["state"] == "succeeded"
     assert job["result"] == {"documents": 0, "generated": 0, "kept": 0}
+
+
+class OneVector:
+    """Embeds every text at the same point, so any question retrieves any chunk."""
+
+    def embed_documents(self, texts):
+        return [_unit(0)] * len(texts)
+
+
+def test_a_failed_submit_leaves_the_document_for_the_next_sweep(conn):
+    runner = FakeJobRunner(fail=RuntimeError("pool exhausted"))
+
+    out = documents_service.upload(
+        conn,
+        b"Leave accrues monthly for every employee.",
+        "leave.txt",
+        {"good": GoodConnector()},
+        OneVector(),
+        runner,
+    )
+
+    assert out["created"] is True  # the upload succeeded although the submit failed
+    assert runner.submitted == []
+    doc = repo.next_unprocessed(conn)
+    assert doc is not None and _run_row(conn, doc.pk) is None  # left unprocessed
+
+    question = "How much leave accrues?"
+    result = service.sweep(
+        conn,
+        Replies(f"{question} [1]"),
+        _retriever(conn, {question: _unit(0)}),
+        THRESHOLD,
+        lambda done, total: None,
+    )
+
+    assert result == {"documents": 1, "generated": 1, "kept": 1}
+    assert [q for q, _ in _stored(conn)] == [question]
+    assert _run_row(conn, doc.pk) == (1, 1)

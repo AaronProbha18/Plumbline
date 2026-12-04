@@ -22,7 +22,8 @@ The empty chat offers fixed prompts that ignore what was uploaded, and "Summaris
 
 - The welcome screen (#147).
 - Questions across documents; editing, pinning or hiding suggestions.
-- A backfill for documents indexed before this change, and re-checking stored questions as the corpus grows (known limit, see design.md).
+- A cutoff or a separate backfill job for documents indexed before this change. None is needed: the sweep picks every document with no run row, so the first sweep (started by the next upload that creates a document) gives an existing library its questions in the background, one document at a time, and never blocks anything. On a large existing library on a CPU machine that first sweep can take a while.
+- Re-checking stored questions as the corpus grows (known limit, see design.md).
 - Changing how answers are produced.
 
 ## Capabilities

@@ -150,6 +150,16 @@ def test_unknown_scope_ids_give_an_empty_list(client, db):
     assert r.status_code == 200 and r.json() == {"questions": []}
 
 
+def test_an_empty_scope_value_gives_an_empty_list(client, db):
+    _doc(
+        db, 1, "Q?"
+    )  # `scope=` is an id like any other: unknown, so nothing is in scope
+
+    r = client.get("/starter-questions", params={"scope": ""})
+
+    assert r.status_code == 200 and r.json() == {"questions": []}
+
+
 def test_an_unknown_id_next_to_a_known_one_is_dropped(client, db):
     hr = _collection(db, 1)
     _doc(db, 1, "In HR?", collections=[hr])

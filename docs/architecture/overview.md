@@ -309,6 +309,10 @@ A conversation is a title plus the `answers` rows that point at it, in
 2. **The sweep.** It picks the newest document that has no row in
    `starter_question_runs`, processes it, and asks again, so a document uploaded while
    it runs is picked up before it finishes. The result is `{documents, generated, kept}`.
+   The first sweep after this feature is deployed also covers documents indexed earlier:
+   they have no run row, so the next upload that creates a document starts a sweep that
+   works through the whole library in the background, one document at a time. On a large
+   library on a CPU machine that first sweep can take a while; nothing waits for it.
 3. **One document.** Up to four chunks are chosen (the first, then three evenly
    spaced by `ordinal`) and sent in one chat-model call, numbered `[1]` to `[k]`, asking
    for up to three questions, each ending with its passage number. Each reply line is
@@ -320,7 +324,9 @@ A conversation is a title plus the `answers` rows that point at it, in
 4. **Transactions.** The model call and the checks run outside any transaction (a
    model can take minutes). One short transaction then locks the document row and
    writes the kept questions and the run row (`generated`, `kept`). An error before that
-   leaves nothing stored and the document unprocessed, so the next sweep retries it; a
+   leaves nothing stored and the document unprocessed, so the next sweep retries it (this
+   includes a failed `submit` after an upload: the upload still succeeds, the failure is
+   logged, and the next sweep picks the document up); a
    document processed with zero kept questions has its run row and is never sent again.
    The job never changes a document, its chunks or embeddings.
 5. **Serving.** `GET /starter-questions[?scope=col_...]` (repeatable) resolves the scope
@@ -331,7 +337,7 @@ A conversation is a title plus the `answers` rows that point at it, in
    `{"questions":[]}` with **200**.
 6. **Known limit.** Questions are checked once, against the documents present then. A
    later upload can push a source chunk out of the top 5; stored questions are not
-   re-checked, and documents indexed before this feature have none (no backfill).
+   re-checked.
 
 ### Review feedback: `plumbline-feedback-export`
 

@@ -46,13 +46,15 @@ loop:
 
 The model call can take a minute or more on a CPU machine, so it never holds a transaction or a pooled connection's transaction open. A failure before the final write stores nothing, so the document stays unprocessed and the next sweep retries it.
 
+Documents indexed before this change have no run row either, so the first sweep processes them too (a backfill, in the background, one document at a time; on a large library on a CPU machine it can take a while). No cutoff is applied.
+
 The loop re-queries after each document, so a document uploaded while the job runs (whose submit returned the running job, #101) is picked up before the job finishes. A model error propagates: the runner marks the job `failed` with `job failed`, and the current document has no run row. `progress(done, total)` reports documents done of documents seen so far. Result: `{"documents": n, "generated": g, "kept": k}`.
 
 The handler is built in `api/app.py` like `_recheck_all_handler`, with the chat model and embeddings from settings.
 
 ### Submitting
 
-`documents.service.upload` and `index_samples` take the `JobRunner` and call `runner.submit("starter_questions", {})` when at least one ingest returned `created: True`. The routes get the runner from `api.deps.get_job_runner`. The submit is after ingest commits, so the job sees the document.
+`documents.service.upload` and `index_samples` take the `JobRunner` and call `runner.submit("starter_questions", {})` when at least one ingest returned `created: True`. The routes get the runner from `api.deps.get_job_runner`. The submit is after ingest commits, so the job sees the document. A `submit` that raises is logged and swallowed: the upload still succeeds and returns `created: true`. This is safe because of the processed state: the document stays without a run row, so the next sweep (started by any later upload) picks it up. Failing the upload instead would make a client retry return `created: false`, which submits nothing, so the document would wait for an unrelated upload all the same.
 
 ### Serving
 
