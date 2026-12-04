@@ -1,12 +1,27 @@
 ## Task
-3.1 + 3.2 combined (approved): failing-first table-row test, then the pdfplumber switch, in one commit so every commit stays green.
+4.2 `docs/guides/connector-development-guide.md`: name pdfplumber as the PDF parser and note that table rows are kept on one line.
 
 ## Scope
-- Test `test_table_row_cells_on_one_line` (5 rows) added and run red on pypdf; evidence in `verification.md`.
-- `pdf.py` uses `pdfplumber`; `pdfplumber` added, `pypdf` moved to the dev group (the blank-page test fixture still imports it).
+- One short paragraph in the guide's intro, right after "PDF and DOCX ship built in" paragraph (line 4-6): the built-in PDF connector reads pages with pdfplumber and keeps each table row's cells on one line of the page text, so a connector for another format should do the same for tables where its parser allows.
+- Nothing else in the guide changes. Guides read: this one; AGENTS.md workflow rule 7 (docs follow behaviour).
+
+## Not in scope
+- `docs/architecture/overview.md` (names no PDF library; checked with grep), README, any code.
+- A new section on tables.
 
 ## Files
-`backend/tests/test_pdf_connector.py`, `backend/src/plumbline/connectors/builtin/pdf.py`, `backend/pyproject.toml`, `backend/uv.lock`, `openspec/changes/pdf-table-rows/{design,tasks,verification,plan}.md`
+| File | Change |
+| --- | --- |
+| `docs/guides/connector-development-guide.md` | Add the paragraph |
+
+## Tests
+- Wording check only: the claim matches `design.md` and `test_table_row_cells_on_one_line`; no unverified pdfplumber behaviour is stated beyond the five tested rows (say "keeps table rows on one line" for the tested layouts, not for all PDFs).
 
 ## Checks to run
-`uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, golden key-fact script (30/30).
+```bash
+grep -rn -i pypdf docs README.md AGENTS.md   # expect no hits
+pre-commit hooks on commit (typos, line endings)
+```
+
+## Risks / Questions
+- Layouts outside the corpus (multi-column, wrapped cells) are untested; the sentence must not promise them.
