@@ -9,9 +9,12 @@ You need:
 
 - [Docker](https://docs.docker.com/get-docker/) with Docker Compose.
 - [Ollama](https://ollama.com), installed and running. It runs the language
-  models on your own machine, so your documents stay there. On a Mac, run
-  Ollama itself, not inside Docker: it can then use the GPU.
+  models on your own machine, so your documents stay there.
 - Git, to download Plumbline.
+
+!!! tip "On a Mac"
+
+    Run Ollama itself, not inside Docker: it can then use the GPU.
 
 ## 1. Download Plumbline
 
@@ -33,9 +36,25 @@ for. Check the Ollama library for current names if a pull fails.
 
 ## 3. Create your settings file
 
-```bash
-cp .env.example .env
-```
+=== "macOS"
+
+    ```bash
+    cp .env.example .env
+    ```
+
+=== "Windows"
+
+    ```powershell
+    Copy-Item .env.example .env
+    ```
+
+    In Command Prompt, use `copy .env.example .env`.
+
+=== "Linux"
+
+    ```bash
+    cp .env.example .env
+    ```
 
 The file already names the two models above and tells Plumbline how to
 reach Ollama, so you don't need to edit it. Every setting is described in
@@ -48,7 +67,7 @@ docker compose up --build
 ```
 
 The first start builds Plumbline and sets up its database. Leave this
-terminal open; Plumbline runs until you stop it with Ctrl+C.
+terminal open; Plumbline runs until you stop it with ++ctrl+c++.
 
 ## 5. Ask a question
 
@@ -60,6 +79,9 @@ terminal open; Plumbline runs until you stop it with Ctrl+C.
 4. Open a citation on the answer to see the passage it came from.
 
 If the answer isn't in your documents, Plumbline tells you that instead.
+Here is what happens to your question:
+
+![What happens when you ask: Plumbline finds the passages in your documents most like the question; if the best one is not similar enough it says it can't answer; otherwise the chat model writes an answer from those passages only and cites each one; if it did not answer from the passages with citations it says it can't answer, otherwise it shows the answer with its citations.](../assets/diagrams/ask-flow.svg){ .pl-diagram }
 
 If something doesn't work, see [Troubleshooting](../run/troubleshooting.md).
 

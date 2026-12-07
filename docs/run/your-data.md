@@ -13,9 +13,13 @@ front of it). What is stored there:
 - Your ratings of answers and any comments you wrote.
 - Notes on unanswered questions you dismissed.
 
-Stopping Plumbline with Ctrl+C, or with `docker compose down`, keeps the
-volume. Only `docker compose down -v` deletes it, and with it everything
-above.
+Stopping Plumbline with ++ctrl+c++, or with `docker compose down`, keeps
+the volume.
+
+!!! warning "Data loss"
+
+    `docker compose down -v` deletes the volume, and with it everything
+    above.
 
 ## Retention
 
@@ -48,6 +52,9 @@ docker compose up
 
 ## Delete everything
 
-`docker compose down -v` removes the database volume. To delete one
-document, use the Documents page in Plumbline. That removes the document's
+!!! warning "Data loss"
+
+    `docker compose down -v` removes the database volume.
+
+To delete one document, use the Documents page in Plumbline. That removes the document's
 passages; answers already given about it are kept.

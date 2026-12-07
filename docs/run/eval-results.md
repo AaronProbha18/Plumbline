@@ -43,9 +43,11 @@ services:
       - ./evals/reports/latest.summary.json:/app/eval-summary.json:ro
 ```
 
-> **Warning:** create the summary file before you start Plumbline. If it
-> doesn't exist, Docker creates a folder at that path instead, and the app
-> keeps showing "Not measured".
+!!! warning
+
+    Create the summary file before you start Plumbline. If it doesn't
+    exist, Docker creates a folder at that path instead, and the app keeps
+    showing "Not measured".
 
 Then restart Plumbline with `docker compose up`. The result appears on the
 **Connectors and quality** page.

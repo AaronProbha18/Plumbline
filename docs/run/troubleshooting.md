@@ -46,9 +46,13 @@ Each embedding model produces vectors of one size, and the database is
 built for that size when it is first created. If you switch to a model with
 a different size, Plumbline can't use the existing database.
 
+!!! warning "Data loss"
+
+    Step 2 deletes everything in the database: your indexed documents, and
+    also your questions, answers and ratings.
+
 1. Back up first if you need anything in it ([Your data](your-data.md)).
-2. Run `docker compose down -v`. This deletes everything in the database:
-   your indexed documents, and also your questions, answers and ratings.
+2. Run `docker compose down -v`.
 3. Set `PLUMBLINE_EMBEDDINGS` and `PLUMBLINE_EMBEDDING_DIM` to the new
    model and its vector size (see [Configuration](configuration.md)).
 4. Start Plumbline again with `docker compose up` and add your documents

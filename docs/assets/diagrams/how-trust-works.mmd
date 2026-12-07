@@ -1,0 +1,39 @@
+---
+config:
+  theme: base
+  fontFamily: "Segoe UI, Helvetica, Arial, sans-serif"
+  htmlLabels: false
+  themeVariables:
+    fontSize: "15px"
+    primaryColor: "#FFFFFF"
+    primaryTextColor: "#15171C"
+    primaryBorderColor: "#3A3F48"
+    lineColor: "#3A3F48"
+    edgeLabelBackground: "#F6F5F1"
+    clusterBkg: "#EBE9E1"
+    clusterBorder: "#3A3F48"
+    titleColor: "#15171C"
+  flowchart:
+    htmlLabels: false
+    padding: 14
+    wrappingWidth: 170
+---
+%% Regenerate: npx -p @mermaid-js/mermaid-cli mmdc -i how-trust-works.mmd -o how-trust-works.svg -b "#F6F5F1"
+flowchart TB
+  subgraph ask ["When you ask"]
+    direction TB
+    Q[Your question] --> P[Passages from your documents] --> D{{Do they support an answer?}}
+    D -- Yes --> A[An answer that cites its sources]
+    D -- No --> N[Says it can't answer]
+  end
+  subgraph measure ["How quality is measured"]
+    direction TB
+    L[Human labels] --> J[Check the scoring model's marking]
+    J --> M[Scoring model marks the answers to a fixed question set]
+    M --> B[Each kind of document must score at least 0.80 on correctness, faithfulness and refusing]
+  end
+  classDef terminal fill:#15171C,stroke:#15171C,color:#F6F5F1
+  class Q,A,N,L terminal
+  ask ~~~ measure
+  classDef gate fill:#F3E3BD,stroke:#8A5F00,color:#15171C
+  class D gate

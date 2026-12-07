@@ -43,6 +43,7 @@ exclude_docs: |
   brand/*
   !brand/plumbline-icon.svg
   !brand/plumbline-icon-small.svg
+  assets/diagrams/*.mmd
 
 extra_css:
   - stylesheets/extra.css

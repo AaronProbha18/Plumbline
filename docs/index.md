@@ -55,3 +55,5 @@ pre-alpha: it works, but expect rough edges.
   sources, and refusing questions the documents can't answer. The scoring
   is done by a language model whose own marking is first checked against
   human labels.
+
+![How an answer is made and how quality is measured: a question finds passages from your documents; if they support an answer the answer cites its sources, otherwise Plumbline says it can't answer; separately, a scoring model, checked against human labels, marks answers to a fixed question set, and each kind of document must score at least 0.80.](assets/diagrams/how-trust-works.svg){ .pl-diagram }

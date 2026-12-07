@@ -95,3 +95,13 @@
   border-color: #d9a441;
   color: #15171c;
 }
+
+/* Committed Mermaid diagrams carry their own light background, so they read in both schemes. */
+.md-typeset .pl-diagram {
+  display: block;
+  width: 100%;
+  max-width: 28rem;
+  height: auto;
+  margin: 1rem auto;
+  border-radius: 0.2rem;
+}
