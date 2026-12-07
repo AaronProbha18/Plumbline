@@ -201,6 +201,46 @@ def test_summary_is_small_and_shareable(evals_dir, tmp_path):
     assert json.loads(report.read_text())["started_at"].endswith("Z")
 
 
+def test_summary_lists_per_question_flags_in_golden_order(evals_dir, tmp_path):
+    golden = yaml.safe_load((EVALS / "connectors/pdf/golden.yaml").read_text())
+    refused = next(i for i in golden if i["answerable"])  # abstained though answerable
+
+    class AbstainsOnOneAnswerable(FakeLLM):
+        def invoke(self, prompt):
+            if prompt.rsplit("Question: ", 1)[-1] == refused["question"]:
+                return SimpleNamespace(content="NOT_IN_SOURCES")
+            return super().invoke(prompt)
+
+    _, report = _run(evals_dir, tmp_path, llm=AbstainsOnOneAnswerable())
+
+    pdf = _summary(report)["connectors"]["pdf"]
+    by_id = {q["id"]: q for q in pdf["per_question"]}
+    assert [q["id"] for q in pdf["per_question"]] == [i["id"] for i in golden]
+    assert pdf["questions"] == len(pdf["per_question"]) == 40
+    assert all(
+        list(q) == ["id", "correct", "faithful", "abstained"]
+        for q in pdf["per_question"]
+    )
+    assert by_id[refused["id"]] == {
+        "id": refused["id"],
+        "correct": False,
+        "faithful": None,
+        "abstained": True,
+    }
+    for item in golden:
+        q = by_id[item["id"]]
+        if not item["answerable"]:
+            assert q["correct"] is None and q["abstained"] is True
+            assert q["faithful"] is None
+        elif item is not refused:
+            assert q == {
+                "id": item["id"],
+                "correct": True,
+                "faithful": True,
+                "abstained": False,
+            }
+
+
 def test_summary_written_when_judge_not_validated(evals_dir, tmp_path):
     path = evals_dir / "judge" / "labelled.yaml"
     path.write_text(path.read_text().replace("reviewed: true", "reviewed: false"))

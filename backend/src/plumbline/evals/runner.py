@@ -248,6 +248,15 @@ def run(
                     not q["answerable"] for q in r["questions"]
                 ),
                 "golden_version": r["golden_version"],
+                "per_question": [
+                    {
+                        "id": q["id"],
+                        "correct": q["correct"],
+                        "faithful": q["faithful"],
+                        "abstained": q["abstained"],
+                    }
+                    for q in r["questions"]
+                ],
             }
             for name, r in results.items()
         },
