@@ -319,7 +319,9 @@ A conversation is a title plus the `answers` rows that point at it, in
    the number at the start or the end of a line (small models write `[1] question`).
    Each reply line is dropped when it does not hold exactly one number, its number was not sent, it is empty or over 300 characters, it repeats
    a passage word for word, or it repeats an earlier question. A question is then kept
-   only if retrieval over all documents (top 5, the chat's own `retrieve`) has a top
+   only if retrieval over all documents (top `graph.DEFAULT_TOP_K`, the value the chat
+   retrieves with; `create_app()` passes it to the sweep, so the check never drifts from
+   answering) has a top
    score at or above `PLUMBLINE_ABSTAIN_THRESHOLD` and returns the chunk it was written
    from. The checks make no model call.
 4. **Transactions.** The model call and the checks run outside any transaction (a

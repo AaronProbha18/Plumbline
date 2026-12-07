@@ -167,3 +167,22 @@ def test_a_repeat_is_dropped_whichever_end_the_tag_sits():
         (0, "Same question?"),
         (0, "Other one?"),
     ]
+
+
+def test_the_app_gives_the_sweep_answerings_top_k(monkeypatch):
+    from plumbline.api import app as app_module
+    from plumbline.core.settings import Settings
+
+    got = {}
+    monkeypatch.setattr(
+        app_module.starter_questions_service,
+        "sweep",
+        lambda conn, llm, retriever, threshold, top_k, progress: got.update(
+            top_k=top_k
+        ),
+    )
+    monkeypatch.setattr(app_module, "DEFAULT_TOP_K", 9)  # not the literal 5
+
+    app_module._starter_questions_handler(Settings.from_env())(None, {}, None)
+
+    assert got == {"top_k": 9}

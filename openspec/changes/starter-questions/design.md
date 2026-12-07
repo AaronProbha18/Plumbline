@@ -29,7 +29,7 @@ The prompt asks for the tag at the end, but the parser accepts it at the start (
 
 ### The retrieval check, once, against all documents
 
-A question is kept only if `retrieve(conn, embeddings, q, top_k=5)` (no scope) has a top score `>= abstain_threshold` and contains the source `chunk_id`. No second model call.
+A question is kept only if `retrieve(conn, embeddings, q, top_k)` (no scope, `top_k` = `graph.DEFAULT_TOP_K`, the value answering uses; `create_app()` injects it into the sweep next to the retriever, so `starter_questions/service.py` imports neither `graph` nor `retrieval`) has a top score `>= abstain_threshold` and contains the source `chunk_id`. No second model call.
 
 **Why one check is enough:** all documents is the hardest scope. A collection scope only removes competing passages, so a question whose source chunk is in the top 5 over all documents is still in the top 5 over any collection that contains its document, with the same top-or-better score. So a question that passes once passes for every scope it can be served in.
 

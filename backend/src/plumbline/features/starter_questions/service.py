@@ -8,7 +8,6 @@ import psycopg
 from plumbline.features.collections import service as collections_service
 from plumbline.features.starter_questions import repo
 
-TOP_K = 5  # as the chat retrieves
 MAX_QUESTIONS = 3  # written per document
 SERVED = 3  # returned per request, from different documents
 MAX_LENGTH = 300  # matches the CHECK on starter_questions.question
@@ -83,7 +82,12 @@ def parse_questions(reply: str, passages: list[str]) -> list[tuple[int, str]]:
 
 
 def process_document(
-    conn: psycopg.Connection, document_pk: int, llm, retriever, threshold: float
+    conn: psycopg.Connection,
+    document_pk: int,
+    llm,
+    retriever,
+    threshold: float,
+    top_k: int,
 ) -> tuple[int, int]:
     """Write and check starter questions for one document; `(generated, kept)`.
 
@@ -91,7 +95,7 @@ def process_document(
     transaction: the model can take minutes. Then one short transaction stores the
     kept questions and the run row. Any error before that propagates and stores
     nothing, so the document stays unprocessed. `generated` counts the questions that
-    survived parsing; a question is kept when `retriever(question, TOP_K)` has a top
+    survived parsing; a question is kept when `retriever(question, top_k)` has a top
     score at or above `threshold` and returns the chunk it was written from. If the
     document was deleted meanwhile, nothing is stored and `kept` is 0.
     """
@@ -105,7 +109,7 @@ def process_document(
         pairs = parse_questions(reply, [c.text for c in chunks])
     kept = []
     for index, question in pairs:
-        found = retriever(question, TOP_K)
+        found = retriever(question, top_k)
         source = chunks[index].id
         if (
             found
@@ -127,6 +131,7 @@ def sweep(
     llm,
     retriever,
     threshold: float,
+    top_k: int,
     progress: Callable[[int, int], None],
 ) -> dict:
     """The job: process unprocessed documents, newest first, re-querying after each
@@ -140,7 +145,7 @@ def sweep(
         progress(done, done + (pending.remaining if pending else 0))
         if pending is None:
             return {"documents": done, "generated": generated, "kept": kept}
-        g, k = process_document(conn, pending.pk, llm, retriever, threshold)
+        g, k = process_document(conn, pending.pk, llm, retriever, threshold, top_k)
         done, generated, kept = done + 1, generated + g, kept + k
 
 

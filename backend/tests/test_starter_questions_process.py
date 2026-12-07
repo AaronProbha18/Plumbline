@@ -14,6 +14,7 @@ pytestmark = pytest.mark.db
 
 THRESHOLD = 0.5
 ONE = "What is in passage one?"
+TOP_K = 5  # what the service is given; answering's own value is DEFAULT_TOP_K
 ORTHOGONAL = [0.0, 0.0, 1.0] + [0.0] * 5  # score 0 against every seeded chunk
 
 
@@ -94,7 +95,7 @@ def test_keeps_questions_that_clear_the_threshold_and_retrieve_their_source(conn
     vectors = {ONE: _unit(0), "What is in passage two?": _unit(40)}
 
     out = service.process_document(
-        conn, doc, model, _retriever(conn, vectors), THRESHOLD
+        conn, doc, model, _retriever(conn, vectors), THRESHOLD, TOP_K
     )
 
     assert out == (2, 2)
@@ -111,6 +112,7 @@ def test_drops_a_question_whose_top_score_is_below_the_threshold(conn):
         ScriptedModel("Unrelated? [1]"),
         _retriever(conn, {"Unrelated?": ORTHOGONAL}),
         THRESHOLD,
+        TOP_K,
     )
 
     assert out == (1, 0)
@@ -128,7 +130,7 @@ def test_drops_a_question_whose_source_chunk_is_not_in_the_top_five(conn):
     }
 
     out = service.process_document(
-        conn, doc, model, _retriever(conn, vectors), THRESHOLD
+        conn, doc, model, _retriever(conn, vectors), THRESHOLD, TOP_K
     )
 
     assert out == (2, 1)
@@ -138,7 +140,9 @@ def test_drops_a_question_whose_source_chunk_is_not_in_the_top_five(conn):
 def test_zero_kept_still_writes_the_run_row(conn):
     doc = _seed(conn, [0, 40, 80])
 
-    out = service.process_document(conn, doc, ScriptedModel("no tags here"), None, 0)
+    out = service.process_document(
+        conn, doc, ScriptedModel("no tags here"), None, 0, TOP_K
+    )
 
     assert out == (0, 0)
     assert _stored(conn) == []
@@ -158,7 +162,7 @@ def test_model_and_retrieval_run_outside_any_transaction(conn):
     model = ScriptedModel(
         f"{ONE} [1]", on_call=lambda: seen.append(conn.info.transaction_status)
     )
-    service.process_document(conn, doc, model, retriever, THRESHOLD)
+    service.process_document(conn, doc, model, retriever, THRESHOLD, TOP_K)
 
     assert seen == [TransactionStatus.IDLE, TransactionStatus.IDLE]
 
@@ -181,6 +185,7 @@ def test_document_chunks_and_embeddings_are_unchanged(conn):
         ScriptedModel(f"{ONE} [1]"),
         _retriever(conn, {ONE: _unit(0)}),
         THRESHOLD,
+        TOP_K,
     )
 
     assert snapshot() == before
@@ -191,7 +196,7 @@ def test_a_model_error_stores_nothing_and_leaves_the_document_unprocessed(conn):
 
     with pytest.raises(ConnectionError):
         service.process_document(
-            conn, doc, ScriptedModel(ConnectionError("down")), None, THRESHOLD
+            conn, doc, ScriptedModel(ConnectionError("down")), None, THRESHOLD, TOP_K
         )
 
     assert _stored(conn) == [] and _run_row(conn, doc) is None
@@ -206,7 +211,7 @@ def test_a_retrieval_error_stores_nothing(conn):
 
     with pytest.raises(ConnectionError):
         service.process_document(
-            conn, doc, ScriptedModel("A question? [1]"), broken, THRESHOLD
+            conn, doc, ScriptedModel("A question? [1]"), broken, THRESHOLD, TOP_K
         )
 
     assert _stored(conn) == [] and _run_row(conn, doc) is None
@@ -224,7 +229,7 @@ def test_a_document_deleted_after_the_checks_writes_nothing(conn):
         return found
 
     out = service.process_document(
-        conn, doc, ScriptedModel(f"{ONE} [1]"), retriever_then_delete, THRESHOLD
+        conn, doc, ScriptedModel(f"{ONE} [1]"), retriever_then_delete, THRESHOLD, TOP_K
     )
 
     assert out == (1, 0)
@@ -236,7 +241,7 @@ def test_the_prompt_numbers_the_passages_and_asks_for_tagged_questions(conn):
     doc = _seed(conn, [0, 40, 80])
     model = ScriptedModel("")
 
-    service.process_document(conn, doc, model, None, THRESHOLD)
+    service.process_document(conn, doc, model, None, THRESHOLD, TOP_K)
 
     (prompt,) = model.prompts
     for i in (1, 2, 3):
@@ -244,3 +249,19 @@ def test_the_prompt_numbers_the_passages_and_asks_for_tagged_questions(conn):
     assert "[4]" not in prompt
     assert "up to 3 questions" in prompt
     assert "ends with the number" in prompt
+
+
+def test_the_retrieval_check_uses_the_top_k_it_is_given(conn):
+    doc = _seed(conn, [0, 40, 80])
+    asked = []
+    check = _retriever(conn, {ONE: _unit(0)})
+
+    def recording(q, top_k):
+        asked.append(top_k)
+        return check(q, top_k)
+
+    service.process_document(
+        conn, doc, ScriptedModel(f"{ONE} [1]"), recording, THRESHOLD, 7
+    )
+
+    assert asked == [7]

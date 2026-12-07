@@ -13,6 +13,9 @@ NOT_IN_SOURCES = "NOT_IN_SOURCES"
 # Calibrated in rag-foundation task 7.4 (M1 baseline): 0.2 did not raise correctness,
 # so 0.3 stays. Changing it is an answer-quality change: re-run the evals.
 DEFAULT_THRESHOLD = 0.3
+# Chunks the chat retrieves per question. The starter-question check is given the same
+# value (by create_app) so it asks "would answering retrieve this passage?".
+DEFAULT_TOP_K = 5
 
 PROMPT = """Answer the question using ONLY the sources below.
 Write the answer sentence first, then cite every claim with its source id in
@@ -76,7 +79,10 @@ def _abstain(_: State) -> State:
 
 
 def build_graph(
-    retriever: Retriever, llm, threshold: float = DEFAULT_THRESHOLD, top_k: int = 5
+    retriever: Retriever,
+    llm,
+    threshold: float = DEFAULT_THRESHOLD,
+    top_k: int = DEFAULT_TOP_K,
 ):
     def retrieve(state: State) -> State:
         return {"chunks": retriever(state["question"], top_k)}

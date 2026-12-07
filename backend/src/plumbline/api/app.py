@@ -21,6 +21,7 @@ from plumbline.features.starter_questions import service as starter_questions_se
 from plumbline.features.system import routes as system
 from plumbline.features.unanswered import routes as unanswered
 from plumbline.features.unanswered import service as unanswered_service
+from plumbline.graph import DEFAULT_TOP_K
 from plumbline.infra.db import make_pool
 from plumbline.infra.jobs import Handler, InProcessJobRunner
 
@@ -54,6 +55,7 @@ def _starter_questions_handler(settings: Settings) -> Handler:
             llm,
             make_retriever(conn, embeddings),
             settings.abstain_threshold,
+            DEFAULT_TOP_K,  # the chat's own top_k: the check asks what answering would retrieve
             progress,
         )
 

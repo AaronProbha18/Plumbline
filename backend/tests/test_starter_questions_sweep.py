@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from test_starter_questions_process import (
     ONE,
     THRESHOLD,
+    TOP_K,
     _retriever,
     _run_row,
     _seed,
@@ -52,7 +53,9 @@ def conn(migrate, database_url):
 
 
 def _sweep(conn, model, progress=lambda done, total: None):
-    return service.sweep(conn, model, _retriever(conn, VECTORS), THRESHOLD, progress)
+    return service.sweep(
+        conn, model, _retriever(conn, VECTORS), THRESHOLD, TOP_K, progress
+    )
 
 
 def _wait(runner, job_id):
@@ -119,7 +122,7 @@ def test_a_model_error_fails_the_job_keeps_earlier_documents_and_a_second_sweep_
     new = _seed(conn, [0, 40, 80], "doc_new", "b")
     model = Replies(GOOD, ConnectionError("model down at /secret/path"))
     job_handlers["starter_questions"] = lambda c, payload, progress: service.sweep(
-        c, model, _retriever(c, VECTORS), THRESHOLD, progress
+        c, model, _retriever(c, VECTORS), THRESHOLD, TOP_K, progress
     )
 
     job = _wait(job_runner, job_runner.submit("starter_questions", {})[0])
@@ -131,7 +134,7 @@ def test_a_model_error_fails_the_job_keeps_earlier_documents_and_a_second_sweep_
 
     retry = Replies(GOOD)
     job_handlers["starter_questions"] = lambda c, payload, progress: service.sweep(
-        c, retry, _retriever(c, VECTORS), THRESHOLD, progress
+        c, retry, _retriever(c, VECTORS), THRESHOLD, TOP_K, progress
     )
     job = _wait(job_runner, job_runner.submit("starter_questions", {})[0])
 
@@ -186,6 +189,7 @@ def test_a_failed_submit_leaves_the_document_for_the_next_sweep(conn):
         Replies(f"{question} [1]"),
         _retriever(conn, {question: _unit(0)}),
         THRESHOLD,
+        TOP_K,
         lambda done, total: None,
     )
 

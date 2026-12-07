@@ -23,6 +23,7 @@ from plumbline.api.deps import (
 )
 from plumbline.core.errors import INTERNALS
 from plumbline.features.starter_questions import service
+from plumbline.graph import DEFAULT_TOP_K as TOP_K
 from plumbline.infra.jobs import FAILED
 
 pytestmark = pytest.mark.db
@@ -124,6 +125,7 @@ def test_every_stored_sample_question_is_answered_with_citations(client, db):
         FakeWriter(),
         make_retriever(db, client.embeddings),
         THRESHOLD,
+        TOP_K,
         lambda done, total: None,
     )
 
@@ -161,7 +163,7 @@ def test_the_job_error_text_holds_no_internals(db, job_runner, job_handlers):
         (doc, str(_vector("text"))),
     )
     job_handlers["starter_questions"] = lambda conn, payload, progress: service.sweep(
-        conn, Down(), make_retriever(conn, emb), THRESHOLD, progress
+        conn, Down(), make_retriever(conn, emb), THRESHOLD, TOP_K, progress
     )
 
     job_id, _ = job_runner.submit("starter_questions", {})
