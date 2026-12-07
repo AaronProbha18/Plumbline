@@ -222,9 +222,13 @@ if [ "$PLUMBLINE_VERSION" != latest ] && [ -z "${PLUMBLINE_TAG:-}" ]; then
   PLUMBLINE_TAG=${PLUMBLINE_VERSION#v}
   export PLUMBLINE_TAG
 fi
-# $PROFILE is "--profile X" or empty on purpose, so it is unquoted.
-[ -n "$PROFILE" ] && PROFILE="--profile $PROFILE"
-dc() { docker compose -f "$CONF/compose.yml" $PROFILE "$@"; }
+dc() {
+  if [ -n "$PROFILE" ]; then
+    docker compose -f "$CONF/compose.yml" --profile "$PROFILE" "$@"
+  else
+    docker compose -f "$CONF/compose.yml" "$@"
+  fi
+}
 
 say "Pulling images (this can take a while the first time)..."
 dc pull
