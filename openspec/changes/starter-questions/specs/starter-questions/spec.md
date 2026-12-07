@@ -58,7 +58,7 @@ A question SHALL be dropped if its passage tag is not one of the passage numbers
 
 ### Requirement: Each document is processed once
 
-The system SHALL record that a document was processed separately from whether it has questions. A sweep SHALL pick only documents never processed. A document processed with zero kept questions SHALL count as processed. A document whose processing failed SHALL stay unprocessed.
+The system SHALL record that a document was processed separately from whether it has questions. A sweep SHALL pick only documents not yet processed, and SHALL attempt each at most once. A document processed with zero kept questions SHALL count as processed. A document whose processing failed SHALL stay unprocessed, with its failed attempts counted, until the third failed attempt, after which it SHALL count as processed and be skipped. One failing document SHALL NOT fail the job or stop the other documents from being processed. An unreachable model SHALL fail the job and count against no document.
 
 #### Scenario: Zero kept questions
 
@@ -68,9 +68,27 @@ The system SHALL record that a document was processed separately from whether it
 
 #### Scenario: Model unreachable
 
-- **GIVEN** the model is unreachable while a document is being processed
+- **GIVEN** the model server cannot be reached while a document is being processed
 - **WHEN** the job fails
-- **THEN** the job ends `failed` with a fixed message, the document stays indexed, usable and unprocessed, the next sweep retries it, and documents finished earlier in the run stay processed
+- **THEN** the job ends `failed` with a fixed message, no document's failed-attempt count changes, every document stays indexed and usable, the unfinished ones stay unprocessed and the next sweep retries them, and documents finished earlier in the run stay processed
+
+#### Scenario: One document keeps failing
+
+- **GIVEN** a document whose processing fails for a reason other than an unreachable model, and older unprocessed documents
+- **WHEN** the job runs
+- **THEN** the failure is logged and counted against that document only, the older documents are processed in the same job, the job succeeds, and the failing document is attempted once in that job
+
+#### Scenario: Skipped after three failed attempts
+
+- **GIVEN** a document whose processing fails on every attempt
+- **WHEN** three sweeps run and then a fourth
+- **THEN** after the first and second it is still unprocessed and retried; after the third it counts as processed with no questions; the fourth makes no model call for it
+
+#### Scenario: A failed attempt, then a success
+
+- **GIVEN** a document that failed once
+- **WHEN** a later sweep processes it successfully
+- **THEN** its questions are stored and it counts as processed
 
 #### Scenario: Only unprocessed documents
 

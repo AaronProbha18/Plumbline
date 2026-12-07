@@ -542,3 +542,46 @@ def test_starter_questions_job_kind_and_downgrade_0009(migrate, database_url):
     ):
         conn.execute(_JOB, ("job_t", "starter_questions", "queued"))
     migrate()  # upgrades cleanly again
+
+
+def test_a_failure_only_run_row_is_unprocessed_and_cascades(migrate, database_url):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        doc_id, _ = _doc_chunk(conn)
+        conn.execute(
+            "INSERT INTO starter_question_runs (document_id) VALUES (%s)", (doc_id,)
+        )
+        row = conn.execute(
+            "SELECT processed_at, generated, kept, failed_attempts"
+            " FROM starter_question_runs"
+        ).fetchone()
+        conn.execute("DELETE FROM documents WHERE id = %s", (doc_id,))
+        (count,) = conn.execute("SELECT count(*) FROM starter_question_runs").fetchone()
+
+    assert row == (None, 0, 0, 0)  # not processed until processed_at is set
+    assert count == 0
+
+
+@pytest.mark.parametrize(
+    "values, ok",
+    [
+        ("processed_at = NULL, failed_attempts = 2", True),
+        ("processed_at = now(), failed_attempts = 3", True),
+        ("processed_at = NULL, failed_attempts = 3", False),  # 3 failures = processed
+        ("processed_at = now(), failed_attempts = 4", False),
+        ("processed_at = now(), failed_attempts = -1", False),
+    ],
+)
+def test_run_row_failed_attempts_checks(migrate, database_url, values, ok):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        doc_id, _ = _doc_chunk(conn)
+        conn.execute(
+            "INSERT INTO starter_question_runs (document_id) VALUES (%s)", (doc_id,)
+        )
+        update = f"UPDATE starter_question_runs SET {values} WHERE document_id = %s"
+        if ok:
+            conn.execute(update, (doc_id,))
+        else:
+            with pytest.raises(psycopg.errors.CheckViolation):
+                conn.execute(update, (doc_id,))

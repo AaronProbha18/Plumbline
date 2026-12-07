@@ -17,12 +17,19 @@ class Chunk:
     text: str
 
 
-def next_unprocessed(conn: psycopg.Connection) -> Pending | None:
-    """The newest document with no run row, and how many have none."""
+def next_unprocessed(
+    conn: psycopg.Connection, skip: list[int] | None = None
+) -> Pending | None:
+    """The newest unprocessed document, and how many there are. Unprocessed means no
+    run row, or a row with `processed_at` NULL (failed attempts only). `skip` holds
+    document ids to leave out, and from the count."""
     row = conn.execute(
         "SELECT d.id, count(*) OVER () FROM documents d"
-        " WHERE NOT EXISTS (SELECT 1 FROM starter_question_runs r WHERE r.document_id = d.id)"
-        " ORDER BY d.created_at DESC, d.id DESC LIMIT 1"
+        " WHERE NOT EXISTS (SELECT 1 FROM starter_question_runs r"
+        " WHERE r.document_id = d.id AND r.processed_at IS NOT NULL)"
+        " AND d.id <> ALL(%s::bigint[])"
+        " ORDER BY d.created_at DESC, d.id DESC LIMIT 1",
+        (skip or [],),
     ).fetchone()
     return Pending(*row) if row else None
 
@@ -67,14 +74,33 @@ def insert_question(
     )
 
 
-def insert_run(
+def mark_processed(
     conn: psycopg.Connection, document_pk: int, generated: int, kept: int
 ) -> None:
+    """Write the run row as processed; keeps `failed_attempts` of an earlier failure."""
     conn.execute(
-        "INSERT INTO starter_question_runs (document_id, generated, kept)"
-        " VALUES (%s, %s, %s)",
+        "INSERT INTO starter_question_runs (document_id, processed_at, generated, kept)"
+        " VALUES (%s, now(), %s, %s)"
+        " ON CONFLICT (document_id) DO UPDATE SET"
+        " processed_at = now(), generated = EXCLUDED.generated, kept = EXCLUDED.kept",
         (document_pk, generated, kept),
     )
+
+
+def record_failure(conn: psycopg.Connection, document_pk: int, limit: int) -> int:
+    """Count one failed attempt, creating the row if needed; the `limit`-th failure
+    also sets `processed_at` (generated and kept stay 0). Returns the new count.
+    Call inside a transaction, with the document locked."""
+    return conn.execute(
+        "INSERT INTO starter_question_runs (document_id, failed_attempts)"
+        " VALUES (%s, 1)"
+        " ON CONFLICT (document_id) DO UPDATE SET"
+        " failed_attempts = starter_question_runs.failed_attempts + 1,"
+        " processed_at = CASE WHEN starter_question_runs.failed_attempts + 1 >= %s"
+        " THEN now() ELSE starter_question_runs.processed_at END"
+        " RETURNING failed_attempts",
+        (document_pk, limit),
+    ).fetchone()[0]
 
 
 @dataclass(frozen=True)

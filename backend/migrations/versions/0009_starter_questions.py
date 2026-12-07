@@ -30,9 +30,14 @@ def upgrade() -> None:
         CREATE TABLE starter_question_runs (
           id           bigserial PRIMARY KEY,
           document_id  bigint NOT NULL UNIQUE REFERENCES documents(id) ON DELETE CASCADE,
-          processed_at timestamptz NOT NULL DEFAULT now(),
-          generated    int NOT NULL,
-          kept         int NOT NULL
+          processed_at timestamptz,
+          generated    int NOT NULL DEFAULT 0,
+          kept         int NOT NULL DEFAULT 0,
+          failed_attempts int NOT NULL DEFAULT 0,
+          CONSTRAINT starter_question_runs_failed_attempts_check
+            CHECK (failed_attempts BETWEEN 0 AND 3),
+          CONSTRAINT starter_question_runs_processed_check
+            CHECK (processed_at IS NOT NULL OR failed_attempts < 3)
         )
         """
     )

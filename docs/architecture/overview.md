@@ -306,9 +306,11 @@ A conversation is a title plus the `answers` rows that point at it, in
    its handler (`features/starter_questions/service.sweep`) on the job runner, with the
    chat model and embeddings the routes use. Like every job it is one at a time, fails with
    the fixed text `job failed`, and the sweep calls `progress(done, total)` before each document and once at the end.
-2. **The sweep.** It picks the newest document that has no row in
-   `starter_question_runs`, processes it, and asks again, so a document uploaded while
-   it runs is picked up before it finishes. The result is `{documents, generated, kept}`.
+2. **The sweep.** It picks the newest document that is not processed (no row in
+   `starter_question_runs`, or a row whose `processed_at` is NULL), processes it, and
+   asks again, so a document uploaded while it runs is picked up before it finishes. It
+   attempts each document at most once per job. The result is `{documents, generated, kept}`;
+   `documents` counts documents attempted, failed ones included.
    The first sweep after this feature is deployed also covers documents indexed earlier:
    they have no run row, so the next upload that creates a document starts a sweep that
    works through the whole library in the background, one document at a time. On a large
@@ -326,11 +328,17 @@ A conversation is a title plus the `answers` rows that point at it, in
    from. The checks make no model call.
 4. **Transactions.** The model call and the checks run outside any transaction (a
    model can take minutes). One short transaction then locks the document row and
-   writes the kept questions and the run row (`generated`, `kept`). An error before that
-   leaves nothing stored and the document unprocessed, so the next sweep retries it (this
-   includes a failed `submit` after an upload: the upload still succeeds, the failure is
-   logged, and the next sweep picks the document up); a
-   document processed with zero kept questions has its run row and is never sent again.
+   writes the kept questions and the run row (`generated`, `kept`, `processed_at`). An error
+   before that stores no questions. **Failures:** a connection-type error (`ConnectionError`
+   or `httpx.TransportError`: the model or embeddings server cannot be reached) stops the
+   sweep, the runner marks the job `failed` with `job failed`, and no document is counted
+   against. Any other error on one document is logged with its stack trace, adds 1 to that
+   document's `failed_attempts` (a row with `processed_at` NULL) and the sweep moves on;
+   the document is retried by the next sweep until its third failed attempt, which sets
+   `processed_at` (with 0 questions), after which it is skipped. A failed `submit` after
+   an upload is separate: the upload still succeeds, the failure is logged, and the next
+   sweep picks the document up. A document processed with zero kept questions has
+   `processed_at` set and is never sent again.
    The job never changes a document, its chunks or embeddings.
 5. **Serving.** `GET /starter-questions[?scope=col_...]` (repeatable) resolves the scope
    with `collections_service.resolve_scope` (unknown ids dropped; only unknown ids give
@@ -453,7 +461,7 @@ fails CI.
 | `unanswered_questions` | one row per distinct refused or thumbs-down question | `public_id` is `uq_<ULID>`. `key` is unique: the question lower-cased with spaces collapsed, the same expression the list groups by. `dismissed_at`, `dismissal_reason` (`fixed`, `not_a_problem`, `other`) and `dismissal_note` (max 500) hold a dismissal; `CHECK`s enforce the allowed values and length. `resolved_at`, `resolved_document_id` (`ON DELETE SET NULL` from `documents`), `resolved_document_title` and `last_rechecked_at` hold the result of a re-check. |
 | `jobs` | one row per background job | `public_id` is `job_<ULID>`. `kind` is `recheck_all` or `starter_questions`, `state` is `queued`, `running`, `succeeded` or `failed` (`CHECK`s). `done` and `total` hold progress, `payload` the input (JSONB), `result` the output once it succeeded, `error` fixed text, `runner_id` (nullable text, a uuid4 per process start) the API process that queued it. A partial unique index on `kind` where `state` is `queued` or `running` allows one active job per kind. |
 | `starter_questions` | one starter question for a document | `question` is 1 to 300 characters (`CHECK`); `document_id` and `chunk_id` (the passage it was written from, never sent to clients) are `ON DELETE CASCADE`, so deleting a document deletes its questions. |
-| `starter_question_runs` | one row per processed document | `document_id` is unique and `ON DELETE CASCADE`; `processed_at`, `generated` (questions that survived parsing) and `kept` (those that passed the retrieval check). A document with no row is unprocessed; a row with `kept = 0` is processed. |
+| `starter_question_runs` | one row per document the job processed or failed on | `document_id` is unique and `ON DELETE CASCADE`; `processed_at` (NULL until processed), `generated` (questions that survived parsing), `kept` (those that passed the retrieval check) and `failed_attempts` (0 to 3). A document is processed when `processed_at` is set: a success (`kept = 0` is a valid result) or the third failed attempt (then `generated` and `kept` are 0). A document with no row, or a row with `processed_at` NULL, is unprocessed. |
 | `collections` | one row per named group of documents | `public_id` is `col_<ULID>`. `name` is trimmed, 1 to 100 characters (`CHECK`), unique on `lower(name)` (unique index). |
 | `document_collections` | which documents are in which collections | Surrogate `id`, unique `(document_id, collection_id)`; `ON DELETE CASCADE` from both `documents` and `collections`. A document with no row is Unsorted; that is not stored. |
 | `feedback` | at most one row per answer | `answer_id` is unique; `ON DELETE CASCADE` from `answers`. `rating` up or down, optional `reason` (down only) and `comment` (max 2000), enforced by `CHECK`s. |

@@ -9,7 +9,18 @@
 
 ### Processed state in its own table
 
-`starter_question_runs (document_id PK -> documents ON DELETE CASCADE, processed_at, generated, kept)`. Not a column on `documents`: the job must never change the document. The sweep selects documents with no run row. A document with zero kept questions has a row, so it is never sent to the model again; a document whose processing failed has none, so the next sweep retries it.
+`starter_question_runs (document_id UNIQUE -> documents ON DELETE CASCADE, processed_at NULL, generated 0, kept 0, failed_attempts 0)`. Not a column on `documents`: the job must never change the document.
+
+**Processed means `processed_at IS NOT NULL`**, not "has a row". A failing document needs a row to hold `failed_attempts`, so a row alone no longer says processed:
+
+| Row | Meaning | Sweep picks it? |
+| --- | --- | --- |
+| none | never tried | yes |
+| `processed_at` NULL, `failed_attempts` 1 or 2 | failed, retryable | yes |
+| `processed_at` set, from a success | processed (`kept` may be 0, so it is never sent again) | no |
+| `processed_at` set, `failed_attempts` 3, `generated` 0, `kept` 0 | gave up after three failed attempts | no |
+
+A success keeps the `failed_attempts` of earlier failures. Two CHECKs keep rows coherent: `failed_attempts BETWEEN 0 AND 3`, and `processed_at IS NOT NULL OR failed_attempts < 3` (the third failure must set `processed_at`). Everything that reads "processed" (the sweep, the remaining count behind `progress`) filters on `processed_at`.
 
 - **Alternative**: "documents without questions". Never empties for a document whose questions all fail the check, so it would cost a model call on every upload, forever.
 
@@ -39,22 +50,27 @@ A question is kept only if `retrieve(conn, embeddings, q, top_k)` (no scope, `to
 
 ```
 loop:
-  doc = newest unprocessed document (created_at DESC, id DESC), or stop
+  doc = newest unprocessed document not yet attempted in this sweep (created_at DESC, id DESC), or stop
   outside any transaction: passages -> model -> parse -> retrieval checks
-  one short transaction: insert kept questions + run row
+  one short transaction: insert kept questions + run row (success)
+  or, on a failure: one short transaction that counts it in failed_attempts
 ```
 
-The model call can take a minute or more on a CPU machine, so it never holds a transaction or a pooled connection's transaction open. A failure before the final write stores nothing, so the document stays unprocessed and the next sweep retries it.
+The model call can take a minute or more on a CPU machine, so it never holds a transaction or a pooled connection's transaction open. A failure before the final write stores no questions.
+
+**Failures.** One failing document does not fail the job. The sweep logs it with its stack trace (`log.exception`; never in the job's result or error), adds 1 to the document's `failed_attempts` (an upsert; the third failure also sets `processed_at`, with `generated` and `kept` 0, so the document counts as processed and is skipped from then on), and moves on. Attempts 1 and 2 leave it unprocessed, so the next sweep retries it. **One attempt per document per sweep**: the sweep keeps the ids it has attempted and the "newest unprocessed" query leaves them out, so a document that just failed does not come back at the top and burn its attempts inside one job. A document uploaded mid-run is not in that list, so it is still picked up.
+
+**The model being unreachable stops the job instead**: every document would fail, and none should burn an attempt. The sweep re-raises `ConnectionError` and `httpx.TransportError` (observed with the real stack, Ollama on a closed port: `httpx.ConnectError`, caused by `ConnectionRefusedError`; `httpx.ConnectError` is not a builtin `ConnectionError`, so both are needed). The runner marks the job `failed` with `job failed`, and no `failed_attempts` changes. Timeouts are `httpx.TransportError`s, so they stop the job too, the conservative choice: a hung server must not use up attempts and give up on documents for good, at the cost that a document that always times out would stop each job; the Ollama client sets no timeout by default, so this is rare. Any other exception counts against the document.
 
 Documents indexed before this change have no run row either, so the first sweep processes them too (a backfill, in the background, one document at a time; on a large library on a CPU machine it can take a while). No cutoff is applied.
 
-The loop re-queries after each document, so a document uploaded while the job runs (whose submit returned the running job, #101) is picked up before the job finishes. A model error propagates: the runner marks the job `failed` with `job failed`, and the current document has no run row. `progress(done, total)` reports documents done of documents seen so far. Result: `{"documents": n, "generated": g, "kept": k}`.
+The loop re-queries after each document, so a document uploaded while the job runs (whose submit returned the running job, #101) is picked up before the job finishes. An unreachable model propagates (above). `progress(done, total)` reports documents done of documents seen so far; a failed document counts as done. Result: `{"documents": n, "generated": g, "kept": k}`, where `documents` counts documents attempted in this sweep, failed ones included, and a failed document adds 0 to `generated` and `kept`. No `failed` count is added: the result stays as it is.
 
 The handler is built in `api/app.py` like `_recheck_all_handler`, with the chat model and embeddings from settings.
 
 ### Submitting
 
-`documents.service.upload` and `index_samples` take the `JobRunner` and call `runner.submit("starter_questions", {})` when at least one ingest returned `created: True`. The routes get the runner from `api.deps.get_job_runner`. The submit is after ingest commits, so the job sees the document. A `submit` that raises is logged and swallowed: the upload still succeeds and returns `created: true`. This is safe because of the processed state: the document stays without a run row, so the next sweep (started by any later upload) picks it up. Failing the upload instead would make a client retry return `created: false`, which submits nothing, so the document would wait for an unrelated upload all the same.
+`documents.service.upload` and `index_samples` take the `JobRunner` and call `runner.submit("starter_questions", {})` when at least one ingest returned `created: True`. The routes get the runner from `api.deps.get_job_runner`. The submit is after ingest commits, so the job sees the document. A `submit` that raises is logged and swallowed: the upload still succeeds and returns `created: true`. This is safe because of the processed state: the document stays unprocessed (no run row), so the next sweep (started by any later upload) picks it up. Failing the upload instead would make a client retry return `created: false`, which submits nothing, so the document would wait for an unrelated upload all the same.
 
 ### Serving
 

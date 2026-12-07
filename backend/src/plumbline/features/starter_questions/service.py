@@ -1,8 +1,10 @@
 """Starter questions: which passages to send the model, which of its questions to trust, and the per-document check."""
 
+import logging
 import re
 from collections.abc import Callable
 
+import httpx
 import psycopg
 
 from plumbline.features.collections import service as collections_service
@@ -11,6 +13,15 @@ from plumbline.features.starter_questions import repo
 MAX_QUESTIONS = 3  # written per document
 SERVED = 3  # returned per request, from different documents
 MAX_LENGTH = 300  # matches the CHECK on starter_questions.question
+MAX_FAILED_ATTEMPTS = 3  # then the document counts as processed; matches the CHECKs on starter_question_runs
+# The model (or embeddings) server cannot be reached: every document would fail, so the
+# job stops and no document burns an attempt. What the real stack raises (observed with
+# Ollama on a closed port): httpx.ConnectError, a TransportError that is not a builtin
+# ConnectionError, caused by ConnectionRefusedError. Timeouts and other transport
+# errors are included on purpose (see decisions); anything else counts against the document.
+UNREACHABLE = (ConnectionError, httpx.TransportError)
+
+log = logging.getLogger(__name__)
 
 PROMPT = """You write starter questions for a document search tool. Below are numbered passages from one document. Write up to 3 questions a new user could ask about it.
 
@@ -93,8 +104,9 @@ def process_document(
 
     Passages, model call, parsing and retrieval checks run first, outside any
     transaction: the model can take minutes. Then one short transaction stores the
-    kept questions and the run row. Any error before that propagates and stores
-    nothing, so the document stays unprocessed. `generated` counts the questions that
+    kept questions and the run row (`failed_attempts` of an earlier failure is kept).
+    `top_k` is answering's own, given by the caller. Any error before that propagates
+    and stores nothing; recording the failure is `sweep`'s job. `generated` counts the questions that
     survived parsing; a question is kept when `retriever(question, top_k)` has a top
     score at or above `threshold` and returns the chunk it was written from. If the
     document was deleted meanwhile, nothing is stored and `kept` is 0.
@@ -122,8 +134,15 @@ def process_document(
             return len(pairs), 0
         for source, question in kept:
             repo.insert_question(conn, document_pk, source, question)
-        repo.insert_run(conn, document_pk, len(pairs), len(kept))
+        repo.mark_processed(conn, document_pk, len(pairs), len(kept))
     return len(pairs), len(kept)
+
+
+def _record_failure(conn: psycopg.Connection, document_pk: int) -> None:
+    """Count the failed attempt in one short transaction; nothing if the document is gone."""
+    with conn.transaction():
+        if repo.lock_document(conn, document_pk):
+            repo.record_failure(conn, document_pk, MAX_FAILED_ATTEMPTS)
 
 
 def sweep(
@@ -136,16 +155,31 @@ def sweep(
 ) -> dict:
     """The job: process unprocessed documents, newest first, re-querying after each
     so a document uploaded meanwhile is picked up, until none remain. Returns
-    `{"documents", "generated", "kept"}`. A model error propagates and fails the job;
-    that document stays unprocessed and earlier ones stay processed.
+    `{"documents", "generated", "kept"}`; `documents` counts documents attempted,
+    a failed one included (it adds 0 to `generated` and `kept`).
+
+    Each document is attempted at most once per sweep. One failing document does not
+    fail the job: the failure is logged (with its stack trace) and counted in the
+    document's `failed_attempts`, and the sweep moves on; after MAX_FAILED_ATTEMPTS
+    the document counts as processed and is skipped. An UNREACHABLE model fails the
+    whole job instead and counts against no document.
     `progress(done, total)` reports documents done of documents seen so far."""
     done = generated = kept = 0
+    attempted: list[int] = []
     while True:
-        pending = repo.next_unprocessed(conn)
+        pending = repo.next_unprocessed(conn, attempted)
         progress(done, done + (pending.remaining if pending else 0))
         if pending is None:
             return {"documents": done, "generated": generated, "kept": kept}
-        g, k = process_document(conn, pending.pk, llm, retriever, threshold, top_k)
+        attempted.append(pending.pk)
+        try:
+            g, k = process_document(conn, pending.pk, llm, retriever, threshold, top_k)
+        except UNREACHABLE:
+            raise
+        except Exception:
+            log.exception("starter questions failed for document %s", pending.pk)
+            _record_failure(conn, pending.pk)
+            g = k = 0
         done, generated, kept = done + 1, generated + g, kept + k
 
 

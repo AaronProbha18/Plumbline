@@ -3,6 +3,7 @@
 import time
 from types import SimpleNamespace
 
+import httpx
 import psycopg
 import pytest
 from fake_connectors import GoodConnector
@@ -115,7 +116,7 @@ def test_a_processed_document_with_zero_questions_is_never_sent_again(conn):
     assert model.calls == 1 and _run_row(conn, doc) == (0, 0)
 
 
-def test_a_model_error_fails_the_job_keeps_earlier_documents_and_a_second_sweep_retries_one(
+def test_an_unreachable_model_fails_the_job_keeps_earlier_documents_and_a_second_sweep_retries_one(
     conn, job_runner, job_handlers, database_url
 ):
     old = _seed(conn, [0, 40, 80], "doc_old", "a")
@@ -196,3 +197,192 @@ def test_a_failed_submit_leaves_the_document_for_the_next_sweep(conn):
     assert result == {"documents": 1, "generated": 1, "kept": 1}
     assert [q for q, _ in _stored(conn)] == [question]
     assert _run_row(conn, doc.pk) == (1, 1)
+
+
+# --- failures: one document failing does not starve the rest ---------------------
+
+
+class FailsOnBad:
+    """Raises `exc` for the document whose passages say BAD; answers GOOD for the rest."""
+
+    def __init__(self, exc=None):
+        self.exc = exc or RuntimeError("boom at /secret/internal/path")
+        self.calls = self.bad_calls = 0
+
+    def invoke(self, prompt):
+        self.calls += 1
+        if "BAD" in prompt:
+            self.bad_calls += 1
+            raise self.exc
+        return SimpleNamespace(content=GOOD)
+
+
+def _seed_bad(conn, public_id="doc_bad", hash_="f"):
+    doc = _seed(conn, [0, 40, 80], public_id, hash_)
+    conn.execute(
+        "UPDATE chunks SET text = 'BAD ' || text WHERE document_id = %s", (doc,)
+    )
+    return doc
+
+
+def _state(conn, doc):
+    """(failed_attempts, processed, generated, kept), or None without a row."""
+    return conn.execute(
+        "SELECT failed_attempts, processed_at IS NOT NULL, generated, kept"
+        " FROM starter_question_runs WHERE document_id = %s",
+        (doc,),
+    ).fetchone()
+
+
+def _rows(conn):
+    return conn.execute(
+        "SELECT document_id, failed_attempts, processed_at, generated, kept"
+        " FROM starter_question_runs ORDER BY document_id"
+    ).fetchall()
+
+
+def test_a_failing_document_does_not_block_older_ones_and_the_job_succeeds(
+    conn, job_runner, job_handlers
+):
+    older = [_seed(conn, [0, 40, 80], f"doc_{i}", str(i)) for i in (1, 2)]
+    bad = _seed_bad(conn)  # newest, so it is tried first
+    model = FailsOnBad()
+    job_handlers["starter_questions"] = lambda c, payload, progress: service.sweep(
+        c, model, _retriever(c, VECTORS), THRESHOLD, TOP_K, progress
+    )
+
+    job = _wait(job_runner, job_runner.submit("starter_questions", {})[0])
+
+    assert job["state"] == "succeeded" and job["error"] is None
+    assert job["result"] == {"documents": 3, "generated": 2, "kept": 2}
+    assert [_state(conn, d) for d in older] == [(0, True, 1, 1)] * 2
+    assert _state(conn, bad) == (1, False, 0, 0)
+    assert model.bad_calls == 1  # one attempt in the job, not three
+
+
+def test_a_document_is_skipped_after_three_failed_attempts_across_sweeps(conn, caplog):
+    bad = _seed_bad(conn)
+    model = FailsOnBad()
+
+    for attempt in (1, 2):
+        assert _sweep(conn, model) == {"documents": 1, "generated": 0, "kept": 0}
+        assert _state(conn, bad) == (attempt, False, 0, 0)  # unprocessed, retryable
+        assert repo.next_unprocessed(conn).pk == bad
+    with caplog.at_level("ERROR"):
+        assert _sweep(conn, model) == {"documents": 1, "generated": 0, "kept": 0}
+
+    assert _state(conn, bad) == (3, True, 0, 0)
+    assert repo.next_unprocessed(conn) is None
+    assert any(r.exc_info and r.levelname == "ERROR" for r in caplog.records)
+    assert model.bad_calls == 3
+
+    assert _sweep(conn, model) == {"documents": 0, "generated": 0, "kept": 0}
+    assert model.bad_calls == 3  # the fourth sweep made no model call for it
+
+
+@pytest.mark.parametrize(
+    "unreachable",
+    [
+        ConnectionError("down"),
+        ConnectionRefusedError("refused"),
+        httpx.ConnectError("refused"),
+        httpx.ConnectTimeout("timed out"),
+        httpx.ReadTimeout("timed out"),
+        httpx.RemoteProtocolError("closed"),
+    ],
+    ids=lambda e: type(e).__name__,
+)
+def test_an_unreachable_model_fails_the_job_and_burns_no_attempt(
+    conn, job_runner, job_handlers, unreachable
+):
+    a = _seed(conn, [0, 40, 80], "doc_a", "a")
+    b = _seed(conn, [0, 40, 80], "doc_b", "b")
+    conn.execute(
+        "INSERT INTO starter_question_runs (document_id, failed_attempts) VALUES (%s, 2)",
+        (a,),
+    )
+    before = _rows(conn)
+    model = Replies(unreachable)
+    job_handlers["starter_questions"] = lambda c, payload, progress: service.sweep(
+        c, model, _retriever(c, VECTORS), THRESHOLD, TOP_K, progress
+    )
+
+    job = _wait(job_runner, job_runner.submit("starter_questions", {})[0])
+
+    assert (job["state"], job["error"]) == ("failed", "job failed")
+    assert _rows(conn) == before  # no count changed, no row written
+    assert _state(conn, b) is None
+
+
+def test_a_non_connection_error_counts_against_the_document(conn):
+    doc = _seed(conn, [0, 40, 80])
+
+    out = _sweep(conn, Replies(ValueError("bad reply")))
+
+    assert out == {"documents": 1, "generated": 0, "kept": 0}
+    assert _state(conn, doc) == (1, False, 0, 0)
+
+
+def test_a_failed_attempt_then_a_success_stores_the_questions_and_marks_it_processed(
+    conn,
+):
+    doc = _seed(conn, [0, 40, 80])
+    _sweep(conn, Replies(RuntimeError("first try fails")))
+    assert _state(conn, doc) == (1, False, 0, 0) and _stored(conn) == []
+
+    out = _sweep(conn, Replies(GOOD))
+
+    assert out == {"documents": 1, "generated": 1, "kept": 1}
+    assert [q for q, _ in _stored(conn)] == [ONE]
+    assert _state(conn, doc) == (1, True, 1, 1)  # the failed attempt is remembered
+    assert repo.next_unprocessed(conn) is None
+
+
+def test_one_sweep_attempts_a_document_at_most_once(conn):
+    bad = _seed_bad(conn)
+    model = FailsOnBad()
+
+    out = _sweep(conn, model)
+
+    assert out == {"documents": 1, "generated": 0, "kept": 0}
+    assert model.bad_calls == 1 and _state(conn, bad) == (1, False, 0, 0)
+
+
+def test_a_failed_document_counts_as_done_in_progress(conn):
+    _seed(conn, [0, 40, 80], "doc_ok", "a")
+    _seed_bad(conn)
+    progress = []
+
+    _sweep(conn, FailsOnBad(), lambda *a: progress.append(a))
+
+    assert progress[0] == (0, 2) and progress[-1] == (2, 2)
+
+
+def test_a_document_uploaded_while_another_fails_is_still_picked_up(conn):
+    _seed_bad(conn)
+    added = []
+
+    class Uploads(FailsOnBad):
+        def invoke(self, prompt):
+            if not added:
+                added.append(_seed(conn, [0, 40, 80], "doc_late", "e"))
+            return super().invoke(prompt)
+
+    out = _sweep(conn, Uploads())
+
+    assert out["documents"] == 2
+    assert _state(conn, added[0]) == (0, True, 1, 1)
+
+
+def test_a_failure_for_a_document_deleted_meanwhile_writes_nothing(conn):
+    doc = _seed(conn, [0, 40, 80])
+
+    class DeletesThenFails:
+        def invoke(self, prompt):
+            conn.execute("DELETE FROM documents WHERE id = %s", (doc,))
+            raise RuntimeError("boom")
+
+    out = _sweep(conn, DeletesThenFails())
+
+    assert out["documents"] == 1
+    assert _rows(conn) == []

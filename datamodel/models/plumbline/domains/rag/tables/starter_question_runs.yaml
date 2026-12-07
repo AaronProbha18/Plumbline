@@ -2,9 +2,13 @@ table: starter_question_runs
 domain: rag
 status: published
 system_columns: []
-description: One row per document the starter-questions job has processed, so a document is never sent to the model twice. A document whose processing failed has no row and is retried.
+description: One row per document the starter-questions job has processed or failed on. A document is processed once processed_at is set, and is never sent to the model again. A row with processed_at NULL only records failed attempts, and the document is retried by the next sweep. A document with no row has not been tried.
 columns:
   - {name: document_id, type: bigint, unique: true, references: documents.id, on_delete: cascade, description: "The processed document; deleting it removes the row."}
-  - {name: processed_at, type: timestamptz, default: "now()", description: "When the document was processed."}
-  - {name: generated, type: int, description: "Questions the model wrote that passed parsing."}
-  - {name: kept, type: int, description: "Questions that also passed the retrieval check and were stored. Zero is a valid result."}
+  - {name: processed_at, type: timestamptz, nullable: true, description: "When the document was processed: a successful run, or the third failed attempt (then generated and kept are 0). NULL while the row only records failed attempts."}
+  - {name: generated, type: int, default: "0", description: "Questions the model wrote that passed parsing."}
+  - {name: kept, type: int, default: "0", description: "Questions that also passed the retrieval check and were stored. Zero is a valid result."}
+  - {name: failed_attempts, type: int, default: "0", description: "Sweeps in which processing this document failed (not counting an unreachable model, which stops the job instead). At 3 the document counts as processed and is skipped."}
+checks:
+  - {name: starter_question_runs_failed_attempts_check, expr: "failed_attempts BETWEEN 0 AND 3"}
+  - {name: starter_question_runs_processed_check, expr: "processed_at IS NOT NULL OR failed_attempts < 3"}
