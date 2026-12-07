@@ -223,6 +223,11 @@ def sweep(
         done, generated, kept = done + 1, generated + g, kept + k
 
 
+def has_unprocessed(conn: psycopg.Connection) -> bool:
+    """Whether any document still needs the sweep (the startup check)."""
+    return repo.next_unprocessed(conn) is not None
+
+
 def list_questions(conn: psycopg.Connection, scope: list[str] | None) -> dict:
     """`{"questions": [...]}`: at most SERVED, from different documents, newest
     documents first, one random question each. `scope` is `col_` public ids (none or
