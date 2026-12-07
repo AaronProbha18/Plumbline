@@ -40,7 +40,7 @@ IN_COLLECTION = (
 # (question, searched collection or None) -> a saved chat each; all need a cited answer.
 CHATS = [
     ("What is the general return window?", None),
-    ("How far can the Trail E-Bike travel in Eco mode?", None),
+    ("What is the range of the Trail E-Bike in Eco mode?", None),
     ("What is the footwear return window?", COLLECTION),
 ]
 # Not in the samples: refused, so they land in Unanswered. The second one is dismissed.
