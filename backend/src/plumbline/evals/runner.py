@@ -260,7 +260,7 @@ def run(
             }
             for name, r in results.items()
         },
-        report=str(report_path),
+        report=report_path.name,
     )
     summary["duration_s"] = round((datetime.now(UTC) - started).total_seconds())
     summary_path = _write_summary(report_path, summary)

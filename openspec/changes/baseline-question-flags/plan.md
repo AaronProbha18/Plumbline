@@ -1,22 +1,21 @@
 ## Task
-1.1 `per_question` in each connector entry of the summary. Tests in `test_runner.py`: every scored question appears once, in golden-set order, with exactly `id`, `correct`, `faithful`, `abstained`; an unanswerable question has `correct: null`; an abstained question has `faithful: null` and, if answerable, `correct: false`; the summary has no `"answer"`; `questions` is still the count.
+1.2 `report` is `report_path.name`. Test: a run with an absolute `--report` under `tmp_path` writes `report` equal to the bare file name, with no `/` or `\`.
 
 ## Scope
-- Add `per_question` to each connector entry in the summary, projected from the scored questions `r["questions"]` (already in golden order) with keys `id`, `correct`, `faithful`, `abstained`.
-- Read `docs/guides/backend-development-guide.md` (2.5, 8) before planning.
+- In `runner.run`, set summary `report` to `report_path.name`.
+- Read `docs/guides/backend-development-guide.md` before planning.
 
 ## Not in scope
-- `report` file name (1.2), `/quality` fixture and byte case (1.3), baselines, scoring.
+- The NO_GATE_RESULT summary (has no `report`, unchanged); the console `report:` print line; `/quality` (1.3).
 
 ## Files
 | File | Change |
 | --- | --- |
-| `backend/src/plumbline/evals/runner.py` | add `per_question` list comprehension to each connector summary entry |
-| `backend/tests/test_runner.py` | extend `test_summary_is_small_and_shareable`; add a test with an LLM that also abstains on one answerable question |
+| `backend/src/plumbline/evals/runner.py` | `report=str(report_path)` -> `report=report_path.name` |
+| `backend/tests/test_runner.py` | assert `report` in the summary of a run with absolute `report_path` (`_run` already passes `tmp_path / "report.json"`) |
 
 ## Tests
-- Spec "Flags per question": summary `per_question` has ids equal to golden order, exactly four keys, unanswerable `correct` null, abstained answerable `faithful` null and `correct` false, an answered one has booleans.
-- Spec "No text in the summary": existing `"answer"` assertion stays; `questions` equals 40.
+- Spec "Report as a file name": `_summary(report)["report"] == "report.json"` and no `/` or `\`. Extend the new-style summary test rather than a new run (each run costs ~3s).
 
 ## Checks to run
 - `uv run python -m pytest tests/test_runner.py` (from backend/)

@@ -196,6 +196,8 @@ def test_summary_is_small_and_shareable(evals_dir, tmp_path):
         "retry_rescue_rate",
     }
     assert '"answer"' not in json.dumps(summary)  # no per-question text
+    assert report.is_absolute() and summary["report"] == "report.json"
+    assert "/" not in summary["report"] and "\\" not in summary["report"]
     assert summary["duration_s"] >= 0
     assert summary["started_at"].endswith("Z")
     assert json.loads(report.read_text())["started_at"].endswith("Z")
