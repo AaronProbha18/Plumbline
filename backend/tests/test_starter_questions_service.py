@@ -114,3 +114,56 @@ def test_a_dropped_line_does_not_use_a_slot():
     reply = "Bad tag? [9]\nA? [1]\nB? [1]\nC? [1]"
 
     assert [q for _, q in parse_questions(reply, PASSAGES)] == ["A?", "B?", "C?"]
+
+
+def test_a_leading_tag_is_accepted_like_a_trailing_one():
+    reply = "[1] How many days of leave do employees accrue?\n[2]When are expense claims due?"
+
+    assert parse_questions(reply, PASSAGES) == [
+        (0, "How many days of leave do employees accrue?"),
+        (1, "When are expense claims due?"),
+    ]
+
+
+def test_bullets_and_numbering_are_stripped_before_a_leading_tag():
+    reply = "1. [2] First one?\n- [1] Second one?\n* [2] Third one?\n4) [1] Fourth?"
+
+    assert parse_questions(reply, PASSAGES) == [
+        (1, "First one?"),
+        (0, "Second one?"),
+        (1, "Third one?"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "[1] Two tags? [2]",
+        "[1] [2] Two leading?",
+        "Two trailing? [1] [2]",
+        "Same tag twice? [1] [1]",
+        "Tag in the middle [1] of the line?",
+        "[1]",
+        "[1]   ",
+        "[3] Leading tag too high?",
+        "[0] Leading tag zero?",
+        "[x] Leading tag not a number?",
+        "[1] " + "x" * (MAX_LENGTH + 1),
+        "[1] Employees accrue 1.5 days of leave per month.",
+    ],
+)
+def test_leading_tag_rules_match_trailing_ones_and_mixed_tags_drop(bad):
+    reply = f"{bad}\n{GOOD}"
+
+    assert [q for _, q in parse_questions(reply, PASSAGES)] == [
+        "How many days of leave do employees accrue?"
+    ]
+
+
+def test_a_repeat_is_dropped_whichever_end_the_tag_sits():
+    reply = "Same question? [1]\n[2] same   QUESTION?\nOther one? [1]"
+
+    assert parse_questions(reply, PASSAGES) == [
+        (0, "Same question?"),
+        (0, "Other one?"),
+    ]

@@ -19,11 +19,11 @@ Up to 4 passages: ordinal 0, then evenly spaced (`i * n // 4` for i = 1..3, dedu
 
 ```python
 def parse_questions(reply: str, passages: list[str]) -> list[tuple[int, str]]:
-    """(passage index, question) pairs; drops untagged lines, tags not in 1..len(passages),
-    empty or over-long questions, and questions found word for word in a passage."""
+    """(passage index, question) pairs; drops lines without exactly one tag, tags not in
+    1..len(passages), empty or over-long questions, and questions found word for word in a passage."""
 ```
 
-The tag is untrusted model output: a number outside what was sent, or a question that is a copied passage, is dropped before the retrieval check. At most 3 are kept per document.
+The prompt asks for the tag at the end, but the parser accepts it at the start (`[1] question`) or the end (`question [1]`), after an optional bullet or `1.` / `1)` numbering: small models write the leading form, and either is unambiguous. A line must hold exactly one tag, at one end; a line with two tags or a tag in the middle is dropped. The tag is untrusted model output: a number outside what was sent, or a question that is a copied passage, is dropped before the retrieval check. At most 3 are kept per document.
 
 - **Alternative**: one call per passage: 4x the calls for little gain.
 

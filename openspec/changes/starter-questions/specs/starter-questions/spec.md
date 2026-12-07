@@ -38,6 +38,12 @@ A question SHALL be dropped if its passage tag is not one of the passage numbers
 - **WHEN** it is parsed
 - **THEN** that question is dropped before the retrieval check
 
+#### Scenario: Passage tag at either end of a line
+
+- **GIVEN** a model reply whose question lines carry the passage tag at the start (`[1] question`) or at the end (`question [1]`), and a line with two tags
+- **WHEN** it is parsed
+- **THEN** the lines with one tag at either end are kept with that passage, and the line with two tags is dropped
+
 #### Scenario: Retrieval check
 
 - **GIVEN** a generated question

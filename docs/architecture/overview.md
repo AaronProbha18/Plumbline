@@ -315,8 +315,9 @@ A conversation is a title plus the `answers` rows that point at it, in
    library on a CPU machine that first sweep can take a while; nothing waits for it.
 3. **One document.** Up to four chunks are chosen (the first, then three evenly
    spaced by `ordinal`) and sent in one chat-model call, numbered `[1]` to `[k]`, asking
-   for up to three questions, each ending with its passage number. Each reply line is
-   dropped when its number was not sent, it is empty or over 300 characters, it repeats
+   for up to three questions, each ending with its passage number. The parser takes
+   the number at the start or the end of a line (small models write `[1] question`).
+   Each reply line is dropped when it does not hold exactly one number, its number was not sent, it is empty or over 300 characters, it repeats
    a passage word for word, or it repeats an earlier question. A question is then kept
    only if retrieval over all documents (top 5, the chat's own `retrieve`) has a top
    score at or above `PLUMBLINE_ABSTAIN_THRESHOLD` and returns the chunk it was written

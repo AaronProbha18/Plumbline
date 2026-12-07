@@ -26,8 +26,11 @@ Passages:
 
 {passages}"""
 
-# A line is `question [k]`, optionally behind a bullet or `1.` / `1)` numbering.
-_LINE = re.compile(r"^\s*(?:[-*•]\s+|\d+[.)]\s+)?(.*?)\s*\[(\d+)\]\s*$")
+# A line is `[k] question` or `question [k]`, optionally behind a bullet or `1.` / `1)` numbering.
+_BULLET = re.compile(r"^\s*(?:[-*•]\s+|\d+[.)]\s+)?")
+_TAG = re.compile(r"\[\d+\]")
+_LEADING = re.compile(r"^\[(\d+)\]\s*(.*?)\s*$")
+_TRAILING = re.compile(r"^(.*?)\s*\[(\d+)\]\s*$")
 
 
 def _norm(text: str) -> str:
@@ -42,8 +45,10 @@ def pick_passages(n: int) -> list[int]:
 def parse_questions(reply: str, passages: list[str]) -> list[tuple[int, str]]:
     """`(index into passages, question)` pairs, at most MAX_QUESTIONS, in reply order.
 
-    The tag `[k]` counts passages from 1, as the prompt numbers them. The model's
-    output is untrusted, so a line is dropped when it has no tag, a tag outside
+    The tag `[k]` counts passages from 1, as the prompt numbers them. It may sit at
+    the start of the line (`[1] question`, as small models write it) or at the end
+    (`question [1]`). The model's output is untrusted, so a line is dropped when it
+    has no tag, more than one tag, a tag in the middle, a tag outside
     1..len(passages), no question, more than MAX_LENGTH characters, a question
     that appears inside a passage (compared lower-cased, whitespace collapsed),
     or a question that repeats an earlier one in the reply (compared the same way).
@@ -52,10 +57,15 @@ def parse_questions(reply: str, passages: list[str]) -> list[tuple[int, str]]:
     seen: set[str] = set()
     kept: list[tuple[int, str]] = []
     for line in reply.splitlines():
-        match = _LINE.match(line)
-        if not match:
+        text = _BULLET.sub("", line, count=1)
+        if len(_TAG.findall(text)) != 1:
             continue
-        question, tag = match.group(1).strip(), int(match.group(2))
+        if match := _LEADING.match(text):
+            tag, question = int(match.group(1)), match.group(2)
+        elif match := _TRAILING.match(text):
+            question, tag = match.group(1), int(match.group(2))
+        else:
+            continue
         key = _norm(question)
         if (
             not 1 <= tag <= len(passages)
