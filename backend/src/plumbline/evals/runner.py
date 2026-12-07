@@ -248,10 +248,19 @@ def run(
                     not q["answerable"] for q in r["questions"]
                 ),
                 "golden_version": r["golden_version"],
+                "per_question": [
+                    {
+                        "id": q["id"],
+                        "correct": q["correct"],
+                        "faithful": q["faithful"],
+                        "abstained": q["abstained"],
+                    }
+                    for q in r["questions"]
+                ],
             }
             for name, r in results.items()
         },
-        report=str(report_path),
+        report=report_path.name,
     )
     summary["duration_s"] = round((datetime.now(UTC) - started).total_seconds())
     summary_path = _write_summary(report_path, summary)
