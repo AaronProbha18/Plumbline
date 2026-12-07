@@ -7,7 +7,6 @@ import pathlib
 from dataclasses import dataclass, field
 
 import yaml
-
 from schema import Column, Domain, Table
 
 ROOT = (

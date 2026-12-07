@@ -1,8 +1,7 @@
 """Plumbline's conventions, per-table system_columns and the extra column types, on a temp copy of the mini fixture."""
 
-import pytest
-
 import ddl
+import pytest
 import validate
 from conftest import MINI
 from model import load

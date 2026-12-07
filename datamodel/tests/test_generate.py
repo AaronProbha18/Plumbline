@@ -62,6 +62,7 @@ def test_default_model_is_plumbline(tmp_path):
     for script in ("validate.py", "ddl.py"):
         r = subprocess.run(
             [sys.executable, str(work / "tools" / script)],
+            check=False,
             capture_output=True,
             text=True,
             env=env,

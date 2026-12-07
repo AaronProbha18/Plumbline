@@ -11,9 +11,8 @@ import subprocess
 import uuid
 from urllib.parse import urlsplit, urlunsplit
 
-import pytest
-
 import ddl
+import pytest
 from conftest import MINI
 from model import load
 
@@ -34,6 +33,7 @@ def _db_url(name):
 def psql(url, sql, ok=True):
     r = subprocess.run(
         ["psql", url, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-c", sql],
+        check=False,
         capture_output=True,
         text=True,
     )
@@ -45,6 +45,7 @@ def psql(url, sql, ok=True):
 def apply(url, path):
     r = subprocess.run(
         ["psql", url, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-f", str(path)],
+        check=False,
         capture_output=True,
         text=True,
     )

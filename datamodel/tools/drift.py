@@ -56,6 +56,7 @@ def _rows(url: str, sql: str) -> list[dict]:
             "-c",
             f"SELECT coalesce(json_agg(t), '[]') FROM ({sql}) t",
         ],
+        check=False,
         capture_output=True,
         text=True,
     )

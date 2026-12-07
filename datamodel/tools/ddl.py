@@ -7,8 +7,6 @@ as the DDL the plumbline-drift job loads into Postgres.
 from __future__ import annotations
 
 import argparse
-import json
-import pathlib
 import sys
 
 from model import (

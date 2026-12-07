@@ -2,18 +2,17 @@
 
 import re
 
-import pytest
-from pydantic import ValidationError
-
 import explorer
+import pytest
 from conftest import MINI, ROOT
 from model import load
+from pydantic import ValidationError
 
 
 def test_migration_tooling_absent():
     assert not (ROOT / "tools" / "migrate.py").exists()
     makefile = (ROOT / "Makefile").read_text()
-    assert not re.search(r"^(migrate|check):", makefile, re.M)
+    assert not re.search(r"^(migrate|check):", makefile, re.MULTILINE)
     leftovers = [
         p
         for p in (ROOT / "models").rglob("*")

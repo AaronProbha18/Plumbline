@@ -57,14 +57,15 @@ def version() -> str:
         v = subprocess.run(
             ["git", "describe", "--always", "--dirty"],
             cwd=ROOT,
+            check=False,
             capture_output=True,
             text=True,
             timeout=5,
         )
         if v.returncode == 0 and v.stdout.strip():
             return v.stdout.strip()
-    except Exception:
-        pass
+    except (OSError, subprocess.SubprocessError):
+        return "no git"
     return "no git"
 
 
@@ -75,7 +76,7 @@ def main() -> int:
     data = payload(load(md))
     data["build"] = {
         "version": version(),
-        "at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%MZ"),
+        "at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%MZ"),
     }
     blob = json.dumps(data).replace("</", "<\\/").replace("<!--", "<\\!--")
     html = (

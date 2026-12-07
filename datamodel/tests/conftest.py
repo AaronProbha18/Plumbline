@@ -30,6 +30,7 @@ def run_tool(work, script, *args):
     env = {**os.environ, "PYTHONPATH": str(tools)}
     return subprocess.run(
         [sys.executable, str(tools / script), *args],
+        check=False,
         capture_output=True,
         text=True,
         env=env,

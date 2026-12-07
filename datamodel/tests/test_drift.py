@@ -65,6 +65,7 @@ def test_names_stripped():
 def _drift(a, b):
     return subprocess.run(
         [sys.executable, str(ROOT / "tools" / "drift.py"), a, b],
+        check=False,
         capture_output=True,
         text=True,
     )

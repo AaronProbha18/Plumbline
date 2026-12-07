@@ -21,3 +21,7 @@ markers = ["pg: needs DATAMODEL_TEST_DATABASE_URL (Postgres 16)"]
 
 [tool.ruff]
 extend = "../backend/pyproject.toml"
+
+[tool.ruff.lint.per-file-ignores]
+# newdb is a pytest fixture imported from test_postgres, so the test args shadow it by design.
+"tests/test_drift.py" = ["F811"]

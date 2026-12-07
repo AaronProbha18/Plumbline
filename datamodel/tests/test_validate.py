@@ -1,7 +1,6 @@
 """Each validator rule: a broken copy of the mini fixture model -> the error it must raise."""
 
 import pytest
-
 import validate
 from conftest import MINI
 from model import load

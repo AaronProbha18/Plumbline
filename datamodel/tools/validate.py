@@ -6,8 +6,8 @@ import argparse
 import re
 import sys
 
-from schema import OPTIONAL_SYSTEM
 from model import DEFAULT_MODEL, Model, all_columns, con_name, load, model_dir
+from schema import OPTIONAL_SYSTEM
 
 PG_IDENT_MAX = 63  # Postgres silently truncates longer identifiers, so the model stops matching the database.
 RESERVED = {
