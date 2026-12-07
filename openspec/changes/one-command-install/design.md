@@ -34,3 +34,10 @@ Checked 2026-12-07 on Docker Desktop (Windows), Docker Engine 29.10.1, Compose 5
 | `/api/pull` body `{"model": ...}` | **UNVERIFIED** against the Ollama docs of the version users run (older releases used `name`); task 4.1's end-to-end job exercises it. |
 
 Changes to the decisions above: the bundled service is split into `ollama` (profile `bundled`) and `ollama-nvidia` (profile `bundled-nvidia`, alias `ollama`), because Compose cannot add a device reservation conditionally. On a re-run the provider and models come from the existing `.env` (decision 9: config is written once), so a re-run never re-probes.
+
+## Task 4.1 results
+
+- **CI tiny model:** `qwen2.5:0.5b` (exact tag, passed as `--model ollama:qwen2.5:0.5b`). A local run of `install.sh` with it on Docker Desktop pulled both models through `/api/pull` with the `{"model": ...}` body (the row above is confirmed for the `ollama/ollama:latest` pulled on 2026-12-07), indexed the four samples and ended the chat stream with `done`, with host Postgres already on 5432.
+- **Citation check: not included.** One local run produced a `citations` event, but a 0.5b model's behaviour is not shown stable by one run. The job checks only that the stream ends in `done` with no `error` event. Add the citation check after five green CI runs in a row.
+- **Gating:** the two install jobs run only when an install file or `ci.yml` changes (an `install-changes` job reads `git diff`), so they are not in the `main` ruleset's required checks. Add them there only if they should block merges.
+- **UNVERIFIED:** the first CI run of both jobs. Nothing here ran on GitHub Actions; `pwsh` being preinstalled on `ubuntu-latest` is from the design, not checked.
