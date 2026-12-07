@@ -3,7 +3,8 @@
 Open **Documents** in the sidebar. Plumbline answers only from the
 documents listed here. It reads PDF and Word (DOCX) files.
 
-<!-- Screenshot slot (task 2.2): the Documents page, light and dark. -->
+![The Documents page with four sample documents, a collection called Policies, a search box and the upload box.](../assets/screens/documents-light.png#only-light){ .pl-screen }
+![The Documents page with four sample documents, a collection called Policies, a search box and the upload box.](../assets/screens/documents-dark.png#only-dark){ .pl-screen }
 
 ## Add a document
 

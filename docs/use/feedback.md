@@ -3,7 +3,8 @@
 Under each answer are a thumbs-up and a thumbs-down. They appear once
 Plumbline has saved the answer; a chat that ended in an error has none.
 
-<!-- Screenshot slot (task 2.2): the feedback form open under an answer, light and dark. -->
+![A cited answer with the thumbs-up and thumbs-down buttons under it.](../assets/screens/answer-light.png#only-light){ .pl-screen }
+![A cited answer with the thumbs-up and thumbs-down buttons under it.](../assets/screens/answer-dark.png#only-dark){ .pl-screen }
 
 ## Rate an answer
 

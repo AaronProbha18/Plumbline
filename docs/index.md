@@ -43,6 +43,9 @@ Ask questions about your own documents and see where every answer comes from.
 
 </div>
 
+![A cited answer in Plumbline's chat, with the source under the answer.](assets/screens/answer-light.png#only-light){ .pl-screen }
+![A cited answer in Plumbline's chat, with the source under the answer.](assets/screens/answer-dark.png#only-dark){ .pl-screen }
+
 ## Who it's for
 
 People and small teams who want answers from their own documents, on a

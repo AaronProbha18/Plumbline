@@ -3,7 +3,8 @@
 Plumbline saves each chat after its first answer. You
 don't have to do anything.
 
-<!-- Screenshot slot (task 2.2): the sidebar chat list, light and dark. -->
+![The sidebar lists saved chats under Chats, newest first, with the open chat marked.](../assets/screens/answer-light.png#only-light){ .pl-screen }
+![The sidebar lists saved chats under Chats, newest first, with the open chat marked.](../assets/screens/answer-dark.png#only-dark){ .pl-screen }
 
 ## Find a chat
 

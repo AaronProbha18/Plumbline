@@ -15,6 +15,7 @@ page's `prefers-color-scheme` media query reports, and the app's dark theme is
 that media query. Tested on Chrome 158 for Windows with the operating system in dark
 mode: N=1 made the query report light, N=0 made it report dark. The script passes
 both values explicitly, so the result does not depend on the system theme.
+A real run with the operating system in dark mode gave correct light and dark images.
 UNVERIFIED: that N=0 still reports dark when the operating system is in light mode.
 """
 
@@ -23,6 +24,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -134,6 +136,13 @@ def set_up() -> str:
             i for i in get("/unanswered")["items"] if i["question"] == REFUSED[1]
         )
         call("POST", f"/unanswered/{item['id']}/dismiss")
+    # The welcome screen shows starter questions, which a background job writes.
+    for _ in range(120):
+        if get("/starter-questions")["questions"]:
+            break
+        time.sleep(5)
+    else:
+        sys.exit("No starter questions after 10 minutes: is the model busy or down?")
     return next(
         c["conversation_id"] for c in get("/conversations") if c["title"] == CHATS[0][0]
     )
@@ -147,7 +156,7 @@ def main() -> int:
         chat_id = set_up()
     except urllib.error.URLError as error:
         sys.exit(f"Plumbline is not reachable at {base}: {error}")
-    pages = {"chat": "/app", "answer": f"/app/chats/{chat_id}", "documents": "/app/documents",
+    pages = {"chat": "/", "answer": f"/app/chats/{chat_id}", "documents": "/app/documents",
              "unanswered": "/app/unanswered", "connectors": "/app/connectors"}  # fmt: skip
     exe = chrome()
     OUT.mkdir(parents=True, exist_ok=True)

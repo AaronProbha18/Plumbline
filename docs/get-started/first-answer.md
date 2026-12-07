@@ -10,8 +10,6 @@ Go to <http://localhost:8000>. With no documents yet, you see a welcome
 screen with two buttons, **Upload documents** and **Try the sample
 documents**.
 
-<!-- Screenshot slot (task 2.2): the welcome screen, light and dark. -->
-
 ## 2. Add documents
 
 Pick one:
@@ -37,7 +35,15 @@ Pick one:
 
 ## 3. Ask a question
 
-Type a question in your own words and send it. With the samples, try:
+Type a question in your own words and send it. Under the box Plumbline may
+also offer a few questions written from your documents, each naming its
+document. Choose one to ask it. They can take a little while to appear
+after you add documents.
+
+![An empty chat with the question box and three suggested questions, each naming the document it came from.](../assets/screens/chat-light.png#only-light){ .pl-screen }
+![An empty chat with the question box and three suggested questions, each naming the document it came from.](../assets/screens/chat-dark.png#only-dark){ .pl-screen }
+
+ With the samples, try:
 
 > What is the general return window?
 
@@ -48,7 +54,8 @@ take a while.
 With the samples, the returns policy says most items can be returned
 within 14 days of delivery, so the answer should say the same.
 
-<!-- Screenshot slot (task 2.2): a cited answer, light and dark. -->
+![A cited answer in Plumbline's chat. Under the answer is the source, the returns policy, and the copy, regenerate, thumbs-up and thumbs-down buttons. The sidebar lists saved chats.](../assets/screens/answer-light.png#only-light){ .pl-screen }
+![A cited answer in Plumbline's chat. Under the answer is the source, the returns policy, and the copy, regenerate, thumbs-up and thumbs-down buttons. The sidebar lists saved chats.](../assets/screens/answer-dark.png#only-dark){ .pl-screen }
 
 ## 4. Open a source
 

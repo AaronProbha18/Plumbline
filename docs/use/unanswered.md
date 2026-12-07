@@ -4,7 +4,8 @@ This page lists questions your documents didn't answer, so you can see
 which documents to add. Open **Unanswered** in the sidebar; the number
 next to it counts the open questions from the last 30 days.
 
-<!-- Screenshot slot (task 2.2): the Unanswered page, light and dark. -->
+![The Unanswered page with one open question the documents don't cover, and the Add a document, Re-check and Dismiss buttons.](../assets/screens/unanswered-light.png#only-light){ .pl-screen }
+![The Unanswered page with one open question the documents don't cover, and the Add a document, Re-check and Dismiss buttons.](../assets/screens/unanswered-dark.png#only-dark){ .pl-screen }
 
 ## What appears here
 

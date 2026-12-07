@@ -7,11 +7,33 @@ it the way you'd ask a colleague. Plumbline answers each question on its
 own, without the earlier ones in the chat, so write a follow-up as a whole
 question: "What is the footwear return window?", not "And for boots?".
 
+## Start from a suggested question
+
+In an empty chat, Plumbline can show up to three questions written from
+your documents, under "Questions from your documents". Each one names the
+document it came from. Choose one to ask it.
+
+![An empty chat with the question box and three suggested questions, each naming the document it came from.](../assets/screens/chat-light.png#only-light){ .pl-screen }
+![An empty chat with the question box and three suggested questions, each naming the document it came from.](../assets/screens/chat-dark.png#only-dark){ .pl-screen }
+
+- They are written by the chat model a little while after you add
+  documents, so they may not be there right away. If none are ready,
+  you see only the question box. They disappear when you start typing or
+  once the chat has a message.
+- If you narrow the chat to some collections, the heading becomes
+  "Questions from" and the collection names, and the questions come only
+  from those collections. Choosing one asks it in the same collections.
+- If Plumbline was stopped before every document had its questions, it
+  writes the missing ones the next time it starts.
+
+## Read the answer
+
 Plumbline builds the whole answer before it shows anything, so on a slow
 machine you wait, and then the answer appears at once. If an answer ends in
 a red error box, see [Troubleshooting](../run/troubleshooting.md).
 
-<!-- Screenshot slot (task 2.2): the chat with a cited answer, light and dark. -->
+![A cited answer in Plumbline's chat. Under the answer is the source, the returns policy, and the copy, regenerate, thumbs-up and thumbs-down buttons. The sidebar lists saved chats.](../assets/screens/answer-light.png#only-light){ .pl-screen }
+![A cited answer in Plumbline's chat. Under the answer is the source, the returns policy, and the copy, regenerate, thumbs-up and thumbs-down buttons. The sidebar lists saved chats.](../assets/screens/answer-dark.png#only-dark){ .pl-screen }
 
 Under each answer, **Copy** copies the answer. The icon shows a tick for a
 moment after you choose it.
@@ -55,8 +77,6 @@ Documents that are in no collection (Unsorted) are searched only when the
 chat searches all documents. The choice applies to this chat only. While
 you narrow the search, the box shows "Searching:" and the collection
 names, and each answer says "Searched:" with the same names.
-
-<!-- Screenshot slot (task 2.2): the scope menu open, light and dark. -->
 
 ### Refusals inside a collection
 
