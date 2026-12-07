@@ -45,6 +45,9 @@ nav:
       - Install: get-started/install.md
   - Run it:
       - Configuration: run/configuration.md
+      - Model providers: run/model-providers.md
+      - Upgrading: run/upgrading.md
+      - Your data: run/your-data.md
   - Develop:
       - Guides:
           - Backend: guides/backend-development-guide.md
