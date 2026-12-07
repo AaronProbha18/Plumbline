@@ -71,6 +71,14 @@ nav:
   - Get started:
       - get-started/index.md
       - Install: get-started/install.md
+  - Use Plumbline:
+      - use/index.md
+      - Asking questions and reading citations: use/asking-questions.md
+      - Documents and collections: use/documents.md
+      - Saved conversations: use/saved-conversations.md
+      - Unanswered questions: use/unanswered.md
+      - The quality page: use/quality.md
+      - Giving feedback: use/feedback.md
   - Run it:
       - run/index.md
       - Configuration: run/configuration.md

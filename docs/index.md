@@ -23,6 +23,12 @@ Ask questions about your own documents and see where every answer comes from.
 
     [Install](get-started/install.md)
 
+- **Use Plumbline**
+
+    Ask questions, read citations and manage your documents.
+
+    [Use Plumbline](use/index.md)
+
 - **Run it**
 
     Settings, models, upgrades, backups and fixes.
