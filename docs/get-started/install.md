@@ -5,95 +5,77 @@ answered a question about a document, with a citation.
 
 ## Before you start
 
-Tested on: Linux (CI runs the installer end to end with the bundled
-Ollama). macOS and Windows have not been checked end to end yet.
+Tested on: 16 GB Apple M1, Ollama running natively.
 
-You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose,
-running. That is all, except on a Mac.
+You need:
+
+- [Docker](https://docs.docker.com/get-docker/) with Docker Compose.
+- [Ollama](https://ollama.com), installed and running. It runs the language
+  models on your own machine, so your documents stay there.
+- Git, to download Plumbline's settings and start file.
 
 !!! tip "On a Mac"
 
-    Install and start [Ollama](https://ollama.com/download) yourself first:
-    it must run on the Mac, not in Docker, so it can use the GPU. On Linux
-    and Windows the installer uses your Ollama if a container can reach it,
-    and otherwise starts one for you.
+    Run Ollama itself, not inside Docker: it can then use the GPU.
 
-## 1. Run the installer
+## 1. Download Plumbline
 
-=== "macOS and Linux"
+This downloads the start file and the example settings. The Plumbline
+program itself arrives in step 4 as a ready-made image.
 
-    ```bash
-    curl -fsSL https://github.com/AaronProbha18/Plumbline/releases/latest/download/install.sh | sh
-    ```
+```bash
+git clone https://github.com/AaronProbha18/Plumbline.git
+cd Plumbline
+```
 
-=== "Windows"
+## 2. Download the models
 
-    In PowerShell:
+```bash
+ollama pull llama3.1:8b
+ollama pull nomic-embed-text
+```
 
-    ```powershell
-    irm https://github.com/AaronProbha18/Plumbline/releases/latest/download/install.ps1 | iex
-    ```
+The first answers questions; the second turns your documents into
+something Plumbline can search. These are the models Plumbline is set up
+for. Check the Ollama library for current names if a pull fails.
 
-<!-- Remove this note once the first release with the install files exists (#135). -->
-!!! warning "Not live until the first release"
+## 3. Create your settings file
 
-    These links work only once Plumbline publishes its first GitHub Release
-    with the install files. Until then, download the repository and run
-    `sh install.sh` (macOS, Linux) or `.\install.ps1` (Windows) from it.
-
-The installer:
-
-1. Checks that Docker and Compose are running.
-2. Looks for Ollama. If a container can reach yours it uses that; on a
-   Mac with no Ollama it stops and tells you where to get it; otherwise it
-   starts its own, on the NVIDIA GPU if there is one.
-3. Chooses the chat model from your GPU and memory, and tells you which
-   and why. With a usable GPU (an NVIDIA card, or Apple Silicon running
-   Ollama natively) and 16 GB of memory or more it picks `llama3.1:8b`;
-   otherwise the smaller `qwen2.5:1.5b`. Embeddings are always
-   `nomic-embed-text`.
-4. Writes your settings to `~/.plumbline/.env` (on Windows,
-   `%USERPROFILE%\.plumbline\.env`), readable only by you, with a generated
-   database password. It never overwrites that file.
-5. Downloads the images and models, starts Plumbline, waits until it is
-   ready and opens <http://localhost:8000>.
-
-Only port 8000 is opened on your machine, so a database you already run on
-port 5432 does not get in the way.
-
-To see what the installer would do without doing it, add `--dry-run`. To
-choose yourself, `--model`, `--gpu`, `--ram-gb` and `--ollama` override what
-it detected; `--help` lists every option. Options need the downloaded
-script: `sh install.sh --dry-run`, or `.\install.ps1 --dry-run` on Windows.
-
-### Verify before running
-
-The one line above runs a script from the internet. To read and check it
-first, download the script and its checksums from the
-[latest release](https://github.com/AaronProbha18/Plumbline/releases/latest),
-check, then run:
-
-=== "macOS and Linux"
+=== "macOS"
 
     ```bash
-    curl -fsSLO https://github.com/AaronProbha18/Plumbline/releases/latest/download/install.sh
-    curl -fsSLO https://github.com/AaronProbha18/Plumbline/releases/latest/download/SHA256SUMS
-    sha256sum --ignore-missing -c SHA256SUMS   # on a Mac: shasum -a 256 --ignore-missing -c SHA256SUMS
-    sh install.sh
+    cp .env.example .env
     ```
 
 === "Windows"
 
     ```powershell
-    $base = "https://github.com/AaronProbha18/Plumbline/releases/latest/download"
-    Invoke-WebRequest "$base/install.ps1" -OutFile install.ps1
-    Invoke-WebRequest "$base/SHA256SUMS" -OutFile SHA256SUMS
-    $hash = (Get-FileHash install.ps1 -Algorithm SHA256).Hash.ToLower()
-    Select-String -SimpleMatch "$hash  install.ps1" SHA256SUMS   # prints a line only if it matches
-    .\install.ps1
+    Copy-Item .env.example .env
     ```
 
-## 2. Ask a question
+    In Command Prompt, use `copy .env.example .env`.
+
+=== "Linux"
+
+    ```bash
+    cp .env.example .env
+    ```
+
+The file already names the two models above and tells Plumbline how to
+reach Ollama, so you don't need to edit it. Every setting is described in
+[Configuration](../run/configuration.md).
+
+## 4. Start Plumbline
+
+```bash
+docker compose up
+```
+
+The first start downloads the Plumbline image
+(`ghcr.io/aaronprobha18/plumbline`) and sets up its database. Leave this
+terminal open; Plumbline runs until you stop it with ++ctrl+c++.
+
+## 5. Ask a question
 
 1. Open <http://localhost:8000>.
 2. Choose **Try the sample documents**, or **Upload documents** to add
@@ -109,7 +91,7 @@ Here is what happens to your question:
 
 If something doesn't work, see [Troubleshooting](../run/troubleshooting.md).
 
-## Upgrade
+## What changes later
 
-Run the same command again. It pulls the newest image and keeps your
-settings and documents.
+These steps are today's. A planned one-command install will replace steps
+1 to 4. This page will be updated when it arrives.

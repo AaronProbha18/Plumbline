@@ -34,38 +34,15 @@ Each connector is gated by an evaluation run: correctness, faithfulness and
 abstention on unanswerable questions must each reach 0.80, scored by an LLM
 judge that is itself checked against human labels first.
 
-## Quickstart
+## Install
 
-With [Docker](https://docs.docker.com/get-docker/) running (on a Mac,
-[Ollama](https://ollama.com/download) too):
-
-```bash
-# macOS and Linux
-curl -fsSL https://github.com/AaronProbha18/Plumbline/releases/latest/download/install.sh | sh
-```
-
-```powershell
-# Windows (PowerShell)
-irm https://github.com/AaronProbha18/Plumbline/releases/latest/download/install.ps1 | iex
-```
-
-It picks models that fit your machine, starts Plumbline and opens
-<http://localhost:8000>. What it does, how to check the script before
-running it, and the options:
-[Get started > Install](docs/get-started/install.md). The rest of the user
-documentation starts at the [docs home](docs/index.md). To use a provider
-other than Ollama, see
+Plumbline runs with Docker and Ollama. The steps are in
+[Get started > Install](docs/get-started/install.md); the rest of the
+user documentation starts at the [docs home](docs/index.md). To use a
+provider other than Ollama, see
 [Run it > Model providers](docs/run/model-providers.md).
 
-> The links work once the first GitHub Release with the install files is
-> published. Until then, clone the repository and run `sh install.sh`
-> (`.\install.ps1` on Windows).
-
 ## Development
-
-To build and run the whole app from source: `docker compose up --build`
-(app on :8000; `docker compose up` alone pulls the published image).
-To work on the code:
 
 ```bash
 docker compose up -d db                     # Postgres + pgvector only
