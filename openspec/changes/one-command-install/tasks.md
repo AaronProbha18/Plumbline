@@ -8,7 +8,7 @@
 
 ## 3. Scripts
 
-- [ ] 3.1 `install.sh`: Docker and Compose checks, provider detection (probe from a container), GPU and RAM detection with printed reasons, flags overriding each, `--help`, `--dry-run`, first-run-only `.env` (mode 600, generated password), pull, `up -d`, wait for `/health`, open the browser; a re-run upgrades. Test: `--dry-run` for the input matrix in design decision 6.
+- [x] 3.1 `install.sh`: Docker and Compose checks, provider detection (probe from a container), GPU and RAM detection with printed reasons, flags overriding each, `--help`, `--dry-run`, first-run-only `.env` (mode 600, generated password), pull, `up -d`, wait for `/health`, open the browser; a re-run upgrades. Test: `--dry-run` for the input matrix in design decision 6.
 - [ ] 3.2 `install.ps1` with the same flags and output, reading the same `install-defaults.json`; `.env` ACL restricted to the owner. Test: `scripts/` parity check that runs both with `--dry-run` across the matrix and diffs the output.
 
 ## 4. CI and release
