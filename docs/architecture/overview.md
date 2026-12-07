@@ -306,13 +306,21 @@ A conversation is a title plus the `answers` rows that point at it, in
    its handler (`features/starter_questions/service.sweep`) on the job runner, with the
    chat model and embeddings the routes use. Like every job it is one at a time, fails with
    the fixed text `job failed`, and the sweep calls `progress(done, total)` before each document and once at the end.
+   **At startup**, `create_app()`'s lifespan first runs `recover_interrupted()` (a `running` or
+   `queued` sweep becomes `failed`, `interrupted by restart`). Only if that succeeded, it takes a
+   pool connection waiting at most `STARTUP_DB_WAIT` (1 s, the value recovery uses, defined in
+   `infra/jobs.py`) and asks `starter_questions.service.has_unprocessed`. If a document is
+   unprocessed it submits the sweep once; if none is, it submits nothing, so a restart of a
+   fully processed library adds no `jobs` row. If recovery failed (Postgres is down) the check is
+   skipped. A failure of the check or the submit (a pool timeout included) is logged with its
+   stack trace and the app starts anyway; startup never waits for the job itself.
 2. **The sweep.** It picks the newest document that is not processed (no row in
    `starter_question_runs`, or a row whose `processed_at` is NULL), processes it, and
    asks again, so a document uploaded while it runs is picked up before it finishes. It
    attempts each document at most once per job. The result is `{documents, generated, kept}`;
    `documents` counts documents attempted, failed ones included.
    The first sweep after this feature is deployed also covers documents indexed earlier:
-   they have no run row, so the next upload that creates a document starts a sweep that
+   they have no run row, so the startup check (item 1) starts a sweep that
    works through the whole library in the background, one document at a time. On a large
    library on a CPU machine that first sweep can take a while; nothing waits for it.
 3. **One document.** Up to four chunks are chosen (the first, then three evenly
@@ -352,7 +360,7 @@ A conversation is a title plus the `answers` rows that point at it, in
    `{"questions":[]}` with **200**.
 6. **Known limits.** A document committed after the sweep's last query but before the
    runner marks the job finished is handed the still-active job by `submit`, so it waits
-   for the next upload or samples call (follow-up #156 submits the sweep once at app start).
+   for the next upload, samples call or app start (the startup check, item 1, picks it up).
    Questions are checked once, against the documents present then. A
    later upload can push a source chunk out of the top 5; stored questions are not
    re-checked.
