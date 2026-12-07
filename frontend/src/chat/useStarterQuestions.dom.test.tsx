@@ -116,6 +116,24 @@ describe('useStarterQuestions', () => {
     expect(get).toHaveBeenCalledTimes(1)
   })
 
+  it('starts the retry schedule when documents appear after an initial fetch without any', async () => {
+    get.mockResolvedValue([])
+    const { rerender } = renderHook((p) => useStarterQuestions(null, p), { initialProps: { empty: true, hasDocuments: false } })
+    await settle()
+    await advance(600_000)
+    expect(get).toHaveBeenCalledTimes(1)
+
+    rerender(open)
+    await settle()
+    expect(get).toHaveBeenCalledTimes(2)
+    await advance(10_000)
+    await advance(20_000)
+    await advance(30_000)
+    expect(get).toHaveBeenCalledTimes(5)
+    await advance(600_000)
+    expect(get).toHaveBeenCalledTimes(5)
+  })
+
   it('ignores a response for a scope that is no longer current', async () => {
     let resolveA!: (v: StarterQuestion[]) => void
     get.mockImplementation((s) => (s === A ? new Promise((r) => (resolveA = r)) : Promise.resolve([q('For B?')])))
