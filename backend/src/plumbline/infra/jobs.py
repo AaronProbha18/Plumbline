@@ -23,8 +23,8 @@ INTERRUPTED = "interrupted by restart"
 
 _ATTEMPTS = 3  # submit rounds before giving up on a row that keeps changing
 _WAIT = 5  # seconds to wait for a pool connection, as `get_conn` does
-# Startup must not hang while Postgres is down: recovery gives up quickly.
-_RECOVERY_WAIT = 1
+# Startup must not hang while Postgres is down: each startup step gives up quickly.
+STARTUP_DB_WAIT = 1
 _ACTIVE = "state IN ('queued', 'running')"
 _PUBLIC = (
     "kind", "state", "done", "total", "result", "error",
@@ -89,7 +89,7 @@ class InProcessJobRunner:
         return dict(zip(("id", *_PUBLIC), row, strict=True))
 
     def recover_interrupted(self) -> None:
-        with self._pool.connection(timeout=_RECOVERY_WAIT) as conn:
+        with self._pool.connection(timeout=STARTUP_DB_WAIT) as conn:
             conn.execute(
                 "UPDATE jobs SET state = 'failed', error = %s, finished_at = now(),"
                 f" updated_at = now() WHERE {_ACTIVE}",

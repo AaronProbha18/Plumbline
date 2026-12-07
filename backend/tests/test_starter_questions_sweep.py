@@ -450,3 +450,35 @@ def test_a_failure_for_a_document_deleted_meanwhile_writes_nothing(conn):
 
     assert out["documents"] == 1
     assert _rows(conn) == []
+
+
+def test_has_unprocessed_is_false_with_no_documents(conn):
+    assert service.has_unprocessed(conn) is False
+
+
+def test_has_unprocessed_is_true_for_an_unprocessed_document(conn):
+    _seed(conn, [0, 40, 80])
+
+    assert service.has_unprocessed(conn) is True
+
+
+def test_has_unprocessed_is_false_once_every_document_is_processed(conn):
+    doc = _seed(conn, [0, 40, 80])
+    conn.execute(
+        "INSERT INTO starter_question_runs (document_id, processed_at, generated, kept)"
+        " VALUES (%s, now(), 0, 0)",
+        (doc,),
+    )
+
+    assert service.has_unprocessed(conn) is False
+
+
+def test_has_unprocessed_is_true_for_failed_attempts_only(conn):
+    doc = _seed(conn, [0, 40, 80])
+    conn.execute(
+        "INSERT INTO starter_question_runs (document_id, failed_attempts)"
+        " VALUES (%s, 1)",
+        (doc,),
+    )
+
+    assert service.has_unprocessed(conn) is True
