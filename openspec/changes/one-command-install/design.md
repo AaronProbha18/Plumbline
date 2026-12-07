@@ -39,5 +39,17 @@ Changes to the decisions above: the bundled service is split into `ollama` (prof
 
 - **CI tiny model:** `qwen2.5:0.5b` (exact tag, passed as `--model ollama:qwen2.5:0.5b`). A local run of `install.sh` with it on Docker Desktop pulled both models through `/api/pull` with the `{"model": ...}` body (the row above is confirmed for the `ollama/ollama:latest` pulled on 2026-12-07), indexed the four samples and ended the chat stream with `done`, with host Postgres already on 5432.
 - **Citation check: not included.** One local run produced a `citations` event, but a 0.5b model's behaviour is not shown stable by one run. The job checks only that the stream ends in `done` with no `error` event. Add the citation check after five green CI runs in a row.
+- **What it tests:** `install-e2e` tests the installer against the published image, not this PR's app code.
 - **Gating:** the two install jobs run only when an install file or `ci.yml` changes (an `install-changes` job reads `git diff`), so they are not in the `main` ruleset's required checks. Add them there only if they should block merges.
 - **UNVERIFIED:** the first CI run of both jobs. Nothing here ran on GitHub Actions; `pwsh` being preinstalled on `ubuntu-latest` is from the design, not checked.
+
+## Host Ollama probe (follow-up to 1.1)
+
+Both scripts probe **from inside a container** (a throwaway `curlimages/curl` with `--add-host host.docker.internal:host-gateway`, calling `/api/tags`). If that fails and Ollama answers on the host's own `localhost:11434`, Linux and Windows fall back to `bundled` and print `Ollama: bundled (host Ollama is not reachable from a container (it listens on 127.0.0.1 only))`; macOS stops with the `OLLAMA_HOST=0.0.0.0` message.
+
+Tested 2026-12-07 on Docker Desktop for Windows, with a listener on `127.0.0.1:11434` only:
+
+- **Not reproducible here:** the container *reached* the 127.0.0.1-only listener (Docker Desktop proxies to the Windows host), so `host` was chosen. This machine cannot show the native-Linux connection refused.
+- **Reproduced:** the fallback branch, by making the container probe fail (a `docker` stub that fails `docker run`) while the listener stayed up. `install.sh` printed the line above for Linux and the `OLLAMA_HOST` stop message for macOS (exit 1). With no listener: `bundled (no Ollama found on this machine)`, and macOS stops with the install-Ollama message.
+- `install.ps1`: the host-reachable case printed the same result as `install.sh`; its fallback branch was not exercised (the stub did not apply to `docker.exe`).
+- **Still UNVERIFIED:** the Linux-native refusal itself (needs a Linux host with Ollama on its default bind). The code does not depend on it, because it decides from the container probe.
