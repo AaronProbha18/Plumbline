@@ -5,7 +5,7 @@ public_id_prefix: job
 system_columns: [public_id, created_at, updated_at]
 description: One row per background job (a long task the API runs off the request path). At most one queued or running job per kind.
 columns:
-  - {name: kind, type: text, description: "What the job does; recheck_all re-checks the open Unanswered questions."}
+  - {name: kind, type: text, description: "What the job does; recheck_all re-checks the open Unanswered questions; starter_questions writes starter questions for unprocessed documents."}
   - {name: state, type: text, default: "'queued'", description: "queued, running, succeeded or failed."}
   - {name: done, type: int, default: "0", description: "Units of work finished so far."}
   - {name: total, type: int, default: "0", description: "Units of work in all, once known."}
@@ -16,7 +16,7 @@ columns:
   - {name: started_at, type: timestamptz, nullable: true, description: "When the worker picked the job up."}
   - {name: finished_at, type: timestamptz, nullable: true, description: "When the job succeeded or failed."}
 checks:
-  - {name: jobs_kind_check, expr: "kind IN ('recheck_all')"}
+  - {name: jobs_kind_check, expr: "kind IN ('recheck_all', 'starter_questions')"}
   - {name: jobs_state_check, expr: "state IN ('queued', 'running', 'succeeded', 'failed')"}
 indexes:
   - {columns: [kind], unique: true, where: "state IN ('queued', 'running')"}

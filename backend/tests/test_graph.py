@@ -1,7 +1,7 @@
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
 from plumbline.graph import ABSTAIN_MESSAGE, _classify, build_graph
-from plumbline.retrieval import RetrievedChunk
+from plumbline.retrieval import DEFAULT_TOP_K, RetrievedChunk
 
 
 def _chunk(i: int, score: float) -> RetrievedChunk:
@@ -160,3 +160,18 @@ def test_out_of_range_marker_plus_valid_is_citation_only():
     assert _classify("", 1) == "retry_no_text"
     assert _classify("[40] 14 days", 1) == "retry_no_citation"
     assert _classify("14 days [c1]", 1) == "answer"
+
+
+def test_the_graph_retrieves_with_default_top_k_unless_told_otherwise():
+    asked = []
+    llm = RecordingLLM("unused")
+
+    def retriever(q, k):
+        asked.append(k)
+        return []
+
+    build_graph(retriever, llm).invoke({"question": "Q?"})
+    build_graph(retriever, llm, top_k=2).invoke({"question": "Q?"})
+
+    assert asked == [DEFAULT_TOP_K, 2]
+    assert DEFAULT_TOP_K == 5  # the value answering has always used

@@ -1,10 +1,13 @@
+import inspect
 import math
 
 import psycopg
 import pytest
 from fake_embeddings import FixedEmbeddings
 
-from plumbline.retrieval import retrieve
+from plumbline.evals.runner import run
+from plumbline.graph import build_graph
+from plumbline.retrieval import DEFAULT_TOP_K, retrieve
 
 pytestmark = pytest.mark.db
 
@@ -132,3 +135,13 @@ def test_empty_scope_returns_nothing_and_unsorted_only_unscoped(conn):
     assert _texts(conn, collection_ids=[]) == []
     assert "c" not in _texts(conn, collection_ids=list(cols.values()))
     assert _texts(conn) == ["a", "b", "c"]  # unscoped unchanged, incl. Unsorted
+
+
+def test_one_default_top_k_serves_retrieve_the_graph_and_the_eval_runner():
+    defaults = {
+        f.__name__: inspect.signature(f).parameters["top_k"].default
+        for f in (retrieve, build_graph, run)
+    }
+
+    assert defaults == dict.fromkeys(defaults, DEFAULT_TOP_K)
+    assert DEFAULT_TOP_K == 5  # answers are unchanged

@@ -1,17 +1,26 @@
 import json
 import logging
 import re
+import threading
+import time
 from pathlib import Path
 
 import psycopg
 import pytest
 from fake_connectors import LEAK, GoodConnector, PathLeakConnector
 from fake_embeddings import FailingEmbeddings, FakeEmbeddings
+from fake_jobs import FakeJobRunner
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 
 from plumbline.api.app import app
-from plumbline.api.deps import get_conn, get_connectors, get_embeddings, get_llm
+from plumbline.api.deps import (
+    get_conn,
+    get_connectors,
+    get_embeddings,
+    get_job_runner,
+    get_llm,
+)
 from plumbline.core.errors import INTERNALS
 from plumbline.retrieval import retrieve
 
@@ -24,7 +33,12 @@ DOC_ID = re.compile(r"^doc_[0-9A-HJKMNP-TV-Z]{26}$")
 
 
 @pytest.fixture
-def client(migrate, database_url):
+def runner():
+    return FakeJobRunner()
+
+
+@pytest.fixture
+def client(migrate, database_url, runner):
     migrate()
 
     def conn():
@@ -33,6 +47,7 @@ def client(migrate, database_url):
 
     app.dependency_overrides[get_conn] = conn
     app.dependency_overrides[get_embeddings] = FakeEmbeddings
+    app.dependency_overrides[get_job_runner] = lambda: runner
     yield TestClient(app, raise_server_exceptions=False)
     app.dependency_overrides.clear()
 
@@ -288,3 +303,52 @@ def test_samples_dir_missing_404(client, tmp_path, monkeypatch, caplog):
     assert r.json() == {"detail": "samples directory not found"}
     assert not INTERNALS.search(r.text)
     assert str(missing) in caplog.text
+
+
+def test_upload_submits_the_starter_questions_job_for_a_new_document_only(
+    client, runner
+):
+    _upload(client, "a.pdf", PDF)
+    _upload(client, "again.pdf", PDF)  # same bytes: created false
+    _upload(client, "b.docx", DOCX)
+
+    assert runner.submitted == [("starter_questions", {})] * 2
+
+
+def test_samples_submit_the_job_once(client, runner, tmp_path, monkeypatch):
+    _samples(tmp_path, monkeypatch)
+
+    client.post("/documents/samples")
+    client.post("/documents/samples")  # everything already indexed
+
+    assert runner.submitted == [("starter_questions", {})]
+
+
+def test_upload_returns_with_the_job_queued_not_finished(
+    client, job_runner, job_handlers, database_url
+):
+    release = threading.Event()
+
+    def blocked(conn, payload, progress):
+        release.wait(10)
+        return {}
+
+    job_handlers["starter_questions"] = blocked
+    app.dependency_overrides[get_job_runner] = lambda: job_runner
+    try:
+        r = _upload(client, "a.pdf", PDF)
+        with psycopg.connect(database_url) as c:
+            states = c.execute(
+                "SELECT state FROM jobs WHERE kind = 'starter_questions'"
+            ).fetchall()
+        assert r.status_code == 201
+        assert states in ([("queued",)], [("running",)])
+    finally:
+        release.set()
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        with psycopg.connect(database_url) as c:
+            if c.execute("SELECT state FROM jobs").fetchone() == ("succeeded",):
+                return
+        time.sleep(0.02)
+    raise AssertionError("job never finished")
