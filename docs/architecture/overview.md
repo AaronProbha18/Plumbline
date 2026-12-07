@@ -350,7 +350,9 @@ A conversation is a title plus the `answers` rows that point at it, in
    documents first, one random question per document on each call:
    `{"questions": [{question, document_id, document_title}]}`. Public ids only; `[]` is
    `{"questions":[]}` with **200**.
-6. **Known limit.** Questions are checked once, against the documents present then. A
+6. **Known limits.** A document committed after the sweep's last query but before the
+   runner marks the job finished is handed the still-active job by `submit`, so it waits
+   for the next upload or samples call. Questions are checked once, against the documents present then. A
    later upload can push a source chunk out of the top 5; stored questions are not
    re-checked.
 

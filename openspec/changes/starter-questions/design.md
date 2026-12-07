@@ -44,6 +44,8 @@ A question is kept only if `retrieve(conn, embeddings, q, top_k)` (no scope, `to
 
 **Why one check is enough:** all documents is the hardest scope. A collection scope only removes competing passages, so a question whose source chunk is in the top 5 over all documents is still in the top 5 over any collection that contains its document, with the same top-or-better score. So a question that passes once passes for every scope it can be served in.
 
+**Known limit, a short race:** a document committed after the sweep's last query but before the runner marks the job finished gets the still-active job back from `submit` (one active job per kind), so it waits for the next upload or samples call. The window is the time between that last query and the job's final update. Closing it needs a re-queue in the runner (one more sweep when a submit arrives during a job's last step), which changes `infra/jobs.py` for every job kind and is out of scope here.
+
 **Known limit:** later uploads can push a source chunk out of the top 5. Stored questions are not re-checked; a later backfill can re-run the check.
 
 ### The sweep and its race
