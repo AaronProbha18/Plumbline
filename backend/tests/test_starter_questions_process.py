@@ -14,7 +14,7 @@ pytestmark = pytest.mark.db
 
 THRESHOLD = 0.5
 ONE = "What is in passage one?"
-TOP_K = 5  # what the service is given; answering's own value is DEFAULT_TOP_K
+TOP_K = 5  # what the service is given; answering's own value is retrieval.DEFAULT_TOP_K
 ORTHOGONAL = [0.0, 0.0, 1.0] + [0.0] * 5  # score 0 against every seeded chunk
 
 

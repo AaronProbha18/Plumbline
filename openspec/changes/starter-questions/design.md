@@ -1,7 +1,7 @@
 ## Context
 
-- `chunks` has `ordinal` (`UNIQUE (document_id, ordinal)`); `retrieval.retrieve(conn, embeddings, question, top_k=5, collection_ids=None)` returns `RetrievedChunk`s with the internal `chunk_id`.
-- `graph.build_graph` retrieves top 5; the chat abstains when the top score is below `settings.abstain_threshold`.
+- `chunks` has `ordinal` (`UNIQUE (document_id, ordinal)`); `retrieval.retrieve(conn, embeddings, question, top_k=DEFAULT_TOP_K, collection_ids=None)` returns `RetrievedChunk`s with the internal `chunk_id`.
+- `graph.build_graph` retrieves top `retrieval.DEFAULT_TOP_K` (5); the chat abstains when the top score is below `settings.abstain_threshold`.
 - `infra/jobs.py` `InProcessJobRunner`: one active job per kind (partial unique index), handlers `(conn, payload, progress)`, fixed error `job failed`. Features reach it through `core.protocols.JobRunner`, as `unanswered.service.start_recheck_all` does.
 - `IngestResult.created` is false when the content hash already existed.
 
@@ -40,7 +40,7 @@ The prompt asks for the tag at the end, but the parser accepts it at the start (
 
 ### The retrieval check, once, against all documents
 
-A question is kept only if `retrieve(conn, embeddings, q, top_k)` (no scope, `top_k` = `graph.DEFAULT_TOP_K`, the value answering uses; `create_app()` injects it into the sweep next to the retriever, so `starter_questions/service.py` imports neither `graph` nor `retrieval`) has a top score `>= abstain_threshold` and contains the source `chunk_id`. No second model call.
+A question is kept only if `retrieve(conn, embeddings, q, top_k)` (no scope, `top_k` = `retrieval.DEFAULT_TOP_K`, the one value answering, `retrieve` and the eval runner default to; `create_app()` injects it into the sweep next to the retriever, so `starter_questions/service.py` imports neither `graph` nor `retrieval`) has a top score `>= abstain_threshold` and contains the source `chunk_id`. No second model call.
 
 **Why one check is enough:** all documents is the hardest scope. A collection scope only removes competing passages, so a question whose source chunk is in the top 5 over all documents is still in the top 5 over any collection that contains its document, with the same top-or-better score. So a question that passes once passes for every scope it can be served in.
 

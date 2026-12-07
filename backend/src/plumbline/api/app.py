@@ -21,9 +21,9 @@ from plumbline.features.starter_questions import service as starter_questions_se
 from plumbline.features.system import routes as system
 from plumbline.features.unanswered import routes as unanswered
 from plumbline.features.unanswered import service as unanswered_service
-from plumbline.graph import DEFAULT_TOP_K
 from plumbline.infra.db import make_pool
 from plumbline.infra.jobs import Handler, InProcessJobRunner
+from plumbline.retrieval import DEFAULT_TOP_K
 
 log = logging.getLogger(__name__)
 

@@ -6,16 +6,13 @@ from typing import Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from plumbline.retrieval import RetrievedChunk
+from plumbline.retrieval import DEFAULT_TOP_K, RetrievedChunk
 
 ABSTAIN_MESSAGE = "I can't answer that from the indexed documents."
 NOT_IN_SOURCES = "NOT_IN_SOURCES"
 # Calibrated in rag-foundation task 7.4 (M1 baseline): 0.2 did not raise correctness,
 # so 0.3 stays. Changing it is an answer-quality change: re-run the evals.
 DEFAULT_THRESHOLD = 0.3
-# Chunks the chat retrieves per question. The starter-question check is given the same
-# value (by create_app) so it asks "would answering retrieve this passage?".
-DEFAULT_TOP_K = 5
 
 PROMPT = """Answer the question using ONLY the sources below.
 Write the answer sentence first, then cite every claim with its source id in

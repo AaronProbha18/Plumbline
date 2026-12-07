@@ -23,8 +23,8 @@ from plumbline.api.deps import (
 )
 from plumbline.core.errors import INTERNALS
 from plumbline.features.starter_questions import service
-from plumbline.graph import DEFAULT_TOP_K as TOP_K
 from plumbline.infra.jobs import FAILED
+from plumbline.retrieval import DEFAULT_TOP_K as TOP_K
 
 pytestmark = pytest.mark.db
 
