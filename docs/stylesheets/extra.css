@@ -122,3 +122,13 @@
 .md-typeset .pl-link:hover {
   color: var(--md-accent-fg-color);
 }
+
+/* Screenshots of the app: a hairline so a white screen is visible on a white page. */
+.md-typeset .pl-screen {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 1rem auto;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.4rem;
+}
