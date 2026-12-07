@@ -8,7 +8,7 @@ Committed eval baselines keep only per-connector metrics, so a change cannot be 
 
 - `evals/runner.py`: each connector entry in the summary gains `per_question`, a list of `{id, correct, faithful, abstained}` projected from the scored questions, in golden-set order. Values are the scorer's own (`evals/scoring.py`): `abstained` always true/false; `correct` null for an unanswerable question, false for an answerable one that was abstained; `faithful` null when abstained. No answer text, citations or retrieval data. `questions` stays the count.
 - `report` in the summary becomes `report_path.name`: the file name that identifies the run's full report, never a path. The failed-run summary (`NO_GATE_RESULT`, exit 2) has no `report` today and is unchanged.
-- Tests: `test_summary_is_small_and_shareable` asserts each `per_question` entry has exactly the four keys and the summary still has no `"answer"`; no byte cap (none exists today; entries are fixed-shape). A run with an absolute `--report` writes `report` as the bare file name. A `GET /quality` byte case reads a summary with `per_question` and returns the same body as without it.
+- Tests: `test_summary_lists_per_question_flags_in_golden_order` asserts each `per_question` entry has exactly the four keys, in order; `test_summary_is_small_and_shareable` still asserts the summary has no `"answer"`; no byte cap (none exists today; entries are fixed-shape). A run with an absolute `--report` writes `report` as the bare file name. A `GET /quality` byte case reads a summary with `per_question` and returns the same body as without it.
 - Existing baselines are left as they are; their full reports are not committed, so they cannot be backfilled.
 
 ## Confirmed Low-Risk
