@@ -5,28 +5,16 @@ import type { Turn } from '@/conversations/api'
 import { createChatAdapter, type Scope } from './adapter'
 import { ScopeContext } from './scopeContext'
 import { turnsToMessages } from './restore'
+import type { StarterQuestion } from './starterQuestions'
 
-// Welcome-screen suggestions: generic, so they fit any uploaded documents.
-const generic = [
-  { title: 'Summarise', label: 'the main points of my documents', prompt: 'Summarise the main points of my documents.' },
-  { title: 'Find', label: 'key dates and deadlines', prompt: 'What key dates or deadlines do my documents mention?' },
-  {
-    title: 'Explain',
-    label: 'a term used in my documents',
-    prompt: 'Which technical terms do my documents use, and what do they mean?',
-  },
-]
-const config = AuiConfig({ suggestions: Suggestions(generic) })
-// After the sample documents are indexed, one question about them comes first.
-const sampleConfig = AuiConfig({
-  suggestions: Suggestions([
-    { title: 'Try', label: 'the sample returns policy', prompt: 'What is the returns policy?' },
-    ...generic,
-  ]),
-})
+const toSuggestions = (questions: StarterQuestion[]) =>
+  AuiConfig({
+    suggestions: Suggestions(questions.map((q) => ({ title: q.question, label: q.document_title, prompt: q.question }))),
+  })
 
 type ChatPaneProps = {
-  samples?: boolean
+  /** Starter questions to suggest on the empty thread: the question, captioned with its document's title. */
+  starterQuestions?: StarterQuestion[]
   /** The saved chat this pane shows, with its turns. Read on mount: change `key` to switch chats. */
   conversationId?: string
   turns?: Turn[]
@@ -40,13 +28,14 @@ type ChatPaneProps = {
 }
 
 /** The chat. The runtime lives here, so remounting it (a new `key`) starts an empty thread. */
-export function ChatPane({ samples = false, conversationId, turns, scope = null, onConversation, onAnswer, onError }: ChatPaneProps) {
+export function ChatPane({ starterQuestions = [], conversationId, turns, scope = null, onConversation, onAnswer, onError }: ChatPaneProps) {
   const [conversation] = useState({ id: conversationId, onId: onConversation, onAnswer, onError })
   const adapter = useMemo(() => createChatAdapter(conversation, scope), [conversation, scope])
   const initialMessages = useMemo(() => (turns ? turnsToMessages(turns) : undefined), [turns])
+  const config = useMemo(() => toSuggestions(starterQuestions), [starterQuestions])
   const runtime = useLocalRuntime(adapter, { initialMessages })
   return (
-    <AssistantRuntimeProvider runtime={runtime} config={samples ? sampleConfig : config}>
+    <AssistantRuntimeProvider runtime={runtime} config={config}>
       <ScopeContext.Provider value={scope}>
         <Thread />
       </ScopeContext.Provider>
