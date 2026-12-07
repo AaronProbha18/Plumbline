@@ -1,4 +1,5 @@
 """Pydantic schema for the YAML model. The YAML is the model; everything else is generated."""
+
 from __future__ import annotations
 
 import re
@@ -61,7 +62,9 @@ class Index(Strict):
     where: Optional[str] = None
 
     def name(self, table: str) -> str:
-        return f"ix_{table}_" + "_".join(self.columns or [re.sub(r"\W+", "_", self.expr or "").strip("_")])
+        return f"ix_{table}_" + "_".join(
+            self.columns or [re.sub(r"\W+", "_", self.expr or "").strip("_")]
+        )
 
 
 class Question(Strict):

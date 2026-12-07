@@ -5,6 +5,7 @@ models/plumbline in the other. Object names, comments, column order and alembic_
 Usage: drift.py <url-a> <url-b> [--label-a alembic --label-b yaml]
 (exit 0 same, 1 drift, 2 psql failed). The labels name the sides in the output; default a and b.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -13,8 +14,10 @@ import re
 import subprocess
 import sys
 
-TABLES = ("c.relkind = 'r' AND n.nspname = 'public' AND c.relname <> 'alembic_version'"
-          " AND c.relispartition = false")
+TABLES = (
+    "c.relkind = 'r' AND n.nspname = 'public' AND c.relname <> 'alembic_version'"
+    " AND c.relispartition = false"
+)
 FROM = "pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
 
 QUERIES = {
@@ -30,8 +33,10 @@ QUERIES = {
         FROM {FROM} JOIN pg_trigger t ON t.tgrelid = c.oid AND NOT t.tgisinternal WHERE {TABLES}""",
 }
 # Names differ between Alembic and the YAML model, so they come out of the definitions.
-STRIP = {"indexes": (re.compile(r"^(CREATE (?:UNIQUE )?INDEX) \S+ ON "), r"\1 ON "),
-         "triggers": (re.compile(r"^(CREATE (?:CONSTRAINT )?TRIGGER) \S+ "), r"\1 ")}
+STRIP = {
+    "indexes": (re.compile(r"^(CREATE (?:UNIQUE )?INDEX) \S+ ON "), r"\1 ON "),
+    "triggers": (re.compile(r"^(CREATE (?:CONSTRAINT )?TRIGGER) \S+ "), r"\1 "),
+}
 
 
 class PsqlError(RuntimeError):
@@ -39,9 +44,21 @@ class PsqlError(RuntimeError):
 
 
 def _rows(url: str, sql: str) -> list[dict]:
-    r = subprocess.run(["psql", url, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-c",
-                        f"SELECT coalesce(json_agg(t), '[]') FROM ({sql}) t"],
-                       capture_output=True, text=True)
+    r = subprocess.run(
+        [
+            "psql",
+            url,
+            "-X",
+            "-q",
+            "-At",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-c",
+            f"SELECT coalesce(json_agg(t), '[]') FROM ({sql}) t",
+        ],
+        capture_output=True,
+        text=True,
+    )
     if r.returncode != 0:
         raise PsqlError(r.stderr.strip())
     return json.loads(r.stdout)
@@ -51,10 +68,16 @@ def snapshot(url: str) -> dict:
     snap: dict[str, dict] = {}
 
     def table(name: str) -> dict:
-        return snap.setdefault(name, {"columns": {}, "constraints": [], "indexes": [], "triggers": []})
+        return snap.setdefault(
+            name, {"columns": {}, "constraints": [], "indexes": [], "triggers": []}
+        )
 
     for row in _rows(url, QUERIES["columns"]):
-        table(row["tbl"])["columns"][row["name"]] = [row["type"], row["notnull"], row["def"]]
+        table(row["tbl"])["columns"][row["name"]] = [
+            row["type"],
+            row["notnull"],
+            row["def"],
+        ]
     for kind in ("constraints", "indexes", "triggers"):
         for row in _rows(url, QUERIES[kind]):
             d = row["def"]
@@ -76,13 +99,19 @@ def diff(a: dict, b: dict, label_a: str = "a", label_b: str = "b") -> list[str]:
     for name in sorted(a.keys() & b.keys()):
         ta, tb = a[name], b[name]
         for col in sorted(ta["columns"].keys() - tb["columns"].keys()):
-            out.append(f"table {name}: column {col} only in {label_a} {ta['columns'][col]}")
+            out.append(
+                f"table {name}: column {col} only in {label_a} {ta['columns'][col]}"
+            )
         for col in sorted(tb["columns"].keys() - ta["columns"].keys()):
-            out.append(f"table {name}: column {col} only in {label_b} {tb['columns'][col]}")
+            out.append(
+                f"table {name}: column {col} only in {label_b} {tb['columns'][col]}"
+            )
         for col in sorted(ta["columns"].keys() & tb["columns"].keys()):
             if ta["columns"][col] != tb["columns"][col]:
-                out.append(f"table {name}: column {col} differs: "
-                           f"{label_a}={ta['columns'][col]} {label_b}={tb['columns'][col]}")
+                out.append(
+                    f"table {name}: column {col} differs: "
+                    f"{label_a}={ta['columns'][col]} {label_b}={tb['columns'][col]}"
+                )
         for kind in ("constraints", "indexes", "triggers"):
             for d in sorted(set(ta[kind]) - set(tb[kind])):
                 out.append(f"table {name}: {kind[:-1]} only in {label_a}: {d}")
@@ -99,7 +128,9 @@ def main() -> int:
     ap.add_argument("--label-b", default="b")
     args = ap.parse_args()
     try:
-        lines = diff(snapshot(args.url_a), snapshot(args.url_b), args.label_a, args.label_b)
+        lines = diff(
+            snapshot(args.url_a), snapshot(args.url_b), args.label_a, args.label_b
+        )
     except PsqlError as e:
         print(f"psql failed: {e}", file=sys.stderr)
         return 2
