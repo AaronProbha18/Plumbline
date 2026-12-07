@@ -56,4 +56,10 @@ describe('getStarterQuestions', () => {
 
     expect(await getStarterQuestions(null)).toEqual([])
   })
+
+  it('returns [] when a 200 body has no questions', async () => {
+    respond(200, {})
+
+    expect(await getStarterQuestions(null)).toEqual([])
+  })
 })

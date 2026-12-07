@@ -41,7 +41,7 @@ test('no fixed prompt appears before or after the sample documents are indexed',
     if (route === 'GET /unanswered') return json({ items: [], counts: { open: 0, dismissed: 0 } })
     if (route === 'GET /quality') return json({ state: 'not_measured', eval_command: 'x' })
     if (route === 'GET /collections') return json([])
-    if (route === 'GET /starter-questions') return json({ questions: [] })
+    if (route === 'GET /starter-questions') return json({ questions: [{ question: 'Synthetic starter?', document_id: 'doc_1', document_title: 'Returns Policy' }] })
     throw new Error(`unstubbed request: ${route}`)
   })
   const user = userEvent.setup()
@@ -51,6 +51,7 @@ test('no fixed prompt appears before or after the sample documents are indexed',
   expect(indexed).toBe(true)
   await vi.waitFor(() => expect(screen.queryByText('Try the sample documents')).toBeNull())
   await screen.findByText('Ask about your documents')
+  await screen.findByText('Synthetic starter?') // the suggestions have rendered, so a fixed prompt would show too
 
   for (const text of OLD_PROMPTS) expect(document.body.textContent).not.toContain(text)
 })

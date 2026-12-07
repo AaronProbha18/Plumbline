@@ -96,9 +96,7 @@ export function AppShell({
         {page === 'chat' && firstRun && (
           <div className="min-h-0 flex-1">
             <FirstRun
-              onIndexed={() => {
-                documents.refresh()
-              }}
+              onIndexed={documents.refresh}
             />
           </div>
         )}

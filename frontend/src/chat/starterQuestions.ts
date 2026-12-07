@@ -10,7 +10,7 @@ export async function getStarterQuestions(scope: Scope): Promise<StarterQuestion
   try {
     const response = await fetch(`/starter-questions${query}`)
     if (!response.ok) return []
-    return (await response.json()).questions
+    return (await response.json()).questions ?? []
   } catch {
     return []
   }
