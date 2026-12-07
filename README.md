@@ -19,6 +19,8 @@ or say the answer is not in your sources. Answer quality is measured, not
 assumed: every supported connector must clear an 80% accuracy bar on its
 evaluation set.
 
+https://github.com/user-attachments/assets/dff6077b-1fc1-48f3-bed0-e9558695d972
+
 **Status:** pre-alpha. PDF and Word (DOCX) documents, local models via
 Ollama or any provider LangChain supports.
 
