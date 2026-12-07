@@ -124,6 +124,7 @@ in `create_app()`.
 | 200 | (also) `POST /unanswered/{id}/recheck`: `{resolved, document_title?}`; it records no answer, conversation or turn. 404 "Not found" for an unknown or dismissed id, 503 "Re-check failed" when the pipeline fails (nothing written). A re-check holds the local model for its whole run, so chat requests wait behind it |
 | 202 | (also) `POST /unanswered/recheck-all` with `{"days": 7 \| 30 \| 90 \| null}` started a job: `{job_id}`; 200 with the running job's id when one is already active; 422 for another `days` |
 | 200 | (also) `GET /jobs/{job_id}`: `{id, kind, state, done, total, result, error, created_at, started_at, finished_at}`; 404 "Job not found" for an unknown id; a failed job's `error` is `job failed` or `interrupted by restart` |
+| 200 | (also) `GET /starter-questions`: `{questions: [{question, document_id, document_title}]}`, at most three from different documents, newest documents first, one random question each per call; repeatable `scope` (`col_` ids, none is all documents; unknown ids are dropped, so only unknown ones give `{"questions":[]}`); public ids only |
 | 422 | (also) `POST /unanswered/{id}/dismiss` on a Marked wrong group without a `reason` of `fixed`, `not_a_problem` or `other`, or with a `note` over 500 characters |
 | 200 | `GET /quality` always; no usable summary is `state: "not_measured"`, never an error |
 | 200 | (also) `GET /connectors` always; a connector that failed to load or declares another contract version is not listed |
@@ -202,7 +203,10 @@ text (the path is logged, not returned). A `failed` reason is the connector's
 fixed message, or `file could not be parsed` if it contains a path or traceback.
 Calling it again adds nothing (`created: false`), because ingestion dedupes on
 the content hash. *Enforced by* the `test_samples_*` tests in
-`tests/test_documents_api.py`.
+`tests/test_documents_api.py`. Like `POST /documents`, it queues one
+`starter_questions` job (§1.6) when a file created a document, after the ingest
+commits, and never waits for it; a duplicate or failed file queues nothing, and
+a failed submit is logged, not returned.
 
 **2.8 Every JSON route declares a response model.** The route sets
 `response_model=<model>` (from its feature's `schemas.py`) and

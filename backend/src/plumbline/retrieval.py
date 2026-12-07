@@ -4,6 +4,10 @@ from dataclasses import dataclass
 
 import psycopg
 
+# Chunks retrieved per question, the one value for answering (graph), the eval runner
+# and the starter-question check (which create_app() gives it).
+DEFAULT_TOP_K = 5
+
 
 @dataclass(frozen=True)
 class RetrievedChunk:
@@ -20,7 +24,7 @@ def retrieve(
     conn: psycopg.Connection,
     embeddings,
     question: str,
-    top_k: int = 5,
+    top_k: int = DEFAULT_TOP_K,
     collection_ids: list[int] | None = None,
 ):
     """Top-k chunks; with `collection_ids`, only from documents in those collections."""

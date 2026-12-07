@@ -31,7 +31,7 @@ from plumbline.evals.judge import JudgeNotValidated, validate_judge
 from plumbline.evals.scoring import aggregate, gate, score_question
 from plumbline.graph import DEFAULT_THRESHOLD, build_graph
 from plumbline.ingestion import ingest
-from plumbline.retrieval import retrieve
+from plumbline.retrieval import DEFAULT_TOP_K, retrieve
 
 BACKEND = Path(__file__).parents[3]
 EVALS_DIR = BACKEND.parent / "evals"
@@ -162,7 +162,7 @@ def run(
     evals_dir: Path = EVALS_DIR,
     sample: int | None = None,
     threshold: float = DEFAULT_THRESHOLD,
-    top_k: int = 5,
+    top_k: int = DEFAULT_TOP_K,
     *,
     settings: Settings,
     progress=None,

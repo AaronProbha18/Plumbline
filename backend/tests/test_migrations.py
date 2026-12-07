@@ -448,3 +448,140 @@ def test_scope_columns_are_nullable_jsonb_and_downgrade_drops_them(
         "SELECT count(*) FROM information_schema.columns WHERE column_name = 'scope'",
     ) == [(0,)]
     migrate()  # upgrades cleanly again
+
+
+def _doc_chunk(conn):
+    (doc_id,) = conn.execute(
+        "INSERT INTO documents (public_id, content_hash, title, filename, connector)"
+        " VALUES ('doc_s', repeat('a', 64), 't', 'f.pdf', 'pdf') RETURNING id"
+    ).fetchone()
+    (chunk_id,) = conn.execute(
+        "INSERT INTO chunks (document_id, ordinal, text, locator, embedding)"
+        " VALUES (%s, 0, 'x', 'p. 1', '[0,0,0,0,0,0,0,1]') RETURNING id",
+        (doc_id,),
+    ).fetchone()
+    return doc_id, chunk_id
+
+
+_QUESTION = (
+    "INSERT INTO starter_questions (document_id, chunk_id, question)"
+    " VALUES (%s, %s, %s)"
+)
+
+
+def test_deleting_a_document_removes_its_starter_rows(migrate, database_url):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        doc_id, chunk_id = _doc_chunk(conn)
+        conn.execute(_QUESTION, (doc_id, chunk_id, "What is the leave policy?"))
+        conn.execute(
+            "INSERT INTO starter_question_runs (document_id, generated, kept)"
+            " VALUES (%s, 3, 1)",
+            (doc_id,),
+        )
+        conn.execute("DELETE FROM documents WHERE id = %s", (doc_id,))
+        counts = conn.execute(
+            "SELECT (SELECT count(*) FROM starter_questions),"
+            " (SELECT count(*) FROM starter_question_runs)"
+        ).fetchone()
+
+    assert counts == (0, 0)
+
+
+def test_deleting_a_chunk_removes_its_questions(migrate, database_url):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        doc_id, chunk_id = _doc_chunk(conn)
+        conn.execute(_QUESTION, (doc_id, chunk_id, "What is the leave policy?"))
+        conn.execute("DELETE FROM chunks WHERE id = %s", (chunk_id,))
+        (count,) = conn.execute("SELECT count(*) FROM starter_questions").fetchone()
+
+    assert count == 0
+
+
+@pytest.mark.parametrize(
+    "question, ok", [("", False), ("x" * 301, False), ("x", True), ("x" * 300, True)]
+)
+def test_starter_question_length_check(migrate, database_url, question, ok):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        doc_id, chunk_id = _doc_chunk(conn)
+        if ok:
+            conn.execute(_QUESTION, (doc_id, chunk_id, question))
+        else:
+            with pytest.raises(psycopg.errors.CheckViolation):
+                conn.execute(_QUESTION, (doc_id, chunk_id, question))
+
+
+def test_one_run_row_per_document(migrate, database_url):
+    migrate()
+    run = "INSERT INTO starter_question_runs (document_id, generated, kept) VALUES (%s, 0, 0)"
+    with psycopg.connect(database_url) as conn:
+        doc_id, _ = _doc_chunk(conn)
+        conn.execute(run, (doc_id,))
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            conn.execute(run, (doc_id,))
+
+
+def test_starter_questions_job_kind_and_downgrade_0009(migrate, database_url):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        conn.execute(_JOB, ("job_s", "starter_questions", "queued"))
+    with psycopg.connect(database_url) as conn:
+        conn.execute("DELETE FROM jobs")
+
+    command.downgrade(Config(INI), "0008")
+
+    assert _query(
+        database_url,
+        "SELECT to_regclass('starter_questions'), to_regclass('starter_question_runs')",
+    ) == [(None, None)]
+    with (
+        psycopg.connect(database_url) as conn,
+        pytest.raises(psycopg.errors.CheckViolation),
+    ):
+        conn.execute(_JOB, ("job_t", "starter_questions", "queued"))
+    migrate()  # upgrades cleanly again
+
+
+def test_a_failure_only_run_row_is_unprocessed_and_cascades(migrate, database_url):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        doc_id, _ = _doc_chunk(conn)
+        conn.execute(
+            "INSERT INTO starter_question_runs (document_id) VALUES (%s)", (doc_id,)
+        )
+        row = conn.execute(
+            "SELECT processed_at, generated, kept, failed_attempts"
+            " FROM starter_question_runs"
+        ).fetchone()
+        conn.execute("DELETE FROM documents WHERE id = %s", (doc_id,))
+        (count,) = conn.execute("SELECT count(*) FROM starter_question_runs").fetchone()
+
+    assert row == (None, 0, 0, 0)  # not processed until processed_at is set
+    assert count == 0
+
+
+@pytest.mark.parametrize(
+    "values, ok",
+    [
+        ("processed_at = NULL, failed_attempts = 2", True),
+        ("processed_at = now(), failed_attempts = 3", True),
+        ("processed_at = NULL, failed_attempts = 3", False),  # 3 failures = processed
+        ("processed_at = now(), failed_attempts = 4", False),
+        ("processed_at = now(), failed_attempts = -1", False),
+    ],
+)
+def test_run_row_failed_attempts_checks(migrate, database_url, values, ok):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        doc_id, _ = _doc_chunk(conn)
+        conn.execute(
+            "INSERT INTO starter_question_runs (document_id) VALUES (%s)", (doc_id,)
+        )
+        update = f"UPDATE starter_question_runs SET {values} WHERE document_id = %s"
+        if ok:
+            conn.execute(update, (doc_id,))
+        else:
+            with pytest.raises(psycopg.errors.CheckViolation):
+                conn.execute(update, (doc_id,))

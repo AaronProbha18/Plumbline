@@ -16,11 +16,14 @@ from plumbline.features.documents import routes as documents
 from plumbline.features.feedback import routes as feedback
 from plumbline.features.jobs import routes as jobs
 from plumbline.features.quality import routes as quality
+from plumbline.features.starter_questions import routes as starter_questions
+from plumbline.features.starter_questions import service as starter_questions_service
 from plumbline.features.system import routes as system
 from plumbline.features.unanswered import routes as unanswered
 from plumbline.features.unanswered import service as unanswered_service
 from plumbline.infra.db import make_pool
 from plumbline.infra.jobs import Handler, InProcessJobRunner
+from plumbline.retrieval import DEFAULT_TOP_K
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +45,23 @@ def _recheck_all_handler(settings: Settings) -> Handler:
     return handler
 
 
+def _starter_questions_handler(settings: Settings) -> Handler:
+    """Starter questions, run on the job's own connection with the models the routes use."""
+    embeddings, llm = get_embeddings(settings), get_llm(settings)
+
+    def handler(conn, payload, progress):
+        return starter_questions_service.sweep(
+            conn,
+            llm,
+            make_retriever(conn, embeddings),
+            settings.abstain_threshold,
+            DEFAULT_TOP_K,  # the chat's own top_k: the check asks what answering would retrieve
+            progress,
+        )
+
+    return handler
+
+
 def create_app() -> FastAPI:
     settings = Settings.from_env()  # fails fast on an invalid variable
 
@@ -51,7 +71,11 @@ def create_app() -> FastAPI:
         pool.open(wait=False)  # the app still starts while Postgres is down
         app.state.pool = pool
         runner = InProcessJobRunner(
-            pool, {"recheck_all": _recheck_all_handler(settings)}
+            pool,
+            {
+                "recheck_all": _recheck_all_handler(settings),
+                "starter_questions": _starter_questions_handler(settings),
+            },
         )
         try:
             runner.recover_interrupted()
@@ -74,6 +98,7 @@ def create_app() -> FastAPI:
         conversations,
         collections,
         unanswered,
+        starter_questions,
         feedback,
         jobs,
     ):

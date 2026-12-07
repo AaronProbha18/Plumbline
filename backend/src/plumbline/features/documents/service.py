@@ -10,10 +10,20 @@ import psycopg
 import plumbline.features.collections.service as collections_service
 from plumbline.connectors import ParseError
 from plumbline.core.errors import NotFound, safe_parse_message
+from plumbline.core.protocols import JobRunner
 from plumbline.features.documents import repo
 from plumbline.ingestion import UnsupportedFileType, ingest
 
 log = logging.getLogger(__name__)
+
+
+def _queue_starter_questions(runner: JobRunner) -> None:
+    """Queue the question-writing sweep. The documents are already stored, so a failure
+    here is logged, not raised; the next sweep picks them up."""
+    try:
+        runner.submit("starter_questions", {})
+    except Exception:
+        log.exception("starter questions job could not be submitted")
 
 
 def upload(
@@ -22,17 +32,21 @@ def upload(
     filename: str,
     connectors: dict[str, Any],
     embeddings: object,
+    runner: JobRunner,
     collection_id: str | None = None,
 ) -> dict:
     """Ingest the file and add it to the collection, if one is given. The collection
     is checked first, so nothing is stored for an unknown one. Raises NotFound.
 
-    Returns the `IngestResult` as a dict. The pipeline commits on its own, so a
-    failure while adding to the collection leaves the document stored.
+    A new document (`created`) queues a `starter_questions` job right after ingest,
+    without waiting for it. Returns the `IngestResult` as a dict. The pipeline commits
+    on its own, so a failure while adding to the collection leaves the document stored.
     """
     if collection_id and not collections_service.exists(conn, collection_id):
         raise NotFound("Collection not found")
     result = ingest(conn, data, filename, connectors, embeddings)
+    if result.created:
+        _queue_starter_questions(runner)
     if collection_id:
         collections_service.add_document(conn, collection_id, result.document_id)
     return asdict(result)
@@ -43,10 +57,12 @@ def index_samples(
     directory: Path,
     connectors: dict[str, Any],
     embeddings: object,
+    runner: JobRunner,
 ) -> dict:
     """Ingest every file in `directory`, sorted by name. `{"indexed", "failed"}`: a
     file with an unsupported type or that cannot be parsed goes into `failed` with its
-    reason. Raises NotFound if the directory is missing."""
+    reason. Queues one `starter_questions` job if any file created a document. Raises
+    NotFound if the directory is missing."""
     if not directory.is_dir():
         log.warning("samples directory not found: %s", directory)
         raise NotFound("samples directory not found")
@@ -59,6 +75,8 @@ def index_samples(
             failed.append({"filename": path.name, "reason": safe_parse_message(exc)})
         else:
             indexed.append({"filename": path.name, **asdict(result)})
+    if any(i["created"] for i in indexed):
+        _queue_starter_questions(runner)
     return {"indexed": indexed, "failed": failed}
 
 

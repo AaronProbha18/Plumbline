@@ -1,11 +1,13 @@
 """Service rules with fake `repo`, `ingest` and collections service: no Postgres."""
 
 import logging
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
 from fake_connectors import LEAK
+from fake_jobs import FakeJobRunner
 
 from plumbline.connectors import ParseError
 from plumbline.core.errors import INTERNALS, NotFound
@@ -44,13 +46,13 @@ def collections(monkeypatch):
 @pytest.fixture
 def ingested(monkeypatch):
     """Replace `ingest`; `calls` records the filenames, `fail` maps a name to an error."""
-    state = SimpleNamespace(calls=[], fail={})
+    state = SimpleNamespace(calls=[], fail={}, created=True)
 
     def fake(conn, data, filename, connectors, embeddings):
         state.calls.append(filename)
         if filename in state.fail:
             raise state.fail[filename]
-        return RESULT
+        return replace(RESULT, created=state.created)
 
     monkeypatch.setattr(service, "ingest", fake)
     return state
@@ -58,14 +60,14 @@ def ingested(monkeypatch):
 
 def test_unknown_collection_is_not_found_and_nothing_is_ingested(collections, ingested):
     with pytest.raises(NotFound) as exc:
-        service.upload(None, b"x", "a.pdf", {}, None, "col_nope")
+        service.upload(None, b"x", "a.pdf", {}, None, FakeJobRunner(), "col_nope")
 
     assert str(exc.value) == "Collection not found"
     assert ingested.calls == []
 
 
 def test_known_collection_gets_the_document_after_ingest(collections, ingested):
-    out = service.upload(None, b"x", "a.pdf", {}, None, "col_1")
+    out = service.upload(None, b"x", "a.pdf", {}, None, FakeJobRunner(), "col_1")
 
     assert out["document_id"] == "doc_1" and out["created"] is True
     assert ingested.calls == ["a.pdf"]
@@ -76,9 +78,88 @@ def test_known_collection_gets_the_document_after_ingest(collections, ingested):
 
 
 def test_upload_without_collection_skips_the_collections_service(collections, ingested):
-    service.upload(None, b"x", "a.pdf", {}, None)
+    service.upload(None, b"x", "a.pdf", {}, None, FakeJobRunner())
 
     assert collections.calls == []
+
+
+def test_a_created_upload_submits_the_job_once_after_ingest(collections, ingested):
+    runner = FakeJobRunner()
+
+    service.upload(None, b"x", "a.pdf", {}, None, runner, "col_1")
+
+    assert runner.submitted == [("starter_questions", {})]
+
+
+def test_a_duplicate_upload_submits_nothing(collections, ingested):
+    ingested.created = False
+    runner = FakeJobRunner()
+
+    out = service.upload(None, b"x", "a.pdf", {}, None, runner)
+
+    assert out["created"] is False and runner.submitted == []
+
+
+def test_an_unknown_collection_submits_nothing(collections, ingested):
+    runner = FakeJobRunner()
+
+    with pytest.raises(NotFound):
+        service.upload(None, b"x", "a.pdf", {}, None, runner, "col_nope")
+
+    assert runner.submitted == []
+
+
+def test_a_failed_ingest_submits_nothing(collections, ingested):
+    ingested.fail = {"a.pdf": ParseError("bad pdf")}
+    runner = FakeJobRunner()
+
+    with pytest.raises(ParseError):
+        service.upload(None, b"x", "a.pdf", {}, None, runner)
+
+    assert runner.submitted == []
+
+
+def test_a_submit_failure_does_not_fail_the_upload_and_is_logged(
+    collections, ingested, caplog
+):
+    runner = FakeJobRunner(fail=RuntimeError("pool exhausted"))
+
+    with caplog.at_level(logging.ERROR):
+        out = service.upload(None, b"x", "a.pdf", {}, None, runner)
+
+    assert out["document_id"] == "doc_1"
+    assert "starter questions job could not be submitted" in caplog.text
+
+
+def test_samples_submit_the_job_once_after_all_files(ingested, tmp_path):
+    for name in ("a.pdf", "b.pdf"):
+        (tmp_path / name).write_bytes(b"x")
+    runner = FakeJobRunner()
+
+    service.index_samples(None, tmp_path, {}, None, runner)
+
+    assert ingested.calls == ["a.pdf", "b.pdf"]
+    assert runner.submitted == [("starter_questions", {})]
+
+
+def test_samples_that_were_all_indexed_before_submit_nothing(ingested, tmp_path):
+    (tmp_path / "a.pdf").write_bytes(b"x")
+    ingested.created = False
+    runner = FakeJobRunner()
+
+    service.index_samples(None, tmp_path, {}, None, runner)
+
+    assert runner.submitted == []
+
+
+def test_samples_that_all_failed_submit_nothing(ingested, tmp_path):
+    (tmp_path / "a.pdf").write_bytes(b"x")
+    ingested.fail = {"a.pdf": ParseError("bad pdf")}
+    runner = FakeJobRunner()
+
+    service.index_samples(None, tmp_path, {}, None, runner)
+
+    assert runner.submitted == []
 
 
 def test_samples_run_in_sorted_order(ingested, tmp_path):
@@ -86,7 +167,7 @@ def test_samples_run_in_sorted_order(ingested, tmp_path):
         (tmp_path / name).write_bytes(b"x")
     (tmp_path / "dir").mkdir()
 
-    out = service.index_samples(None, tmp_path, {}, None)
+    out = service.index_samples(None, tmp_path, {}, None, FakeJobRunner())
 
     assert ingested.calls == ["a.pdf", "b.pdf", "c.pdf"]
     assert [i["filename"] for i in out["indexed"]] == ["a.pdf", "b.pdf", "c.pdf"]
@@ -101,7 +182,7 @@ def test_samples_collect_unsupported_and_parse_errors(ingested, tmp_path):
         "c.pdf": ParseError("bad pdf"),
     }
 
-    out = service.index_samples(None, tmp_path, {}, None)
+    out = service.index_samples(None, tmp_path, {}, None, FakeJobRunner())
 
     assert [i["filename"] for i in out["indexed"]] == ["a.pdf"]
     assert out["failed"] == [
@@ -116,7 +197,7 @@ def test_samples_replace_a_path_in_the_reason_and_log_it(ingested, tmp_path, cap
     ingested.fail = {"a.pdf": ParseError(LEAK)}
 
     with caplog.at_level(logging.WARNING):
-        out = service.index_samples(None, tmp_path, {}, None)
+        out = service.index_samples(None, tmp_path, {}, None, FakeJobRunner())
 
     assert out["failed"] == [
         {"filename": "a.pdf", "reason": "file could not be parsed"}
@@ -129,14 +210,14 @@ def test_samples_let_other_errors_propagate(ingested, tmp_path):
     ingested.fail = {"a.pdf": RuntimeError("boom")}
 
     with pytest.raises(RuntimeError, match="boom"):
-        service.index_samples(None, tmp_path, {}, None)
+        service.index_samples(None, tmp_path, {}, None, FakeJobRunner())
 
 
 def test_missing_samples_directory_is_not_found(ingested, tmp_path, caplog):
     missing = tmp_path / "nope"
 
     with caplog.at_level(logging.WARNING), pytest.raises(NotFound) as exc:
-        service.index_samples(None, missing, {}, None)
+        service.index_samples(None, missing, {}, None, FakeJobRunner())
 
     assert str(exc.value) == "samples directory not found"
     assert str(missing) in caplog.text
