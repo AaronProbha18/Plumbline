@@ -45,7 +45,7 @@ CHATS = [
 ]
 # Not in the samples: refused, so they land in Unanswered. The second one is dismissed.
 REFUSED = [
-    "How long does standard shipping take?",
+    "What is the name of the company's CEO?",
     "What is the parental leave policy?",
 ]
 SCHEMES = {"light": 1, "dark": 0}  # preferredColorScheme values, see the docstring

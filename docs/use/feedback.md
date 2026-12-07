@@ -23,4 +23,8 @@ An answer holds one rating. Rating it again replaces the first one.
 Your ratings and comments stay in Plumbline's own database, on your
 machine (see [Your data](../run/your-data.md)). A thumbs-down also adds the
 question to [Unanswered questions](unanswered.md) as "Marked wrong", with
-your reason. A thumbs-up is only recorded.
+your reason. A thumbs-up is only recorded, except when it replaces a thumbs-down: a
+question is listed as "Marked wrong" only while its rating is a
+thumbs-down, so changing the rating to a thumbs-up removes it from the
+list. It stays if the same question was also refused, or rated bad on
+another answer. Open the Unanswered page again to see the change.

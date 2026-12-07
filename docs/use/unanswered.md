@@ -11,7 +11,9 @@ next to it counts the open questions from the last 30 days.
 - A question Plumbline refused while searching all documents ("Not in your
   documents").
 - A question whose answer you rated as bad ("Marked wrong", with your
-  reason if you gave one). See [Giving feedback](feedback.md).
+  reason if you gave one). Changing that rating to a thumbs-up removes the question again, unless
+  it was also refused or rated bad elsewhere. See
+  [Giving feedback](feedback.md).
 
 The same question asked again, in any case or spacing, is one row: "Asked
 3 times", with the date it was last asked. The list shows the most recent

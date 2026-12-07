@@ -13,6 +13,9 @@ a red error box, see [Troubleshooting](../run/troubleshooting.md).
 
 <!-- Screenshot slot (task 2.2): the chat with a cited answer, light and dark. -->
 
+Under each answer, **Copy** puts the answer's text on your clipboard.
+The icon shows a tick for a moment when it has worked.
+
 ## Read the citations
 
 Under each answer is a numbered list of sources. Each line gives the

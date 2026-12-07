@@ -64,8 +64,10 @@ If the answer says something the passage doesn't, trust the passage and
 
 When the documents don't hold the answer, Plumbline says "I can't answer
 that from the indexed documents." instead of guessing. Try a question the
-documents cover. The samples say nothing about shipping, so "How long
-does standard shipping take?" should show this.
+documents cover. The samples don't name a company CEO, so "What is the
+name of the company's CEO?" should show this. It comes from the question
+set Plumbline is tested with, where it was refused correctly every time
+it was run, which is why it is the example here.
 
 ## Next
 

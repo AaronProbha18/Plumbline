@@ -22,3 +22,7 @@ Documentation, images and a local script. No application code, API, persistence,
 
 - `mkdocs.yml` (Use Plumbline tab), `docs/index.md`, `docs/get-started/{first-answer,choosing-a-model}.md`, `docs/use/*.md`, `docs/assets/screens/*.png`
 - `scripts/capture_screenshots.py`, `docs/guides/docs-site.md`
+
+## Open Questions
+
+- The **Regenerate** button under each answer is not documented: how a regenerated answer is recorded (history, Unanswered, feedback) is not verified. Document it once confirmed.
