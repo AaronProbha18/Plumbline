@@ -1,6 +1,7 @@
 name: Release
 
-# Publishes the image to GHCR. Never runs on pull requests.
+# Publishes the image to GHCR, and for a vX.Y.Z tag a GitHub Release with the
+# install files. Never runs on pull requests.
 # The tag filter is stricter than the issue's `v*` on purpose: only a real
 # vX.Y.Z tag may move `latest`, so a stray tag like `v1-rc` cannot.
 on:
@@ -8,9 +9,9 @@ on:
     branches: [main]
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
 
+# Default is read-only; each job asks for what it needs.
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -19,6 +20,9 @@ concurrency:
 jobs:
   image:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -48,3 +52,29 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # The only job with contents: write. It runs only after the image is published.
+  release:
+    needs: image
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Stamp the tag into the scripts and checksum the four files
+        run: |
+          mkdir dist
+          cp install.sh install.ps1 install-defaults.json compose.install.yml dist/
+          # Each script fetches compose.install.yml and install-defaults.json for its own tag.
+          sed -i "s/^PLUMBLINE_VERSION=latest\$/PLUMBLINE_VERSION=$GITHUB_REF_NAME/" dist/install.sh
+          sed -i "s/^\$PlumblineVersion = 'latest'\$/\$PlumblineVersion = '$GITHUB_REF_NAME'/" dist/install.ps1
+          grep -q "^PLUMBLINE_VERSION=$GITHUB_REF_NAME\$" dist/install.sh
+          grep -q "^\$PlumblineVersion = '$GITHUB_REF_NAME'\$" dist/install.ps1
+          cd dist
+          sha256sum install.sh install.ps1 install-defaults.json compose.install.yml > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" --generate-notes

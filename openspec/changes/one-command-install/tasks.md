@@ -14,7 +14,7 @@
 ## 4. CI and release
 
 - [x] 4.1 `ci.yml`: the dry-run parity job (bash and `pwsh` on `ubuntu-latest`), and the end-to-end job (bundled Ollama, a tiny model chosen here by exact tag, check `/health`, the samples index and a completed answer stream). It adds the citation check only after five green runs in a row; otherwise it records why in `design.md`. Runs when the install files change.
-- [ ] 4.2 `release.yml`: a **separate job** for `vX.Y.Z` tags, the only one with `contents: write`, creates a GitHub Release with the four files and a `SHA256SUMS` file for them attached. The image job keeps `packages: write` and the workflow default stays `contents: read`. The scripts fetch `compose.install.yml` and `install-defaults.json` for their own tag. Test: on a fork or a test tag, `releases/latest/download/install.sh` serves the attached file and `sha256sum -c SHA256SUMS` passes.
+- [ ] 4.2 `release.yml`: a **separate job** for `vX.Y.Z` tags, the only one with `contents: write`, creates a GitHub Release with the four files and a `SHA256SUMS` file for them attached. The image job keeps `packages: write` and the workflow default stays `contents: read`. The scripts fetch `compose.install.yml` and `install-defaults.json` for their own tag. Test: on a fork or a test tag, `releases/latest/download/install.sh` serves the attached file and `sha256sum -c SHA256SUMS` passes. UNVERIFIED - the workflow is written and its stamp-and-checksum step ran locally, but the release itself needs a fork or test tag; this box stays unticked until then.
 
 ## 5. Benchmark and docs
 
