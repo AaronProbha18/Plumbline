@@ -22,5 +22,5 @@ Two things to watch for:
   model's vector size. Changing the model needs a fresh database; see
   [Troubleshooting](troubleshooting.md).
 
-When Plumbline is published as a ready-made image, upgrading will change to
-pulling that image. This page will be updated then.
+Upgrading will change once Plumbline is published as a ready-made image:
+you will pull that image instead. This page will be updated then.
