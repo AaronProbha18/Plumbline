@@ -75,6 +75,21 @@ test('a click sends the question with the scope it was shown for', async () => {
   expect(body.messages.at(-1)).toEqual({ role: 'user', content: 'A question?' })
 })
 
+test('a suggestion is reached by Tab and sent with Enter, with the scope it was shown for', async () => {
+  const user = userEvent.setup()
+  render(<ChatPane hasDocuments scope={A} />)
+  const suggestion = await screen.findByRole('button', { name: /A question\?/ })
+
+  for (let i = 0; i < 10 && document.activeElement !== suggestion; i++) await user.tab()
+  expect(document.activeElement).toBe(suggestion)
+  await user.keyboard('{Enter}')
+
+  await vi.waitFor(() => expect(fetchMock.mock.calls.some((c: any) => c[0] === '/chat')).toBe(true))
+  const body = JSON.parse(fetchMock.mock.calls.find((c: any) => c[0] === '/chat')![1].body)
+  expect(body.scope).toEqual(['col_A'])
+  expect(body.messages.at(-1)).toEqual({ role: 'user', content: 'A question?' })
+})
+
 test('no questions once the chat has a message, including after a scope change', async () => {
   const user = userEvent.setup()
   const { container, rerender } = render(<ChatPane hasDocuments scope={A} />)
