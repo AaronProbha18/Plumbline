@@ -53,7 +53,17 @@ not a merge gate, result to be added here.
 
 ## Look at it (REVIEW.md frontend)
 
-**Not done yet.** The welcome screen has not been viewed in a browser in light and dark. Ollama is not installed on this laptop, so the app cannot run with `qwen2.5:1.5b` here, and the screenshot script planned in #154 does not exist yet. Task 1.5 on the M1 remains the reference-model check.
+Done 2026-12-07, with `PLUMBLINE_LLM=ollama:qwen2.5:1.5b` and `ollama:nomic-embed-text` (the Ollama container), a throwaway Postgres container (removed afterwards), only the four synthetic sample documents (`POST /documents/samples`), and the built UI served by the backend on :8000 (not `npm run dev`: `/collections` is missing from the dev proxy, #163, so the scope menu would have been empty). Headless Chrome driven over CDP with the colour scheme emulated (`prefers-color-scheme` light and dark; dark confirmed with `matchMedia`). Screenshots are in the scratchpad, not committed: `shots/{light,dark}-{1-all-documents,2-scope-manuals,3-empty-scope}.png`.
+
+| State | Light | Dark |
+| --- | --- | --- |
+| All documents, questions shown | two questions, each with its document title as the muted caption | same |
+| After switching to the "Manuals" collection | only the e-bike manual's question; "Searching: Manuals" chip | same (viewed) |
+| "Empty shelf" collection (no documents) | no suggestions, nothing in their place, no error (viewed) | none |
+
+Model facts from the same run: the starter-questions job succeeded, and with `qwen2.5:1.5b` it kept questions for 2 of the 4 documents (the e-bike manual and the meeting notes; none for the handbook and the returns policy). That is the small development model, not the reference one; task 1.5 on the M1 with `llama3.1:8b` still decides whether every document keeps questions. The set shown also changed between page loads (different questions from the stored set), which this change does not control. Caption text is truncated with an ellipsis on a long document title. Seen in the screenshots; no fix made.
+
+I viewed light-3 and dark-2 directly; the other four were checked by their extracted suggestion text only.
 
 ## Verdict
 
