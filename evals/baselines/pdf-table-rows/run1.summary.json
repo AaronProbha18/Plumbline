@@ -43,6 +43,6 @@
             "golden_version": "0fe95e6a5d59"
         }
     },
-    "report": "/Users/aaronprobha/plumbline-evals/pdf-run1.json",
+    "report": "pdf-run1.json",
     "duration_s": 2163
 }

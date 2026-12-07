@@ -60,11 +60,7 @@ def test_parse_error_422(client, caplog):
     assert r.json() == {"detail": "unreadable PDF"}
     _no_internals(r.text)
     exc = next(r.exc_info[1] for r in caplog.records if r.exc_info)
-    chain = []
-    while exc:
-        chain.append(type(exc).__module__.split(".")[0])
-        exc = exc.__cause__
-    assert {"pdfplumber", "pdfminer"} & set(chain)
+    assert type(exc.__cause__).__module__.startswith(("pdfplumber", "pdfminer"))
 
 
 def test_corrupt_docx_422(client):

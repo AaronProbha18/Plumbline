@@ -86,7 +86,7 @@ The Linux wheels (both architectures) ship one native library, `pypdfium2_raw/li
 - `pdfium-binaries.txt`: MIT (Benoit Blanchon's build). `pdfium.txt`: BSD-3-Clause (PDFium authors).
 - Other bundled components are permissive (abseil, freetype, harfbuzz, icu, lcms, libjpeg-turbo, openjpeg, libpng, libtiff, zlib, simdutf, and so on).
 - A search of `BUILD_LICENSES/` for GPL/LGPL/MPL/non-commercial terms found two files. `icu.txt` quotes GPL text only for autoconf build scripts, under the "special exception" for files distributed with an Autoconf-generated configure script; these are not linked code. `cibw_musl/libgcc_and_libstdc++.txt` is the GCC runtime exception and applies to musl builds only; the `manylinux` wheels are glibc.
-- The `android/`, `cibw_musl/`, `pbin_musl/` and `v8_xfa/` subfolders cover other build variants. Which PDFium variant `libpdfium.so` is does not change the verdict: PDFium is BSD-3-Clause, and V8, which only XFA builds add, is BSD-3-Clause too. The wheel has no V8/XFA module.
+- The `android/`, `cibw_musl/`, `pbin_musl/` and `v8_xfa/` subfolders cover other build variants. The PDFium variant of `libpdfium.so` does not change the verdict: PDFium is BSD-3-Clause, and V8, which only XFA builds add, is BSD-3-Clause too. The wheel has no V8/XFA module.
 
 ### pillow bundled libraries
 
@@ -136,7 +136,7 @@ After 3.2 (pdfplumber), `uv run pytest tests/test_pdf_connector.py`: 9 passed (c
 
 Full suite, clean setup (`uv sync --locked --extra ollama`, Postgres up via `docker compose up -d db`), `uv run python -m pytest -q -rs` in `backend/`: **624 passed, 1 skipped** (the skip is `tests/test_models.py:67`, needs a running Ollama). `ruff check` and `ruff format --check` clean.
 
-The first run of the suite was a setup problem (Postgres down, `ollama` extra missing) and is not a result. The clean run found one real break: `tests/test_error_map.py::test_parse_error_422` asserted pypdf's exception text in the log. It now asserts what #119 requires instead of any library's wording: the log record carries `exc_info` and its cause chain includes an exception from the PDF library (`pdfplumber` or `pdfminer`). The `ParseError` and its 422 body are unchanged.
+The first run of the suite was a setup problem (Postgres down, `ollama` extra missing) and is not a result. The clean run found one real break: `tests/test_error_map.py::test_parse_error_422` asserted pypdf's exception text in the log. It now asserts what #119 requires instead of any library's wording: the log record carries `exc_info` and its `__cause__` is an exception from the PDF library (`pdfplumber` or `pdfminer`; `parse()` raises `from exc`, so the test fails loudly if that changes). The `ParseError` and its 422 body are unchanged.
 
 `pypdf` moved from runtime to the dev group, not removed: `tests/test_pdf_connector.py` still imports `PdfWriter` to build the blank-page fixture. Its locked version stays 7.1.0. New locked packages: pdfplumber 0.11.11, pdfminer-six, pypdfium2, pillow, cryptography, cffi, pycparser (the set licence-checked in 1.1).
 
