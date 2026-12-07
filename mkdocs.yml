@@ -12,6 +12,13 @@ theme:
   font: false
   features:
     - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.indexes
+    - navigation.footer
+    - toc.follow
+    - search.highlight
+    - content.action.edit
+    - content.tabs.link
     - navigation.top
     - search.suggest
     - content.code.copy
@@ -40,11 +47,23 @@ exclude_docs: |
 extra_css:
   - stylesheets/extra.css
 
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.keys
+  - attr_list
+  - md_in_html
+
 nav:
   - Home: index.md
   - Get started:
+      - get-started/index.md
       - Install: get-started/install.md
   - Run it:
+      - run/index.md
       - Configuration: run/configuration.md
       - Model providers: run/model-providers.md
       - Upgrading: run/upgrading.md
@@ -53,6 +72,7 @@ nav:
       - Troubleshooting: run/troubleshooting.md
       - Showing eval results: run/eval-results.md
   - Develop:
+      - develop/index.md
       - Guides:
           - Backend: guides/backend-development-guide.md
           - Frontend: guides/frontend-development-guide.md
