@@ -14,12 +14,15 @@ MAX_QUESTIONS = 3  # written per document
 SERVED = 3  # returned per request, from different documents
 MAX_LENGTH = 300  # matches the CHECK on starter_questions.question
 MAX_FAILED_ATTEMPTS = 3  # then the document counts as processed; matches the CHECKs on starter_question_runs
-# The model (or embeddings) server cannot be reached: every document would fail, so the
-# job stops and no document burns an attempt. What the real stack raises (observed with
-# Ollama on a closed port): httpx.ConnectError, a TransportError that is not a builtin
-# ConnectionError, caused by ConnectionRefusedError. Timeouts and other transport
-# errors are included on purpose (see decisions); anything else counts against the document.
-UNREACHABLE = (ConnectionError, httpx.TransportError)
+# The model or embeddings server cannot be reached, so every document would fail the
+# same way: the job stops and no document burns an attempt. Observed with the real
+# stack: the chat model raises httpx.ConnectError (not a builtin ConnectionError); the
+# embeddings client raises a builtin ConnectionError caused by httpx.ConnectError.
+# A ReadTimeout is not here: the server answered too slowly for this one document, so it
+# counts against that document (else a document too slow for the machine would stop
+# every job). The other httpx errors (ReadError, WriteError, RemoteProtocolError,
+# WriteTimeout, PoolTimeout) count against the document too.
+UNREACHABLE = (ConnectionError, httpx.ConnectError, httpx.ConnectTimeout)
 
 log = logging.getLogger(__name__)
 

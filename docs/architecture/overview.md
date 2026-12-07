@@ -329,10 +329,12 @@ A conversation is a title plus the `answers` rows that point at it, in
 4. **Transactions.** The model call and the checks run outside any transaction (a
    model can take minutes). One short transaction then locks the document row and
    writes the kept questions and the run row (`generated`, `kept`, `processed_at`). An error
-   before that stores no questions. **Failures:** a connection-type error (`ConnectionError`
-   or `httpx.TransportError`: the model or embeddings server cannot be reached) stops the
+   before that stores no questions. **Failures:** a connection error (`ConnectionError`,
+   `httpx.ConnectError` or `httpx.ConnectTimeout`: the model or embeddings server cannot be
+   reached) stops the
    sweep, the runner marks the job `failed` with `job failed`, and no document is counted
-   against. Any other error on one document is logged with its stack trace, adds 1 to that
+   against. Any other error on one document, a read timeout included (the server answered
+   too slowly for that document), is logged with its stack trace, adds 1 to that
    document's `failed_attempts` (a row with `processed_at` NULL) and the sweep moves on;
    the document is retried by the next sweep until its third failed attempt, which sets
    `processed_at` (with 0 questions), after which it is skipped. A failed `submit` after

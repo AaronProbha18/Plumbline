@@ -58,7 +58,7 @@ A question SHALL be dropped if its passage tag is not one of the passage numbers
 
 ### Requirement: Each document is processed once
 
-The system SHALL record that a document was processed separately from whether it has questions. A sweep SHALL pick only documents not yet processed, and SHALL attempt each at most once. A document processed with zero kept questions SHALL count as processed. A document whose processing failed SHALL stay unprocessed, with its failed attempts counted, until the third failed attempt, after which it SHALL count as processed and be skipped. One failing document SHALL NOT fail the job or stop the other documents from being processed. An unreachable model SHALL fail the job and count against no document.
+The system SHALL record that a document was processed separately from whether it has questions. A sweep SHALL pick only documents not yet processed, and SHALL attempt each at most once. A document processed with zero kept questions SHALL count as processed. A document whose processing failed SHALL stay unprocessed, with its failed attempts counted, until the third failed attempt, after which it SHALL count as processed and be skipped. One failing document SHALL NOT fail the job or stop the other documents from being processed. A model or embeddings server that cannot be reached (connection refused, connection timeout) SHALL fail the job and count against no document; a read timeout on one document SHALL count against that document only.
 
 #### Scenario: Zero kept questions
 
@@ -68,13 +68,13 @@ The system SHALL record that a document was processed separately from whether it
 
 #### Scenario: Model unreachable
 
-- **GIVEN** the model server cannot be reached while a document is being processed
+- **GIVEN** the model or embeddings server cannot be reached (connection refused or connection timeout) while a document is being processed
 - **WHEN** the job fails
 - **THEN** the job ends `failed` with a fixed message, no document's failed-attempt count changes, every document stays indexed and usable, the unfinished ones stay unprocessed and the next sweep retries them, and documents finished earlier in the run stay processed
 
 #### Scenario: One document keeps failing
 
-- **GIVEN** a document whose processing fails for a reason other than an unreachable model, and older unprocessed documents
+- **GIVEN** a document whose processing fails for a reason other than an unreachable server (for example a read timeout), and older unprocessed documents
 - **WHEN** the job runs
 - **THEN** the failure is logged and counted against that document only, the older documents are processed in the same job, the job succeeds, and the failing document is attempted once in that job
 

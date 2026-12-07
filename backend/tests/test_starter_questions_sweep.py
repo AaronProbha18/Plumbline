@@ -285,10 +285,9 @@ def test_a_document_is_skipped_after_three_failed_attempts_across_sweeps(conn, c
     [
         ConnectionError("down"),
         ConnectionRefusedError("refused"),
+        ConnectionResetError("reset"),
         httpx.ConnectError("refused"),
         httpx.ConnectTimeout("timed out"),
-        httpx.ReadTimeout("timed out"),
-        httpx.RemoteProtocolError("closed"),
     ],
     ids=lambda e: type(e).__name__,
 )
@@ -314,13 +313,78 @@ def test_an_unreachable_model_fails_the_job_and_burns_no_attempt(
     assert _state(conn, b) is None
 
 
-def test_a_non_connection_error_counts_against_the_document(conn):
+def test_an_unreachable_embeddings_server_fails_the_job_and_burns_no_attempt(
+    conn, job_runner, job_handlers
+):
+    """The real embeddings client raises a builtin ConnectionError caused by an
+    httpx.ConnectError (observed with Ollama stopped and on a closed port)."""
     doc = _seed(conn, [0, 40, 80])
 
-    out = _sweep(conn, Replies(ValueError("bad reply")))
+    def down(question, top_k):
+        try:
+            raise httpx.ConnectError("refused")
+        except httpx.ConnectError as cause:
+            raise ConnectionError("embeddings unreachable") from cause
+
+    job_handlers["starter_questions"] = lambda c, payload, progress: service.sweep(
+        c, Replies(GOOD), down, THRESHOLD, TOP_K, progress
+    )
+
+    job = _wait(job_runner, job_runner.submit("starter_questions", {})[0])
+
+    assert (job["state"], job["error"]) == ("failed", "job failed")
+    assert _rows(conn) == [] and _state(conn, doc) is None
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ValueError("bad reply"),
+        httpx.ReadTimeout("too slow for this document"),
+        httpx.WriteTimeout("write timed out"),
+        httpx.PoolTimeout("pool exhausted"),
+        httpx.ReadError("reset mid-response"),
+        httpx.WriteError("broken pipe"),
+        httpx.RemoteProtocolError("closed early"),
+    ],
+    ids=lambda e: type(e).__name__,
+)
+def test_any_other_error_counts_against_the_document(conn, error):
+    doc = _seed(conn, [0, 40, 80])
+
+    out = _sweep(conn, Replies(error))
 
     assert out == {"documents": 1, "generated": 0, "kept": 0}
     assert _state(conn, doc) == (1, False, 0, 0)
+
+
+def test_a_read_timeout_on_one_document_does_not_stop_the_job(
+    conn, job_runner, job_handlers
+):
+    older = _seed(conn, [0, 40, 80], "doc_old", "a")
+    slow = _seed_bad(conn)
+    model = FailsOnBad(httpx.ReadTimeout("too slow for this document"))
+    job_handlers["starter_questions"] = lambda c, payload, progress: service.sweep(
+        c, model, _retriever(c, VECTORS), THRESHOLD, TOP_K, progress
+    )
+
+    job = _wait(job_runner, job_runner.submit("starter_questions", {})[0])
+
+    assert job["state"] == "succeeded"
+    assert job["result"] == {"documents": 2, "generated": 1, "kept": 1}
+    assert _state(conn, slow) == (1, False, 0, 0)
+    assert _state(conn, older) == (0, True, 1, 1)
+
+
+def test_a_document_that_always_times_out_is_skipped_after_three_attempts(conn):
+    slow = _seed_bad(conn)
+    model = FailsOnBad(httpx.ReadTimeout("too slow for this document"))
+
+    for _ in range(4):
+        _sweep(conn, model)
+
+    assert _state(conn, slow) == (3, True, 0, 0)
+    assert model.bad_calls == 3
 
 
 def test_a_failed_attempt_then_a_success_stores_the_questions_and_marks_it_processed(
