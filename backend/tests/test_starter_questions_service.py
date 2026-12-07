@@ -1,5 +1,7 @@
 """Passage selection and parsing of the model's reply (pure; no database, no model)."""
 
+from collections import Counter
+
 import pytest
 
 from plumbline.features.starter_questions.service import (
@@ -186,3 +188,57 @@ def test_the_app_gives_the_sweep_answerings_top_k(monkeypatch):
     app_module._starter_questions_handler(Settings.from_env())(None, {}, None)
 
     assert got == {"top_k": 9}
+
+
+def test_each_drop_reason_is_counted_once_in_order():
+    reply = "\n".join(
+        [
+            "No tag at all?",  # no_tag
+            "Two tags? [1] [2]",  # no_tag (not exactly one)
+            "Tag in the middle [1] of it?",  # no_tag
+            "Out of range? [9]",  # out_of_range
+            "[2]",  # empty
+            "x" * (MAX_LENGTH + 1) + " [1]",  # too_long
+            "Employees accrue 1.5 days of leave per month. [1]",  # copied
+            GOOD,  # kept
+            GOOD.lower(),  # duplicate
+        ]
+    )
+    drops = Counter()
+
+    kept = parse_questions(reply, PASSAGES, drops)
+
+    assert [q for _, q in kept] == ["How many days of leave do employees accrue?"]
+    assert drops == Counter(
+        no_tag=3, out_of_range=1, empty=1, too_long=1, copied=1, duplicate=1
+    )
+
+
+def test_a_line_counts_at_the_first_rule_that_drops_it():
+    # out of range AND copied from a passage AND over-long: only the first rule counts
+    reply = "Employees accrue 1.5 days of leave per month. [9]\n" + "x" * 400 + " [9]"
+    drops = Counter()
+
+    parse_questions(reply, PASSAGES, drops)
+
+    assert drops == Counter(out_of_range=2)
+
+
+def test_blank_lines_are_not_drops_and_counts_add_up():
+    reply = "\n  \nWhat is one? [1]\n\nNo tag?\n- What is two? [2]\n[7] Bad?\n"
+    drops = Counter()
+
+    kept = parse_questions(reply, PASSAGES, drops)
+
+    non_empty = [line for line in reply.splitlines() if line.strip()]
+    assert len(kept) == 2
+    assert sum(drops.values()) == 2  # no_tag + out_of_range; blanks are not counted
+    assert len(kept) + sum(drops.values()) == len(non_empty)
+
+
+def test_drops_is_optional_and_the_result_is_the_same():
+    reply = f"{GOOD}\nNo tag?"
+
+    assert parse_questions(reply, PASSAGES) == parse_questions(
+        reply, PASSAGES, Counter()
+    )

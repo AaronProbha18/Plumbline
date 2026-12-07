@@ -2,6 +2,7 @@
 
 import logging
 import re
+from collections import Counter
 from collections.abc import Callable
 
 import httpx
@@ -55,7 +56,9 @@ def pick_passages(n: int) -> list[int]:
     return sorted({0, *(i * n // 4 for i in (1, 2, 3))}) if n else []
 
 
-def parse_questions(reply: str, passages: list[str]) -> list[tuple[int, str]]:
+def parse_questions(
+    reply: str, passages: list[str], drops: Counter | None = None
+) -> list[tuple[int, str]]:
     """`(index into passages, question)` pairs, at most MAX_QUESTIONS, in reply order.
 
     The tag `[k]` counts passages from 1, as the prompt numbers them. It may sit at
@@ -65,33 +68,50 @@ def parse_questions(reply: str, passages: list[str]) -> list[tuple[int, str]]:
     1..len(passages), no question, more than MAX_LENGTH characters, a question
     that appears inside a passage (compared lower-cased, whitespace collapsed),
     or a question that repeats an earlier one in the reply (compared the same way).
+
+    When `drops` is given, each dropped non-blank line adds 1 to the key of the first
+    rule that drops it, checked in this order: `no_tag` (not exactly one tag, or not
+    at either end), `out_of_range`, `empty`, `too_long`, `copied`, `duplicate`.
+    Blank lines, and lines after the MAX_QUESTIONS-th kept one, count nothing.
     """
     texts = [_norm(p) for p in passages]
     seen: set[str] = set()
     kept: list[tuple[int, str]] = []
+
+    def drop(reason: str) -> None:
+        if drops is not None:
+            drops[reason] += 1
+
     for line in reply.splitlines():
+        if not line.strip():
+            continue
         text = _BULLET.sub("", line, count=1)
         if len(_TAG.findall(text)) != 1:
+            drop("no_tag")
             continue
         if match := _LEADING.match(text):
             tag, question = int(match.group(1)), match.group(2)
         elif match := _TRAILING.match(text):
             question, tag = match.group(1), int(match.group(2))
         else:
+            drop("no_tag")
             continue
         key = _norm(question)
-        if (
-            not 1 <= tag <= len(passages)
-            or not question
-            or len(question) > MAX_LENGTH
-            or any(key in t for t in texts)
-            or key in seen
-        ):
-            continue
-        seen.add(key)
-        kept.append((tag - 1, question))
-        if len(kept) == MAX_QUESTIONS:
-            break
+        if not 1 <= tag <= len(passages):
+            drop("out_of_range")
+        elif not question:
+            drop("empty")
+        elif len(question) > MAX_LENGTH:
+            drop("too_long")
+        elif any(key in t for t in texts):
+            drop("copied")
+        elif key in seen:
+            drop("duplicate")
+        else:
+            seen.add(key)
+            kept.append((tag - 1, question))
+            if len(kept) == MAX_QUESTIONS:
+                break
     return kept
 
 
@@ -121,7 +141,24 @@ def process_document(
     if chunks:
         sources = "\n\n".join(f"[{i}] {c.text}" for i, c in enumerate(chunks, 1))
         reply = llm.invoke(PROMPT.format(passages=sources)).content
-        pairs = parse_questions(reply, [c.text for c in chunks])
+        drops: Counter = Counter()
+        pairs = parse_questions(reply, [c.text for c in chunks], drops)
+        if not pairs:  # numbers only: replies quote the user's documents
+            lines = sum(1 for line in reply.splitlines() if line.strip())
+            log.warning(
+                "starter questions: document %s parsed to 0 questions:"
+                " reply_chars=%d lines=%d no_tag=%d out_of_range=%d empty=%d"
+                " too_long=%d copied=%d duplicate=%d",
+                document_pk,
+                len(reply),
+                lines,
+                drops["no_tag"],
+                drops["out_of_range"],
+                drops["empty"],
+                drops["too_long"],
+                drops["copied"],
+                drops["duplicate"],
+            )
     kept = []
     for index, question in pairs:
         found = retriever(question, top_k)

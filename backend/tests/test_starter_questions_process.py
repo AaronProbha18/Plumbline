@@ -265,3 +265,58 @@ def test_the_retrieval_check_uses_the_top_k_it_is_given(conn):
     )
 
     assert asked == [7]
+
+
+WARNING = "parsed to 0 questions"
+
+
+def _zero_warnings(caplog):
+    return [r for r in caplog.records if WARNING in r.getMessage()]
+
+
+def test_a_reply_parsing_to_zero_logs_only_its_length_and_the_drop_counts(conn, caplog):
+    doc = _seed(conn, [0, 40, 80])
+    reply = "1. Zebrafish migration?\n2. Quokka habitats?\n\n3. Axolotl diets?"
+
+    with caplog.at_level("WARNING"):
+        out = service.process_document(
+            conn, doc, ScriptedModel(reply), None, THRESHOLD, TOP_K
+        )
+
+    assert out == (0, 0)
+    (record,) = _zero_warnings(caplog)
+    message = record.getMessage()
+    assert message == (
+        f"starter questions: document {doc} parsed to 0 questions:"
+        f" reply_chars={len(reply)} lines=3 no_tag=3 out_of_range=0 empty=0"
+        " too_long=0 copied=0 duplicate=0"
+    )
+    for word in ("Zebrafish", "Quokka", "Axolotl"):
+        assert word not in caplog.text
+
+
+def test_an_empty_reply_logs_length_zero(conn, caplog):
+    doc = _seed(conn, [0, 40, 80])
+
+    with caplog.at_level("WARNING"):
+        service.process_document(conn, doc, ScriptedModel(""), None, THRESHOLD, TOP_K)
+
+    (record,) = _zero_warnings(caplog)
+    assert "reply_chars=0 lines=0 no_tag=0" in record.getMessage()
+
+
+def test_a_reply_with_a_parsed_question_logs_nothing_from_this_path(conn, caplog):
+    doc = _seed(conn, [0, 40, 80])
+    reply = f"{ONE} [1]\nNo tag here"
+
+    with caplog.at_level("WARNING"):
+        service.process_document(
+            conn,
+            doc,
+            ScriptedModel(reply),
+            _retriever(conn, {ONE: _unit(0)}),
+            THRESHOLD,
+            TOP_K,
+        )
+
+    assert _zero_warnings(caplog) == []

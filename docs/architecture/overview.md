@@ -325,7 +325,9 @@ A conversation is a title plus the `answers` rows that point at it, in
    (`graph.build_graph`), the eval runner and `retrieve` default to; `create_app()` passes
    it to the sweep, so the check never drifts from answering) has a top
    score at or above `PLUMBLINE_ABSTAIN_THRESHOLD` and returns the chunk it was written
-   from. The checks make no model call.
+   from. The checks make no model call. A document whose reply parses to zero questions
+   logs one warning with the reply length, the number of non-empty lines and the count
+   dropped by each rule, never the reply text.
 4. **Transactions.** The model call and the checks run outside any transaction (a
    model can take minutes). One short transaction then locks the document row and
    writes the kept questions and the run row (`generated`, `kept`, `processed_at`). An error

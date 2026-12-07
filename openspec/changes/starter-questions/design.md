@@ -34,7 +34,7 @@ def parse_questions(reply: str, passages: list[str]) -> list[tuple[int, str]]:
     1..len(passages), empty or over-long questions, and questions found word for word in a passage."""
 ```
 
-The prompt asks for the tag at the end, but the parser accepts it at the start (`[1] question`) or the end (`question [1]`), after an optional bullet or `1.` / `1)` numbering: small models write the leading form, and either is unambiguous. A line must hold exactly one tag, at one end; a line with two tags or a tag in the middle is dropped. The tag is untrusted model output: a number outside what was sent, or a question that is a copied passage, is dropped before the retrieval check. At most 3 are kept per document.
+The prompt asks for the tag at the end, but the parser accepts it at the start (`[1] question`) or the end (`question [1]`), after an optional bullet or `1.` / `1)` numbering: small models write the leading form, and either is unambiguous. A line must hold exactly one tag, at one end; a line with two tags or a tag in the middle is dropped. The tag is untrusted model output: a number outside what was sent, or a question that is a copied passage, is dropped before the retrieval check. At most 3 are kept per document. When a document's reply parses to zero questions (an empty reply included), `process_document` logs one warning with the reply length, the non-empty line count and the count dropped by each rule (`no_tag`, `out_of_range`, `empty`, `too_long`, `copied`, `duplicate`; `parse_questions` fills an optional `Counter`), never the reply text, which quotes the user's documents.
 
 - **Alternative**: one call per passage: 4x the calls for little gain.
 
