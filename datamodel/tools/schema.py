@@ -1,8 +1,9 @@
 """Pydantic schema for the YAML model. The YAML is the model; everything else is generated."""
+
 from __future__ import annotations
 
 import re
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -28,8 +29,8 @@ class Column(Strict):
     nullable: bool = False
     pii: PII = "none"
     description: str
-    default: Optional[str] = None  # raw SQL expression, e.g. "true", "now()"
-    references: Optional[str] = None  # "table.column"
+    default: str | None = None  # raw SQL expression, e.g. "true", "now()"
+    references: str | None = None  # "table.column"
     on_delete: Literal["restrict", "cascade", "set null"] = "restrict"
     unique: bool = False
 
@@ -56,12 +57,14 @@ class Check(Strict):
 
 class Index(Strict):
     columns: list[str] = Field(default_factory=list)  # plain columns, or...
-    expr: Optional[str] = None  # ...one raw SQL expression, e.g. "lower(name)"
+    expr: str | None = None  # ...one raw SQL expression, e.g. "lower(name)"
     unique: bool = False
-    where: Optional[str] = None
+    where: str | None = None
 
     def name(self, table: str) -> str:
-        return f"ix_{table}_" + "_".join(self.columns or [re.sub(r"\W+", "_", self.expr or "").strip("_")])
+        return f"ix_{table}_" + "_".join(
+            self.columns or [re.sub(r"\W+", "_", self.expr or "").strip("_")]
+        )
 
 
 class Question(Strict):
@@ -69,7 +72,7 @@ class Question(Strict):
     owner: str  # who decides; free text
     status: Literal["open", "answered", "closed"] = "open"
     text: str
-    answer: Optional[str] = None
+    answer: str | None = None
 
 
 class Table(Strict):
@@ -79,7 +82,7 @@ class Table(Strict):
     description: str
     # Two-identifier model: the internal `id` never leaves the backend,
     # `public_id` (prefixed, opaque) is the only identifier exposed externally.
-    public_id_prefix: Optional[str] = None  # required when public_id is injected
+    public_id_prefix: str | None = None  # required when public_id is injected
     system_columns: list[str] = Field(default_factory=lambda: list(OPTIONAL_SYSTEM))
     columns: list[Column]
     checks: list[Check] = Field(default_factory=list)

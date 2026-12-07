@@ -4,15 +4,15 @@ Set DATAMODEL_TEST_DATABASE_URL to a maintenance database (e.g. .../postgres);
 each test creates and drops its own temporary databases. Skipped otherwise.
 test_drift.py imports the helpers below.
 """
+
 import os
 import shutil
 import subprocess
 import uuid
 from urllib.parse import urlsplit, urlunsplit
 
-import pytest
-
 import ddl
+import pytest
 from conftest import MINI
 from model import load
 
@@ -31,16 +31,24 @@ def _db_url(name):
 
 
 def psql(url, sql, ok=True):
-    r = subprocess.run(["psql", url, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-c", sql],
-                       capture_output=True, text=True)
+    r = subprocess.run(
+        ["psql", url, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-c", sql],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
     if ok:
         assert r.returncode == 0, r.stderr
     return r
 
 
 def apply(url, path):
-    r = subprocess.run(["psql", url, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-f", str(path)],
-                       capture_output=True, text=True)
+    r = subprocess.run(
+        ["psql", url, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-f", str(path)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
     assert r.returncode == 0, f"{path.name}: {r.stderr}"
 
 
@@ -64,6 +72,9 @@ def test_fixture_ddl_applies(newdb, tmp_path):
     f.write_text(ddl.render_full(ddl.build_objects(load(MINI))))
     url = newdb()
     apply(url, f)
-    tables = psql(url, "SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables "
-                       "WHERE schemaname = 'public'").stdout.strip()
+    tables = psql(
+        url,
+        "SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables "
+        "WHERE schemaname = 'public'",
+    ).stdout.strip()
     assert tables == "account,event,note"

@@ -1,7 +1,7 @@
 """Plumbline's conventions, per-table system_columns and the extra column types, on a temp copy of the mini fixture."""
-import pytest
 
 import ddl
+import pytest
 import validate
 from conftest import MINI
 from model import load
@@ -31,7 +31,14 @@ def _table(model_dir, extra: str, drop_prefix=False):
     p = model_dir / "domains/core/tables/account.yaml"
     text = p.read_text()
     if drop_prefix:
-        text = "\n".join(line for line in text.splitlines() if not line.startswith("public_id_prefix:")) + "\n"
+        text = (
+            "\n".join(
+                line
+                for line in text.splitlines()
+                if not line.startswith("public_id_prefix:")
+            )
+            + "\n"
+        )
     p.write_text(text + extra)
 
 
@@ -40,7 +47,11 @@ def test_system_columns_subset(workcopy):
     m = load(workcopy)
     assert validate.validate(m) == []
     acc = ddl.build_objects(m)["tables"]["account"]
-    assert [c for c in acc["columns"] if c in ("id", "public_id", "created_at", "updated_at")] == ["id", "created_at"]
+    assert [
+        c
+        for c in acc["columns"]
+        if c in ("id", "public_id", "created_at", "updated_at")
+    ] == ["id", "created_at"]
     assert not any("public_id" in n for n in acc["constraints"])
 
 
@@ -58,10 +69,16 @@ def test_prefix_only_with_public_id(workcopy):
 
 def _typed(model_dir):
     p = model_dir / "domains/core/tables/account.yaml"
-    p.write_text(p.read_text().replace("columns:\n", "columns:\n"
-        "  - {name: embedding, type: 'vector({embedding_dim})', description: Synthetic test vector.}\n"
-        "  - {name: digest, type: char(64), description: Synthetic hash.}\n"
-        "  - {name: score, type: double precision, description: Synthetic score.}\n", 1))
+    p.write_text(
+        p.read_text().replace(
+            "columns:\n",
+            "columns:\n"
+            "  - {name: embedding, type: 'vector({embedding_dim})', description: Synthetic test vector.}\n"
+            "  - {name: digest, type: char(64), description: Synthetic hash.}\n"
+            "  - {name: score, type: double precision, description: Synthetic score.}\n",
+            1,
+        )
+    )
     return load(model_dir)
 
 
