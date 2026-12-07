@@ -17,6 +17,8 @@ services:
       retries: 10
 
   app:
+    # PLUMBLINE_TAG pins a version, or names a local build (docs/run/upgrading.md)
+    image: ghcr.io/aaronprobha18/plumbline:${PLUMBLINE_TAG:-latest}
     build: .
     ports:
       - "8000:8000"
