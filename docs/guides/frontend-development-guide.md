@@ -42,6 +42,8 @@ src/
           ScopeChip.tsx   composer chip naming the scope; nothing for All documents
           ScopeNote.tsx   "Searched: <names>" under scoped answers; "Search all documents instead" on a scoped refusal or empty scope
           ChatPane.tsx runtime, welcome suggestions and Thread
+          starterQuestions.ts   GET /starter-questions for a scope; `[]` on any failure
+          useStarterQuestions.ts  fetch per scope while empty, bounded retry
           Citations.tsx
           AddedToUnanswered.tsx  "Added to Unanswered" link under a recorded refusal
           FirstRun.tsx first-run screen: upload link, "Try the sample documents" (trySamples)
@@ -192,16 +194,23 @@ network chunks:
 ```
 
 **2.6 Welcome suggestions are an `AuiConfig` scope** on the provider, not
-markup. They are generic so they fit any uploaded documents:
+markup. They are the starter questions the server stored for the chat's
+scope (`GET /starter-questions`, up to three), not fixed prompts:
 
 ```tsx
 // ✅ chat/ChatPane.tsx
     <AssistantRuntimeProvider runtime={runtime} config={config}>
 ```
 
-After **Try the sample documents** indexes the samples (`POST
-/documents/samples`, idempotent), `AppShell` passes `samples` to `ChatPane`,
-which puts one question about the sample returns policy first.
+`useStarterQuestions` fetches them while the thread is empty and on every scope
+change, ignores a response for a scope that is no longer current, and shows none
+when the list is empty or the request fails. Right after an upload the list is
+still empty while the job runs, so an empty chat with documents refetches at
+about 10, 30 and 60 seconds, then stops. They render as a labelled group
+("Questions from your documents", or from the scope's collection names), the
+question on its own line and its document's title on a muted second line; each
+row is a button named "Ask: <question> (from <document>)". A click sends it
+with the scope it was shown for.
 
 ## 3. Calling the API
 

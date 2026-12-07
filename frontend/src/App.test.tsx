@@ -15,11 +15,11 @@ describe('App accessible names', () => {
     expect(html).toMatch(/<button[^>]*aria-label="Send message"/)
   })
 
-  it('shows a welcome and suggested questions on an empty thread', () => {
+  it('shows a welcome on an empty thread, with no fixed prompts', () => {
     const html = renderToStaticMarkup(<ChatPane />)
 
     expect(html).toContain('Ask about your documents')
-    expect(html).toMatch(/<button[^>]*>(?:(?!<\/button>).)*Summarise(?:(?!<\/button>).)*<\/button>/)
+    expect(html).not.toContain('Summarise')
   })
 
   it('has no upload bar above the chat', () => {
@@ -27,11 +27,6 @@ describe('App accessible names', () => {
 
     expect(html).not.toContain('Upload a PDF or Word document')
     expect(html).not.toContain('type="file"')
-  })
-
-  it('offers the sample question only after the samples are indexed', () => {
-    expect(renderToStaticMarkup(<ChatPane />)).not.toContain('What is the returns policy?')
-    expect(renderToStaticMarkup(<ChatPane samples />)).toContain('the sample returns policy')
   })
 })
 

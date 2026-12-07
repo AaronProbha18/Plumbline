@@ -22,16 +22,19 @@ import {
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  ArrowUpRightIcon,
   CheckIcon,
   CopyIcon,
+  FileTextIcon,
   RefreshCwIcon,
   SquareIcon,
 } from "lucide-react";
-import type { FC } from "react";
+import { useContext, type FC } from "react";
 import { type Citation, type Scope } from "@/chat/adapter";
 import { AddedToUnanswered } from "@/chat/AddedToUnanswered";
 import { Citations } from "@/chat/Citations";
 import { ScopeChip } from "@/chat/ScopeChip";
+import { ScopeContext } from "@/chat/scopeContext";
 import { ScopeNote } from "@/chat/ScopeNote";
 import { FeedbackControls } from "@/feedback/FeedbackControls";
 
@@ -126,33 +129,58 @@ const ThreadWelcome: FC = () => {
   );
 };
 
+// Starter questions for the chat's scope, as a labelled group (design board "starter questions").
 const ThreadSuggestions: FC = () => {
+  const count = useAuiState((s) => s.suggestions.suggestions.length);
+  const scope = useContext(ScopeContext);
+  if (!count) return null;
+  const heading = scope?.length
+    ? `Questions from ${scope.map((c) => c.name).join(", ")}`
+    : "Questions from your documents";
   return (
-    <div className="aui-thread-welcome-suggestions flex w-full flex-col">
-      <ThreadPrimitive.Suggestions>
-        {() => <ThreadSuggestionItem />}
-      </ThreadPrimitive.Suggestions>
-    </div>
+    <section aria-labelledby="starter-questions" className="aui-thread-welcome-suggestions flex w-full flex-col gap-2.5">
+      <h2
+        id="starter-questions"
+        className="text-muted-foreground flex items-center gap-1.5 px-1 text-xs font-semibold tracking-wide"
+      >
+        <FileTextIcon aria-hidden className="size-3.5 shrink-0" />
+        {heading}
+      </h2>
+      <div className="border-border divide-border flex flex-col divide-y rounded-2xl border p-1">
+        <ThreadPrimitive.Suggestions>
+          {() => <ThreadSuggestionItem />}
+        </ThreadPrimitive.Suggestions>
+      </div>
+    </section>
   );
 };
 
 const ThreadSuggestionItem: FC = () => {
+  const question = useAuiState((s) => s.suggestion.title);
+  const source = useAuiState((s) => s.suggestion.label);
   return (
     <div className="aui-thread-welcome-suggestion-display fade-in slide-in-from-bottom-2 animate-in fill-mode-both duration-200">
       <SuggestionPrimitive.Trigger send asChild>
         <button
           type="button"
-          className="aui-thread-welcome-suggestion group hover:bg-foreground/[0.03] focus-visible:ring-ring flex w-full items-baseline gap-2.5 rounded-md px-2 py-2 text-start text-sm transition-colors outline-none focus-visible:ring-1 motion-reduce:transition-none"
+          aria-label={source ? `Ask: ${question} (from ${source})` : `Ask: ${question}`}
+          className="aui-thread-welcome-suggestion group hover:bg-muted focus-visible:ring-ring flex min-h-14 w-full items-start gap-3.5 rounded-xl px-4 py-3.5 text-start transition-colors outline-none focus-visible:ring-2 motion-reduce:transition-none"
         >
+          <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <SuggestionPrimitive.Title className="aui-thread-welcome-suggestion-text-1 text-foreground line-clamp-2 text-[15px] leading-snug font-medium" />
+            <span
+              title={source}
+              className="aui-thread-welcome-suggestion-text-2 text-muted-foreground flex min-w-0 items-center gap-1.5 text-[13px] empty:hidden"
+            >
+              <FileTextIcon aria-hidden className="size-3.5 shrink-0" />
+              <SuggestionPrimitive.Description className="truncate" />
+            </span>
+          </span>
           <span
             aria-hidden
-            className="text-muted-foreground/60 group-hover:text-foreground font-mono text-xs transition-colors motion-reduce:transition-none"
+            className="border-border text-muted-foreground group-hover:text-foreground mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors motion-reduce:transition-none"
           >
-            {">"}
-          </span>
-          <span className="min-w-0 flex-1 truncate">
-            <SuggestionPrimitive.Title className="aui-thread-welcome-suggestion-text-1 text-foreground" />{" "}
-            <SuggestionPrimitive.Description className="aui-thread-welcome-suggestion-text-2 text-muted-foreground empty:hidden" />
+            <ArrowUpRightIcon className="size-4" />
           </span>
         </button>
       </SuggestionPrimitive.Trigger>
