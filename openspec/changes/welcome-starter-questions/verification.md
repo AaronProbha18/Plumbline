@@ -17,6 +17,10 @@ The `new-chat.dom.test.tsx` timeout is the known load flake **#151** (same file,
 no starter-question code. The implementing agent's own full runs earlier passed 485/485
 and once showed the same failure. Not diagnosed here, by decision.
 
+After the review fixes (commit `a87fae8`: `?? []` on a body without `questions`, `onIndexed={documents.refresh}`, one new test), re-run: `npm run lint` clean, `npx tsc -b` exit 0, `npm test` **486/486 pass** (this run did not hit #151), `check_links.py` ok (391 files). So full runs on this branch: 2 failed on #151, 1 passed. #151 now has these runs as evidence (comment on #151).
+
+Guard proof (`shell/no-fixed-prompts.dom.test.tsx`): the first version asserted before the suggestions rendered, so it could not have caught a leftover prompt. It now waits for a real starter question to render first. With the old prompt "Summarise the main points of my documents." temporarily added to the suggestions in `ChatPane.tsx`, the test **fails** (`expected ... not to contain 'Summarise'`); reverted, it passes.
+
 Not run: backend checks (no backend change); drift check (no `db-change`, no Alembic
 revision); eval (not `answer-quality-change`).
 
@@ -45,7 +49,11 @@ not a merge gate, result to be added here.
 - `ChatPane` takes `hasDocuments` and runs the hook itself (1.2 passed a list first).
 - Pre-existing, not fixed here: `/collections` is absent from the dev proxy. Production is
   unaffected. Impact under `npm run dev` is unconfirmed (dev server not run); likely the
-  scope menu shows no collections. A separate bug is to be opened.
+  scope menu shows no collections. Checked: with `npx vite` and no backend, `GET /collections` returns `200 text/html` (Vite's index.html) and `POST /collections` returns 404, while `/documents` and `/starter-questions` return 502 (proxied). Filed as #163.
+
+## Look at it (REVIEW.md frontend)
+
+**Not done yet.** The welcome screen has not been viewed in a browser in light and dark. Ollama is not installed on this laptop, so the app cannot run with `qwen2.5:1.5b` here, and the screenshot script planned in #154 does not exist yet. Task 1.5 on the M1 remains the reference-model check.
 
 ## Verdict
 
