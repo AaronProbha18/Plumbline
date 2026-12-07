@@ -1,7 +1,7 @@
 # One image: built UI + API on port 8000 (design D10).
 # Model provider package: docker compose build --build-arg PROVIDER=ollama (default).
 
-FROM node:24-slim AS ui
+FROM --platform=$BUILDPLATFORM node:24-slim AS ui
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci

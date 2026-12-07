@@ -174,7 +174,7 @@ npm test
 
 # stack (from repo root)
 docker compose up -d db            # Postgres + pgvector for dev and tests
-docker compose up --build          # full app on :8000
+docker compose up --build          # full app on :8000, from YOUR code (plain `up` pulls the published image)
 sh scripts/smoke.sh                # health, one upload, one chat
 sh scripts/sync_labels.sh          # create/update GitHub labels from .github/labels.yml
 

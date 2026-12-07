@@ -7,12 +7,18 @@ To move to a newer version, from the folder you downloaded Plumbline into:
 
 ```bash
 git pull
-docker compose up --build
+docker compose pull
+docker compose up
 ```
 
-The second command rebuilds Plumbline, and each start updates the database
+The second command downloads the newest image, and each start updates the database
 to the shape the new version needs. Your documents, questions and answers
-stay in the database's Docker volume, which a rebuild doesn't touch.
+stay in the database's Docker volume, which a new image doesn't touch.
+
+To stay on one version, or to go back to an earlier one, set
+`PLUMBLINE_TAG` in your `.env` to that version (for example
+`PLUMBLINE_TAG=0.1.0`) and run `docker compose pull` and `docker compose up`.
+Without it, Plumbline follows `latest`.
 
 Two things to watch for:
 
@@ -21,6 +27,3 @@ Two things to watch for:
 - **A different embedding model.** The database is built for one embedding
   model's vector size. Changing the model needs a fresh database; see
   [Troubleshooting](troubleshooting.md).
-
-Upgrading will change once Plumbline is published as a ready-made image:
-you will pull that image instead. This page will be updated then.
