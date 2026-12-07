@@ -1,16 +1,25 @@
 site_name: Plumbline
 site_description: Retrieval-augmented generation over pluggable connectors.
-repo_url: https://github.com/AaronProbha18/Plumbline
-repo_name: AaronProbha18/Plumbline
-edit_uri: edit/main/docs/
+# No repo_url: Material would fetch repo facts (stars, version) from api.github.com
+# in every reader's browser. edit_uri is absolute for that reason.
+edit_uri: https://github.com/AaronProbha18/Plumbline/edit/main/docs/
 strict: true
 
 theme:
   name: material
+  custom_dir: docs/overrides
   logo: brand/plumbline-icon.svg
   favicon: brand/plumbline-icon-small.svg
+  font: false
   features:
     - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.indexes
+    - navigation.footer
+    - toc.follow
+    - search.highlight
+    - content.action.edit
+    - content.tabs.link
     - navigation.top
     - search.suggest
     - content.code.copy
@@ -35,23 +44,55 @@ exclude_docs: |
   brand/*
   !brand/plumbline-icon.svg
   !brand/plumbline-icon-small.svg
+  assets/diagrams/*.mmd
+  overrides/*
 
 extra_css:
   - stylesheets/extra.css
 
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/AaronProbha18/Plumbline
+      name: Plumbline on GitHub
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.keys
+  - attr_list
+  - md_in_html
+
 nav:
   - Home: index.md
-  - Guides:
-      - Backend: guides/backend-development-guide.md
-      - Frontend: guides/frontend-development-guide.md
-      - Connector: guides/connector-development-guide.md
-      - Pre-commit hooks: guides/pre-commit.md
-      - Docs site: guides/docs-site.md
-  - Architecture:
-      - Overview: architecture/overview.md
-  - Decisions:
-      - 0001 Connector contract: adr/0001-connector-contract.md
-      - 0002 Postgres and pgvector: adr/0002-postgres-pgvector-default-store.md
-      - 0003 Styled chat kit: adr/0003-styled-chat-kit.md
-      - 0004 YAML data model: adr/0004-yaml-data-model.md
-      - 0005 Backend feature packages: adr/0005-backend-feature-packages.md
+  - Get started:
+      - get-started/index.md
+      - Install: get-started/install.md
+  - Run it:
+      - run/index.md
+      - Configuration: run/configuration.md
+      - Model providers: run/model-providers.md
+      - Upgrading: run/upgrading.md
+      - Your data: run/your-data.md
+      - Privacy: run/privacy.md
+      - Troubleshooting: run/troubleshooting.md
+      - Showing eval results: run/eval-results.md
+  - Develop:
+      - develop/index.md
+      - Guides:
+          - Backend: guides/backend-development-guide.md
+          - Frontend: guides/frontend-development-guide.md
+          - Connector: guides/connector-development-guide.md
+          - Pre-commit hooks: guides/pre-commit.md
+          - Docs site: guides/docs-site.md
+      - Architecture:
+          - Overview: architecture/overview.md
+      - Decisions:
+          - 0001 Connector contract: adr/0001-connector-contract.md
+          - 0002 Postgres and pgvector: adr/0002-postgres-pgvector-default-store.md
+          - 0003 Styled chat kit: adr/0003-styled-chat-kit.md
+          - 0004 YAML data model: adr/0004-yaml-data-model.md
+          - 0005 Backend feature packages: adr/0005-backend-feature-packages.md

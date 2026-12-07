@@ -1,0 +1,11 @@
+{#- Material's template with the 404 text replaced. MkDocs always builds 404.html from the
+    theme template; a docs/404.md would become /404/ and no host would serve it for missing pages. -#}
+{% extends "main.html" %}
+{% block content %}
+  <h1>Page not found</h1>
+  <p>That page doesn't exist, or it has moved.</p>
+  <ul>
+    <li>Go to <a href="{{ nav.homepage.url | url }}">Home</a>.</li>
+    <li>Open <label for="__search" class="pl-link" role="button" tabindex="0">search</label>, or press <span class="keys"><kbd class="key-s">S</kbd></span>.</li>
+  </ul>
+{% endblock %}

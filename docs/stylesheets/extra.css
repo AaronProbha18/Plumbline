@@ -3,6 +3,37 @@
    Contrast: brass on paper is 2.06:1 (fails), so light-mode links use a darker
    brass (#8A5F00, 5.18:1). Brass on ink is 7.97:1. */
 
+/* IBM Plex Sans (SIL OFL 1.1, docs/assets/fonts/OFL.txt), latin subset,
+   self-hosted so pages request nothing from another host. Bold (700) maps to
+   the 600 face. Code stays in the system monospace. */
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/ibm-plex-sans-latin-400-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../assets/fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
+}
+
+:root {
+  --md-text-font: "IBM Plex Sans";
+}
+
 [data-md-color-scheme="default"] {
   --md-primary-fg-color: #15171c;
   --md-primary-bg-color: #f6f5f1;
@@ -14,6 +45,13 @@
   --md-default-fg-color--light: #3a3f48;
   --md-code-bg-color: #ebe9e1;
   --md-code-fg-color: #15171c;
+  /* Material's syntax colours are 4.1 to 4.2:1 on this code background; darkened to pass 4.5:1. */
+  --md-code-hl-number-color: #c02626;
+  --md-code-hl-special-color: #c4124e;
+  --md-code-hl-function-color: #973fa6;
+  --md-code-hl-constant-color: #634dd6;
+  --md-code-hl-keyword-color: #3662b6;
+  --md-code-hl-string-color: #1a7347;
 }
 
 [data-md-color-scheme="slate"] {
@@ -27,10 +65,60 @@
   --md-default-fg-color--light: #a7abb3;
   --md-code-bg-color: #1f2229;
   --md-code-fg-color: #f6f5f1;
+  --md-accent-bg-color: #15171c;
 }
 
 /* Brass underline marks the active top tab on the ink header. */
 .md-tabs__link--active,
 .md-tabs__link:hover {
   color: #d9a441;
+}
+
+/* Home hero. */
+.pl-hero {
+  padding: 1rem 0 0.5rem;
+}
+
+.pl-hero h1 {
+  margin-top: 0;
+}
+
+.pl-hero p:first-of-type {
+  font-size: 1.1rem;
+}
+
+/* Three cards across where there is room. */
+.md-typeset .grid.cards > ul {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+/* The ink primary colour would vanish on the ink page, so buttons use brass. */
+[data-md-color-scheme="slate"] .md-typeset .md-button {
+  color: #d9a441;
+}
+
+[data-md-color-scheme="slate"] .md-typeset .md-button--primary {
+  background-color: #d9a441;
+  border-color: #d9a441;
+  color: #15171c;
+}
+
+/* Committed Mermaid diagrams carry their own light background, so they read in both schemes. */
+.md-typeset .pl-diagram {
+  display: block;
+  width: 100%;
+  max-width: 28rem;
+  height: auto;
+  margin: 1rem auto;
+  border-radius: 0.2rem;
+}
+
+/* The 404 page's search link: a label that opens Material's search. */
+.md-typeset .pl-link {
+  color: var(--md-typeset-a-color);
+  cursor: pointer;
+}
+
+.md-typeset .pl-link:hover {
+  color: var(--md-accent-fg-color);
 }
