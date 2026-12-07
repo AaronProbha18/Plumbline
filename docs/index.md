@@ -1,10 +1,41 @@
+---
+hide:
+  - navigation
+  - toc
+---
+
+<div class="pl-hero" markdown>
+
 # Plumbline
 
-Plumbline answers questions about your own documents, and shows where each
-answer came from. If your documents don't contain the answer, it says so
-instead of guessing.
+Ask questions about your own documents and see where every answer comes from.
 
-**New here? [Install Plumbline](get-started/install.md).**
+[Install](get-started/install.md){ .md-button .md-button--primary }
+[How it works](#how-trust-works){ .md-button }
+
+</div>
+
+<div class="grid cards" markdown>
+
+- **Get started**
+
+    Install Plumbline and ask your first question.
+
+    [Install](get-started/install.md)
+
+- **Run it**
+
+    Settings, models, upgrades, backups and fixes.
+
+    [Run it](run/index.md)
+
+- **Develop**
+
+    Guides, architecture and decisions for people who change the code.
+
+    [Develop](develop/index.md)
+
+</div>
 
 ## Who it's for
 
