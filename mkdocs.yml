@@ -7,6 +7,7 @@ strict: true
 
 theme:
   name: material
+  custom_dir: docs/overrides
   logo: brand/plumbline-icon.svg
   favicon: brand/plumbline-icon-small.svg
   font: false
@@ -44,6 +45,7 @@ exclude_docs: |
   !brand/plumbline-icon.svg
   !brand/plumbline-icon-small.svg
   assets/diagrams/*.mmd
+  overrides/*
 
 extra_css:
   - stylesheets/extra.css

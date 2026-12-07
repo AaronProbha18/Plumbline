@@ -112,3 +112,13 @@
   margin: 1rem auto;
   border-radius: 0.2rem;
 }
+
+/* The 404 page's search link: a label that opens Material's search. */
+.md-typeset .pl-link {
+  color: var(--md-typeset-a-color);
+  cursor: pointer;
+}
+
+.md-typeset .pl-link:hover {
+  color: var(--md-accent-fg-color);
+}
