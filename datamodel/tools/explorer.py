@@ -65,7 +65,7 @@ def version() -> str:
         if v.returncode == 0 and v.stdout.strip():
             return v.stdout.strip()
     except (OSError, subprocess.SubprocessError):
-        return "no git"
+        pass
     return "no git"
 
 
