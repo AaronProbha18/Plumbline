@@ -59,7 +59,8 @@ def test_parse_error_422(client, caplog):
     assert r.status_code == 422
     assert r.json() == {"detail": "unreadable PDF"}
     _no_internals(r.text)
-    assert "Stream has ended unexpectedly" in caplog.text
+    exc = next(r.exc_info[1] for r in caplog.records if r.exc_info)
+    assert type(exc.__cause__).__module__.startswith(("pdfplumber", "pdfminer"))
 
 
 def test_corrupt_docx_422(client):
