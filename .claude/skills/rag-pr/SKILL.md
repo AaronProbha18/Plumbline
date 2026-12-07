@@ -30,7 +30,7 @@ closes it and says how each acceptance criterion was met.
      unticked with a note.
    - Title: `<type>: <issue title> (#<N>)` (`<type>` is feat, fix, chore, docs or refactor).
 3. **Show** the title and body to the user and wait for approval or edits.
-4. **Create or update** on approval:
+4. **Create or update** on approval. Push first and stop if it fails; edit the PR and move the board only after the push succeeds:
    `git push -u origin HEAD`. If triage already opened a draft PR from this
    branch, update it: `gh pr edit <PR> --title "<title>" --body-file
    <tmpfile> --add-label <labels>`. Otherwise
@@ -46,5 +46,7 @@ closes it and says how each acceptance criterion was met.
 
 - Draft PRs only. Never mark one ready, merge, or close the issue.
 - Never pushes or posts without approval in this session.
+- Stop at the first failed command. Chain with `&&` in bash or check `$LASTEXITCODE` in PowerShell; never pipe the push into `tail`, which hides its exit status. A rejected push never leads to a PR edit or a board move.
+- Rebase a branch only on a real conflict, and say so first. PRs are squash-merged, so being behind `main` does not matter, and a rebase forces a force-push.
 - No secrets, real personal data, internal URLs or org names in the title,
   body or commits.
