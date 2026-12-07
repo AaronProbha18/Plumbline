@@ -40,8 +40,12 @@ const questionCalls = () => fetchMock.mock.calls.filter((c: any) => c[0].startsW
 test('a starter question is the title, with its document title as the muted caption', async () => {
   const { container } = render(<ChatPane hasDocuments />)
 
-  await vi.waitFor(() => expect(shown(container)).toEqual(['>All docs question? Returns']))
+  await vi.waitFor(() => expect(shown(container)).toEqual(['All docs question?Returns']))
   expect(container.querySelector('.aui-thread-welcome-suggestion-text-2')?.className).toContain('text-muted-foreground')
+  // The design board: a labelled group, the document on its own line with the full title as tooltip, and a name that says where it came from.
+  expect(screen.getByRole('heading', { name: 'Questions from your documents' })).toBeTruthy()
+  expect(container.querySelector('.aui-thread-welcome-suggestion-text-2')?.getAttribute('title')).toBe('Returns')
+  expect(screen.getByRole('button', { name: 'Ask: All docs question? (from Returns)' })).toBeTruthy()
   for (const text of OLD_PROMPTS) expect(container.textContent).not.toContain(text)
 })
 
@@ -49,18 +53,26 @@ test('a collection scope shows only that collection\'s questions', async () => {
   const detail = { conversation_id: 'conv_A', title: 't', scope: A, turns: [] }
   const { container } = render(<ScopedChat title="t" documentCount={2} saved={detail} onConversation={() => {}} />)
 
-  await vi.waitFor(() => expect(shown(container)).toEqual(['>A question? Warranty']))
+  await vi.waitFor(() => expect(shown(container)).toEqual(['A question?Warranty']))
+})
+
+test('a collection scope names the collection in the group heading, and no heading shows without questions', async () => {
+  const { rerender } = render(<ChatPane hasDocuments scope={A} />)
+  expect(await screen.findByRole('heading', { name: 'Questions from A' })).toBeTruthy()
+
+  rerender(<ChatPane hasDocuments scope={[{ id: 'col_none', name: 'None' }]} />)
+  await vi.waitFor(() => expect(screen.queryByRole('heading', { name: /Questions from/ })).toBeNull())
 })
 
 test('switching scope on an empty chat replaces the questions, and switching back restores them', async () => {
   const { container, rerender } = render(<ChatPane hasDocuments scope={null} />)
-  await vi.waitFor(() => expect(shown(container)).toEqual(['>All docs question? Returns']))
+  await vi.waitFor(() => expect(shown(container)).toEqual(['All docs question?Returns']))
 
   rerender(<ChatPane hasDocuments scope={B} />)
-  await vi.waitFor(() => expect(shown(container)).toEqual(['>B question? Shipping']))
+  await vi.waitFor(() => expect(shown(container)).toEqual(['B question?Shipping']))
 
   rerender(<ChatPane hasDocuments scope={null} />)
-  await vi.waitFor(() => expect(shown(container)).toEqual(['>All docs question? Returns']))
+  await vi.waitFor(() => expect(shown(container)).toEqual(['All docs question?Returns']))
 })
 
 test('a click sends the question with the scope it was shown for', async () => {
