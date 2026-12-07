@@ -1,1 +1,26 @@
 # Giving feedback
+
+Under each answer are a thumbs-up and a thumbs-down. They appear once
+Plumbline has saved the answer; a chat that ended in an error has none.
+
+<!-- Screenshot slot (task 2.2): the feedback form open under an answer, light and dark. -->
+
+## Rate an answer
+
+- **Good answer** (thumbs-up) records it at once: "Feedback recorded".
+- **Bad answer** (thumbs-down) opens a short form:
+    - **What went wrong? (optional)**: Wrong, Incomplete, Wrong source,
+      Should have answered, or Other.
+    - **Comment (optional)**: up to 2000 characters.
+    - **Send** saves it; **Cancel** closes the form.
+
+If saving fails, you see "Couldn't save feedback. Try again."
+
+An answer holds one rating. Rating it again replaces the first one.
+
+## What happens to it
+
+Your ratings and comments stay in Plumbline's own database, on your
+machine (see [Your data](../run/your-data.md)). A thumbs-down also adds the
+question to [Unanswered questions](unanswered.md) as "Marked wrong", with
+your reason. A thumbs-up is only recorded.

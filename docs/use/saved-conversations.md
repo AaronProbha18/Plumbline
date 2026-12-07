@@ -1,1 +1,34 @@
 # Saved conversations
+
+Plumbline saves each chat after its first answer. You
+don't have to do anything.
+
+<!-- Screenshot slot (task 2.2): the sidebar chat list, light and dark. -->
+
+## Find a chat
+
+Saved chats are listed under **Chats** in the sidebar, newest first. The
+list appears once you have a saved chat. Choose one to open it: its
+questions and answers come back, and so do the collections it searched.
+Citations in a reopened chat show the document and place, but not the
+passage.
+
+Plumbline names a chat after its first question, shortened if it is long.
+
+## Continue or start another
+
+Ask in a reopened chat and the new answer is added to it. Choose
+**New chat** in the sidebar to start a fresh one.
+
+## Rename a chat
+
+Point at a chat in the list, or move to it with the keyboard, and choose the
+pencil. Type a name of up to 200 characters, then save with the tick or
+press ++enter++. ++escape++ cancels.
+
+## Delete a chat
+
+Choose the trash icon on the chat, then **Delete** to confirm. If it was open,
+Plumbline starts a new chat. The answers and ratings from the deleted chat
+stay, so questions they added to
+[Unanswered questions](unanswered.md) stay there.

@@ -2,7 +2,7 @@
 
 - [x] 1.1 `mkdocs.yml`: a *Use Plumbline* tab between Get started and Run it (`docs/use/index.md` plus the six pages below, as stubs with headings); Home's fourth card, *Use Plumbline*. Test: `mkdocs build --strict` and `python scripts/check_links.py` pass.
 - [x] 1.2 `docs/get-started/first-answer.md` (samples or an upload, ending with a cited answer; nothing sends the reader to the README or the repo) and `docs/get-started/choosing-a-model.md` ("tested on" the 16 GB M1 with `llama3.1:8b` and a CPU-only Windows laptop with `qwen2.5:1.5b` for development; RAM guidance only from those; says a wider benchmark is not available yet). Screenshot slots marked for task 2.2.
-- [ ] 1.3 The six *Use Plumbline* pages: Asking questions and reading citations (including refusals and the chat's scope), Documents and collections, Saved conversations, Unanswered questions (dismiss, re-check, re-check all), The quality page (the 0.80 bar, linking to *Showing eval results*), Giving feedback. Each as the feature works at this branch's base; starter questions only if #147 has merged. Screenshot slots marked for task 2.2.
+- [x] 1.3 The six *Use Plumbline* pages: Asking questions and reading citations (including refusals and the chat's scope), Documents and collections, Saved conversations, Unanswered questions (dismiss, re-check, re-check all), The quality page (the 0.80 bar, linking to *Showing eval results*), Giving feedback. Each as the feature works at this branch's base; starter questions only if #147 has merged. Screenshot slots marked for task 2.2.
 
 ## 2. Screenshots
 
