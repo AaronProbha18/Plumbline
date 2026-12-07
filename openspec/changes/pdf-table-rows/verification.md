@@ -1,6 +1,6 @@
 # Verification: pdf-table-rows
 
-Verified at `HEAD` `e67513c` on `feat/80-pdf-table-rows`, 2026-12-07. Commands below were run in this session on that commit. The evidence log after the verdict holds the per-task records (licences, baseline, red/green runs, the M1 run, the (cid:N) fix and the chain to the final code).
+Verified at `HEAD` `c21a1c8` on `feat/80-pdf-table-rows`, 2026-12-07 (the code is unchanged since `a9e158a`; later commits are docs and this change's own files). The commands below were run in this session, one after another (backend, frontend, docs), never at the same time. The evidence log after the verdict holds the per-task records (licences, baseline, red/green runs, the M1 run, the (cid:N) fix and the chain to the final code).
 
 ## Checks Run
 
@@ -9,11 +9,11 @@ Verified at `HEAD` `e67513c` on `feat/80-pdf-table-rows`, 2026-12-07. Commands b
 | `uv sync --locked --extra ollama` (backend/) | ok |
 | `uv run ruff check .` (backend/) | All checks passed |
 | `uv run ruff format --check .` (backend/) | 143 files already formatted |
-| `uv run python -m pytest -q -rs` (backend/, Postgres up) | **625 passed, 1 skipped** in 170 s. Skip: `tests/test_models.py:67`, needs the configured Ollama models (the running Ollama container has a different model) |
+| `uv run python -m pytest -q -rs` (backend/, Postgres up) | **625 passed, 1 skipped** in 248 s. Skip: `tests/test_models.py:67`, needs the configured Ollama models (the running Ollama container has a different model) |
 | `npm run lint` (frontend/) | exit 0 |
-| `npm run build` (frontend/) | built |
-| `npm test` (frontend/) | **First run: 3 failed, 461 passed (464)**, run while the backend suite was running at the same time; I did not capture which tests failed. Two re-runs on their own: 55 files, 464 passed. Treated as load-related flakiness, not as a pass of the first run. `git diff origin/main..HEAD -- frontend datamodel backend/migrations` is empty, so this change cannot affect those tests. |
-| `mkdocs build --strict` | built, no warnings |
+| `npm run build` (frontend/) | built, exit 0 |
+| `npm test` (frontend/) | **Not reliably green on this machine.** Runs on 2026-12-04 (while the backend suite ran at the same time): 3 failed / 461 passed, then two reruns alone 464 passed. Runs on 2026-12-07, backend suite finished first: 1 failed / 463 passed (`src/chat/new-chat.dom.test.tsx`, "Test timed out in 5000ms"), then 2 failed / 462 passed (`new-chat.dom.test.tsx` and `src/collections/collections.dom.test.tsx`, both jsdom tests). `new-chat.dom.test.tsx` run alone passes 3 of 3 (9 to 14 s each, mostly import time). Cause looks like the 5 s test timeout against slow jsdom start-up on this machine, not a logic failure. **Not a pass:** recorded as pending CI. `git diff origin/main..HEAD -- frontend datamodel backend/migrations` is empty, so this change cannot affect these tests. |
+| `mkdocs build --strict` | exit 0 (only the MkDocs 2 upgrade notice) |
 | `openspec validate pdf-table-rows` | valid |
 | `openspec validate --all` | 23 passed, 0 failed |
 | Drift check (`datamodel/`) | N/A: no `db-change`, no Alembic revision (empty diff above) |
@@ -26,10 +26,10 @@ Verified at `HEAD` `e67513c` on `feat/80-pdf-table-rows`, 2026-12-07. Commands b
 | --- | --- |
 | Table rows on one line | `test_table_row_cells_on_one_line` (5 rows; red on pypdf, green on pdfplumber) |
 | Pages and key facts: one section per page, locator `p. N` | `test_page_locators` |
-| Pages and key facts: every golden key fact on its supporting page (30/30) | **No committed test.** Checked twice by an ad-hoc script (30/30 after 3.2 and after 3.3, output in the evidence log). **GAP** |
+| Pages and key facts: every golden key fact on its supporting page (30/30) | `tests/test_golden.py::test_supporting_text_contains_key_fact[pdf]`: reads `golden.yaml` with `load_golden` and extracts text through the real `PdfConnector`. Shown to fail: with q21's `key_fact` temporarily changed to `S, M, XL` it failed with `AssertionError: q21: 'S, M, XL'`; the change was reverted (`git checkout`) and the test passes again. (An earlier draft of this file wrongly called this scenario uncovered; the ad-hoc script was redundant.) |
 | Corrupt files | `test_pdf_conformance` (conformance kit, `corrupt/`) |
 | Conformance | `test_pdf_conformance` |
-| PDF eval (q21 answered with a citation) | M1 run: **q21 not answered**; see Eval Results and Deviations |
+| PDF eval (q21 answered with a citation, or its row on one line and the negation recorded) | M1 run (`run1.summary.json`): q21 not answered; the row is on one line; recorded as the negation question. See Eval Results |
 | PDF text has no pdfplumber artefacts | `test_corpus_text_has_no_pdf_artefacts` (red with 9 hits, then green) |
 | q21 still fails with the row fixed | M1 run plus the extracted `Frame sizes S, M, L` row (and `test_table_row_cells_on_one_line`) |
 | DOCX not run | Not a test: no shared code touched (`git diff origin/main..HEAD` touches `pdf.py`, its tests, docs, openspec and the baseline only) |
@@ -51,15 +51,14 @@ The eval-plan pass rule allows the q21 outcome: the `Frame sizes S, M, L` row is
 
 ## Deviations
 
-- **Spec text vs outcome:** the requirement "PDF table question q21 is answered" and its scenario "PDF eval" say q21 SHALL be answered with a citation; the accepted result is the outcome rule ("q21 still fails with the row fixed"). The requirement wording should say that q21 is answered **or** the outcome rule applies.
-- **Five rows, not four:** the spec says "4/4 spike rows"; the tests use five rows defined in `design.md` (the spike fixtures were never committed).
 - **`pypdf` moved to the dev group, not removed:** the blank-page test fixture still imports it.
 - **Regex edge case:** a literal `(cid:N)` in a document is removed (accepted, `design.md`).
-- **Eval ran before 3.3:** see the chain in the evidence log.
+- **Eval ran before 3.3:** the evidence chain from `aee7337` to `HEAD` is in the evidence log (the 9-line text diff); the final code was not evaluated end to end.
+- **Spec wording:** the q21 requirement and the "five rows" wording were corrected in `c21a1c8` so the spec matches `eval-plan.md` and the tests; nothing remains to record as a mismatch.
 
 ## Verdict
 
-**FAIL.** One spec scenario has no committed test: "every golden key fact is still on its supporting page (30/30)" was checked only by an ad-hoc script. Fix, through plan then execute (task 3.4): a committed test over `evals/connectors/pdf/golden.yaml` that asserts each answerable question's key fact is on its first supporting page. Also reword the requirement for q21 as above (planning artefact, via `/opsx:update`). Every command above passed except the frontend test run that failed once under load (re-runs passed); no eval metric breaks the pass rule.
+**PASS for this change, with one open item.** Every check relevant to the change passed (backend lint, format and 625 tests; docs build; spec validation; every spec scenario has a test or a recorded eval result), and no eval metric breaks the pass rule. Open: the frontend test suite is intermittently red on this machine from 5 s jsdom timeouts, in files this change does not touch; it is recorded as **pending CI**, not as passed.
 
 ## Evidence log (per task)
 
