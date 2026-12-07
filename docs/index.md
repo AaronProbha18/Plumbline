@@ -23,6 +23,12 @@ Ask questions about your own documents and see where every answer comes from.
 
     [Install](get-started/install.md)
 
+- **Use Plumbline**
+
+    Ask questions, read citations and manage your documents.
+
+    [Use Plumbline](use/index.md)
+
 - **Run it**
 
     Settings, models, upgrades, backups and fixes.
@@ -36,6 +42,9 @@ Ask questions about your own documents and see where every answer comes from.
     [Develop](develop/index.md)
 
 </div>
+
+![A cited answer in Plumbline's chat, with the source under the answer.](assets/screens/answer-light.png#only-light){ .pl-screen }
+![A cited answer in Plumbline's chat, with the source under the answer.](assets/screens/answer-dark.png#only-dark){ .pl-screen }
 
 ## Who it's for
 
