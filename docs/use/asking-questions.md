@@ -35,8 +35,8 @@ a red error box, see [Troubleshooting](../run/troubleshooting.md).
 ![A cited answer in Plumbline's chat. Under the answer is the source, the returns policy, and the copy, regenerate, thumbs-up and thumbs-down buttons. The sidebar lists saved chats.](../assets/screens/answer-light.png#only-light){ .pl-screen }
 ![A cited answer in Plumbline's chat. Under the answer is the source, the returns policy, and the copy, regenerate, thumbs-up and thumbs-down buttons. The sidebar lists saved chats.](../assets/screens/answer-dark.png#only-dark){ .pl-screen }
 
-Under each answer, **Copy** copies the answer. The icon shows a tick for a
-moment after you choose it.
+Under each answer, **Copy** copies the answer. The icon changes to a tick once
+it has copied.
 
 ## Read the citations
 
@@ -55,8 +55,7 @@ a heading for a Word file.
 
 If the passages it found don't support an answer, Plumbline says so
 instead of guessing: "I can't answer that from the indexed documents." A
-refusal is not a failure of the chat. It tells you the documents don't
-cover the question.
+refusal means the documents don't cover the question.
 
 When you searched all documents, a refusal also gets an **Added to
 Unanswered** link. Follow it to see the question in
@@ -84,8 +83,8 @@ If a question can't be answered from the collections you chose, Plumbline
 says "I can't answer that from" and the names of those collections. Under
 it, **Search all documents instead** asks the same question again across
 everything, once. The chat's own choice stays as it was. A refusal inside
-a collection isn't added to Unanswered, because the answer may be in a
-document outside it.
+a collection isn't added to Unanswered, because it says nothing about
+which documents are missing.
 
 If the collections you chose hold no documents, the chat says "The
 selected collections have no documents." with the same button.

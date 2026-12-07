@@ -4,12 +4,12 @@ Plumbline writes its answers with a chat model that runs on your own
 machine through Ollama. The model you pick decides how fast answers come
 and how good they are. This page says what has been tried.
 
-## What has been tested
+## What has been tried
 
 | Machine | Chat model | Used for |
 | --- | --- | --- |
 | Apple M1 with 16 GB of memory, Ollama running natively | `llama3.1:8b` | The [Install](install.md) steps |
-| Windows laptop, CPU only (no graphics card used) | `qwen2.5:1.5b` | Development |
+| Windows laptop with 16 GB of memory and an Intel i5 processor, CPU only (no graphics card used) | `qwen2.5:1.5b` | Used for development; not evaluated |
 
 That is the whole list. Plumbline has not been measured on other machines
 or other models, and this page gives no memory guidance beyond these two
@@ -18,8 +18,6 @@ when it is.
 
 ## What to expect
 
-- A bigger model usually answers better and needs more memory. A smaller
-  one, like `qwen2.5:1.5b`, runs on a laptop without a graphics card.
 - Plumbline's quality results describe the models they were measured with.
   If you use a different chat model, the [quality page](../use/quality.md)
   marks its result as not current.

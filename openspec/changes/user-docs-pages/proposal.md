@@ -20,8 +20,8 @@ Documentation, images and a local script. No application code, API, persistence,
 
 ## Impact
 
-- `mkdocs.yml` (Use Plumbline tab), `docs/index.md`, `docs/get-started/{first-answer,choosing-a-model}.md`, `docs/use/*.md`, `docs/assets/screens/*.png`
-- `scripts/capture_screenshots.py`, `docs/guides/docs-site.md`
+- `mkdocs.yml` (Use Plumbline tab), `docs/index.md`, `docs/get-started/{index,first-answer,choosing-a-model}.md`, `docs/use/*.md`, `docs/assets/screens/*.png`
+- `scripts/capture_screenshots.py`, `scripts/check_contrast.py`, `docs/guides/docs-site.md`, `docs/stylesheets/extra.css`
 
 ## Open Questions
 

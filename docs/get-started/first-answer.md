@@ -43,13 +43,11 @@ after you add documents.
 ![An empty chat with the question box and three suggested questions, each naming the document it came from.](../assets/screens/chat-light.png#only-light){ .pl-screen }
 ![An empty chat with the question box and three suggested questions, each naming the document it came from.](../assets/screens/chat-dark.png#only-dark){ .pl-screen }
 
- With the samples, try:
+With the samples, try:
 
 > What is the general return window?
 
-Plumbline builds the whole answer, with its citations, before it shows
-anything, so the answer appears all at once. On a slow machine that can
-take a while.
+The answer appears all at once. On a slow machine that can take a while.
 
 With the samples, the returns policy says most items can be returned
 within 14 days of delivery, so the answer should say the same.
@@ -72,9 +70,8 @@ If the answer says something the passage doesn't, trust the passage and
 When the documents don't hold the answer, Plumbline says "I can't answer
 that from the indexed documents." instead of guessing. Try a question the
 documents don't cover. The samples don't name a company CEO, so "What is the
-name of the company's CEO?" should show this. It comes from the question
-set Plumbline is tested with, where it was refused correctly every time
-it was run, which is why it is the example here.
+name of the company's CEO?" should show this. It's an unanswerable question
+from our test set; in our evaluation runs, Plumbline refused it.
 
 ## Next
 
