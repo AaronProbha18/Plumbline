@@ -38,7 +38,8 @@ cp .env.example .env
 ```
 
 The file already names the two models above and tells Plumbline how to
-reach Ollama, so you don't need to edit it.
+reach Ollama, so you don't need to edit it. Every setting is described in
+[Configuration](../run/configuration.md).
 
 ## 4. Start Plumbline
 
