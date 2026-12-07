@@ -1,6 +1,6 @@
 ## Checks Run
 
-Run on `feat/154-user-docs-pages` at `8f6e513`, rebased on `origin/main` (includes #147 and #156).
+Run on `feat/154-user-docs-pages` at the final fix commit `72813d9` (contrast and links re-run on it after archiving), rebased on `origin/main` (includes #147 and #156).
 
 - `mkdocs build --strict` -> built, no warnings or errors.
 - `python scripts/check_links.py` -> `links ok (421 files)`.
