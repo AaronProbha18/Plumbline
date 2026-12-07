@@ -12,13 +12,16 @@ You need:
 - [Docker](https://docs.docker.com/get-docker/) with Docker Compose.
 - [Ollama](https://ollama.com), installed and running. It runs the language
   models on your own machine, so your documents stay there.
-- Git, to download Plumbline.
+- Git, to download Plumbline's settings and start file.
 
 !!! tip "On a Mac"
 
     Run Ollama itself, not inside Docker: it can then use the GPU.
 
 ## 1. Download Plumbline
+
+This downloads the start file and the example settings. The Plumbline
+program itself arrives in step 4 as a ready-made image.
 
 ```bash
 git clone https://github.com/AaronProbha18/Plumbline.git
@@ -65,10 +68,11 @@ reach Ollama, so you don't need to edit it. Every setting is described in
 ## 4. Start Plumbline
 
 ```bash
-docker compose up --build
+docker compose up
 ```
 
-The first start builds Plumbline and sets up its database. Leave this
+The first start downloads the Plumbline image
+(`ghcr.io/aaronprobha18/plumbline`) and sets up its database. Leave this
 terminal open; Plumbline runs until you stop it with ++ctrl+c++.
 
 ## 5. Ask a question
@@ -89,10 +93,5 @@ If something doesn't work, see [Troubleshooting](../run/troubleshooting.md).
 
 ## What changes later
 
-These steps are today's. Two planned changes will shorten them:
-
-- Plumbline will be published as a ready-made image, so step 1 (download)
-  and the build in step 4 go away.
-- A one-command install will replace steps 1 to 4.
-
-This page will be updated when either arrives.
+These steps are today's. A planned one-command install will replace steps
+1 to 4. This page will be updated when it arrives.
