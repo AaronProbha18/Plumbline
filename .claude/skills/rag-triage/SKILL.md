@@ -75,7 +75,8 @@ it back to the issue. Never edit code.
      `<feat|fix|chore|refactor>/<N>-<slug>` (type from the `type:*` label, as in
      `rag-quick`; `type:refactor` uses prefix `refactor/` and commit type
      `refactor:`; it is not a chore), with message
-     `docs(openspec): plan #<N> <title>`. Never
+     `docs(openspec): plan <title> (#<N>)`, dropping any form prefix such as
+     `[feature]` from `<title>`. Never
      a separate `triage/` branch: triage, plan, execute, verify, review and
      archive all happen on this branch, in one PR.
    - Push it and open a **draft** PR from it that `Closes #<N>`, titled

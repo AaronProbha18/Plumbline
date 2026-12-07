@@ -5,6 +5,11 @@ chunk, embed and cite. PDF and DOCX ship built in; anything else (Markdown,
 HTML, EPUB, …) can be a separate Python package that you install next to
 Plumbline. Core never needs to change.
 
+The built-in PDF connector reads pages with pdfplumber, which keeps each table
+row's cells on one line of the page text for the layouts tested in
+`backend/tests/test_pdf_connector.py`. A connector for another format should
+keep a table row together too, where its parser allows.
+
 This guide covers **file connectors**: they parse uploaded bytes. Query
 connectors for live sources such as SQL databases are planned, under a later
 contract version.
