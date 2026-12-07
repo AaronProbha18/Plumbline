@@ -45,6 +45,13 @@
   --md-default-fg-color--light: #3a3f48;
   --md-code-bg-color: #ebe9e1;
   --md-code-fg-color: #15171c;
+  /* Material's syntax colours are 4.1 to 4.2:1 on this code background; darkened to pass 4.5:1. */
+  --md-code-hl-number-color: #c02626;
+  --md-code-hl-special-color: #c4124e;
+  --md-code-hl-function-color: #973fa6;
+  --md-code-hl-constant-color: #634dd6;
+  --md-code-hl-keyword-color: #3662b6;
+  --md-code-hl-string-color: #1a7347;
 }
 
 [data-md-color-scheme="slate"] {
