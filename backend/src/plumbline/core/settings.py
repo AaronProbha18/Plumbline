@@ -21,9 +21,15 @@ class InvalidSettingError(ValueError):
     """An environment variable has an unusable value; the message never includes it."""
 
 
+def _get[T](environ: Mapping[str, str], name: str, default: T) -> str | T:
+    """A value that is empty after strip() counts as unset."""
+    value = environ.get(name, "")
+    return value if value.strip() else default
+
+
 def _pool_size(environ: Mapping[str, str], name: str, default: int) -> int:
     try:
-        size = int(environ.get(name, default))
+        size = int(_get(environ, name, default))
     except ValueError:
         raise InvalidSettingError(f"{name} must be an integer") from None
     if size < 1:
@@ -47,7 +53,7 @@ class Settings:
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] = os.environ) -> "Settings":
-        raw = environ.get("PLUMBLINE_ABSTAIN_THRESHOLD", DEFAULT_ABSTAIN_THRESHOLD)
+        raw = _get(environ, "PLUMBLINE_ABSTAIN_THRESHOLD", DEFAULT_ABSTAIN_THRESHOLD)
         try:
             threshold = float(raw)
         except ValueError:
@@ -60,27 +66,25 @@ class Settings:
             raise InvalidSettingError(
                 "PLUMBLINE_DB_POOL_MIN must not exceed PLUMBLINE_DB_POOL_MAX"
             )
+        eval_summary = _get(
+            environ,
+            "PLUMBLINE_EVAL_SUMMARY",
+            _ROOT / "evals/reports/latest.summary.json",
+        )
+        samples_dir = _get(
+            environ, "PLUMBLINE_SAMPLES_DIR", _ROOT / "evals/connectors/pdf/corpus"
+        )
+        ui_dir = _get(environ, "PLUMBLINE_UI_DIR", None)
         return cls(
-            database_url=environ.get("DATABASE_URL", DEFAULT_DATABASE_URL),
-            llm=environ.get("PLUMBLINE_LLM") or None,
-            embeddings=environ.get("PLUMBLINE_EMBEDDINGS") or None,
-            judge_llm=environ.get("PLUMBLINE_JUDGE_LLM") or None,
-            model_base_url=environ.get("PLUMBLINE_MODEL_BASE_URL") or None,
+            database_url=_get(environ, "DATABASE_URL", DEFAULT_DATABASE_URL),
+            llm=_get(environ, "PLUMBLINE_LLM", None),
+            embeddings=_get(environ, "PLUMBLINE_EMBEDDINGS", None),
+            judge_llm=_get(environ, "PLUMBLINE_JUDGE_LLM", None),
+            model_base_url=_get(environ, "PLUMBLINE_MODEL_BASE_URL", None),
             abstain_threshold=threshold,
-            eval_summary=Path(
-                environ.get(
-                    "PLUMBLINE_EVAL_SUMMARY",
-                    _ROOT / "evals/reports/latest.summary.json",
-                )
-            ),
-            samples_dir=Path(
-                environ.get(
-                    "PLUMBLINE_SAMPLES_DIR", _ROOT / "evals/connectors/pdf/corpus"
-                )
-            ),
-            ui_dir=Path(environ["PLUMBLINE_UI_DIR"])
-            if environ.get("PLUMBLINE_UI_DIR")
-            else None,
+            eval_summary=Path(eval_summary),
+            samples_dir=Path(samples_dir),
+            ui_dir=Path(ui_dir) if ui_dir else None,
             db_pool_min=pool_min,
             db_pool_max=pool_max,
         )
