@@ -1,5 +1,68 @@
 # Verification: pdf-table-rows
 
+Verified at `HEAD` `e67513c` on `feat/80-pdf-table-rows`, 2026-12-07. Commands below were run in this session on that commit. The evidence log after the verdict holds the per-task records (licences, baseline, red/green runs, the M1 run, the (cid:N) fix and the chain to the final code).
+
+## Checks Run
+
+| Command | Result |
+| --- | --- |
+| `uv sync --locked --extra ollama` (backend/) | ok |
+| `uv run ruff check .` (backend/) | All checks passed |
+| `uv run ruff format --check .` (backend/) | 143 files already formatted |
+| `uv run python -m pytest -q -rs` (backend/, Postgres up) | **625 passed, 1 skipped** in 170 s. Skip: `tests/test_models.py:67`, needs the configured Ollama models (the running Ollama container has a different model) |
+| `npm run lint` (frontend/) | exit 0 |
+| `npm run build` (frontend/) | built |
+| `npm test` (frontend/) | **First run: 3 failed, 461 passed (464)**, run while the backend suite was running at the same time; I did not capture which tests failed. Two re-runs on their own: 55 files, 464 passed. Treated as load-related flakiness, not as a pass of the first run. `git diff origin/main..HEAD -- frontend datamodel backend/migrations` is empty, so this change cannot affect those tests. |
+| `mkdocs build --strict` | built, no warnings |
+| `openspec validate pdf-table-rows` | valid |
+| `openspec validate --all` | 23 passed, 0 failed |
+| Drift check (`datamodel/`) | N/A: no `db-change`, no Alembic revision (empty diff above) |
+| `sh scripts/smoke.sh` | not run (not required for a connector-internal change; stack not built) |
+| `uv run plumbline-eval --connectors pdf` | run on the M1 before 3.3, see Eval Results; not re-run on `HEAD` by design |
+
+## Scenario Coverage
+
+| Spec scenario | Test |
+| --- | --- |
+| Table rows on one line | `test_table_row_cells_on_one_line` (5 rows; red on pypdf, green on pdfplumber) |
+| Pages and key facts: one section per page, locator `p. N` | `test_page_locators` |
+| Pages and key facts: every golden key fact on its supporting page (30/30) | **No committed test.** Checked twice by an ad-hoc script (30/30 after 3.2 and after 3.3, output in the evidence log). **GAP** |
+| Corrupt files | `test_pdf_conformance` (conformance kit, `corrupt/`) |
+| Conformance | `test_pdf_conformance` |
+| PDF eval (q21 answered with a citation) | M1 run: **q21 not answered**; see Eval Results and Deviations |
+| PDF text has no pdfplumber artefacts | `test_corpus_text_has_no_pdf_artefacts` (red with 9 hits, then green) |
+| q21 still fails with the row fixed | M1 run plus the extracted `Frame sizes S, M, L` row (and `test_table_row_cells_on_one_line`) |
+| DOCX not run | Not a test: no shared code touched (`git diff origin/main..HEAD` touches `pdf.py`, its tests, docs, openspec and the baseline only) |
+
+## Eval Results
+
+One PDF run on the M1 (`evals/baselines/pdf-table-rows/run1.summary.json`, commit `aee7337`, `qwen2.5:7b`, threshold 0.3, top_k 5, judge validation passed, PASS).
+
+| Metric (PDF) | #26 run 1 / run 2 | this run | rule |
+| --- | --- | --- | --- |
+| q21 | abstains / abstains | abstains, source at rank 1 | outcome rule applies (below) |
+| correctness | 0.967 / 0.967 | 0.967 | no drop: met |
+| faithfulness | 0.931 / 0.897 | 0.931 | not under 0.880: met |
+| abstention | 1.0 / 1.0 | 1.0 | not under 0.966: met |
+| hit-rate | 1.0 / 1.0 | 1.0 | met |
+| other PDF questions flipping pass/fail | none | none | met (compared against #26's failure table, correctness only) |
+
+The eval-plan pass rule allows the q21 outcome: the `Frame sizes S, M, L` row is on one line in the extracted text, so the parsing fix is correct and the remaining failure is the negation question. The final code (`HEAD`) was not evaluated end to end; the chain `aee7337` to `HEAD` is the 9-line text diff (evidence log, last section). Faithfulness could not be compared question by question (#26's committed files have none): follow-up #150.
+
+## Deviations
+
+- **Spec text vs outcome:** the requirement "PDF table question q21 is answered" and its scenario "PDF eval" say q21 SHALL be answered with a citation; the accepted result is the outcome rule ("q21 still fails with the row fixed"). The requirement wording should say that q21 is answered **or** the outcome rule applies.
+- **Five rows, not four:** the spec says "4/4 spike rows"; the tests use five rows defined in `design.md` (the spike fixtures were never committed).
+- **`pypdf` moved to the dev group, not removed:** the blank-page test fixture still imports it.
+- **Regex edge case:** a literal `(cid:N)` in a document is removed (accepted, `design.md`).
+- **Eval ran before 3.3:** see the chain in the evidence log.
+
+## Verdict
+
+**FAIL.** One spec scenario has no committed test: "every golden key fact is still on its supporting page (30/30)" was checked only by an ad-hoc script. Fix, through plan then execute (task 3.4): a committed test over `evals/connectors/pdf/golden.yaml` that asserts each answerable question's key fact is on its first supporting page. Also reword the requirement for q21 as above (planning artefact, via `/opsx:update`). Every command above passed except the frontend test run that failed once under load (re-runs passed); no eval metric breaks the pass rule.
+
+## Evidence log (per task)
+
 ## 1.1 Licenses
 
 Dependency set from `uv pip compile pdfplumber --python-version 3.13` for `x86_64-manylinux_2_28` and `aarch64-manylinux_2_28` (the Docker image platforms). Both resolve to the same 8 packages. Metadata and license files were read from the Linux wheels for both platforms (`pip download --only-binary`), not from a Windows install. `charset-normalizer` is already in `backend/uv.lock`; the other 7 are new.
