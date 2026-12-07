@@ -4,8 +4,8 @@ Choose **Connectors and quality** in the sidebar to see how well Plumbline
 answers. The page calls each kind of file Plumbline can read a
 *connector*: PDF and Word are the ones that come with it.
 
-![The Connectors and quality page with a card for Word and one for PDF. Both say Not measured, because no evaluation result has been loaded.](../assets/screens/connectors-light.png#only-light){ .pl-screen }
-![The Connectors and quality page with a card for Word and one for PDF. Both say Not measured, because no evaluation result has been loaded.](../assets/screens/connectors-dark.png#only-dark){ .pl-screen }
+![The Connectors and quality page with a card for Word and one for PDF. Both pass, with a score for correctness, faithfulness and abstention, and the date of the last check.](../assets/screens/connectors-light.png#only-light){ .pl-screen }
+![The Connectors and quality page with a card for Word and one for PDF. Both pass, with a score for correctness, faithfulness and abstention, and the date of the last check.](../assets/screens/connectors-dark.png#only-dark){ .pl-screen }
 
 ## The 0.80 bar
 
