@@ -40,4 +40,5 @@ Existing baselines under `evals/baselines/` are untouched.
 
 - The proposal's test wording was changed to match the code: the four-key assertion lives in the new `test_summary_lists_per_question_flags_in_golden_order`, not in `test_summary_is_small_and_shareable`.
 - The absolute-path `report` assertion extends the existing test; `_run` already passes an absolute `tmp_path`, so no separate run was added.
-- Issue #150's "Decisions" section still says `test_summary_is_small_and_shareable` asserts the four keys. Not edited.
+- Issue #150's "Decisions" section was edited to the same wording.
+- After the review, the new test's row checks were folded into one expected-list comparison. Re-run: `tests/test_runner.py` 13 passed, ruff check and format clean, and the `correct` mutation still fails the test.
