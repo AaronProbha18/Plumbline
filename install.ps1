@@ -130,7 +130,8 @@ function Install-Plumbline([string[]] $Arguments) {
     else {
         if (-not $ollama) {
             if ($dry) { Assert-Docker }
-            if (Test-Command { docker run --rm --add-host host.docker.internal:host-gateway curlimages/curl:latest -fsS -m 5 "$hostUrl/api/tags" }) {
+            $curlImage = ((Get-Content (Join-Path $src 'compose.install.yml')) | Where-Object { $_ -match '^\s*image: curlimages/curl' } | Select-Object -First 1) -replace '^\s*image: (\S+).*', '$1'
+            if (Test-Command { docker run --rm --add-host host.docker.internal:host-gateway $curlImage -fsS -m 5 "$hostUrl/api/tags" }) {
                 $ollama = 'host'; $ollamaWhy = 'reachable from a container'
             }
             else {

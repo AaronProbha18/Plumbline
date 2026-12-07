@@ -136,7 +136,8 @@ if [ -f "$CONF/.env" ]; then
 else
   if [ -z "$OLLAMA" ]; then
     [ "$DRY" = 1 ] && need_docker
-    if docker run --rm --add-host host.docker.internal:host-gateway curlimages/curl:latest \
+    CURL_IMAGE=$(sed -n 's/^ *image: \(curlimages\/curl[^ ]*\).*/\1/p' "$SRC/compose.install.yml")
+    if docker run --rm --add-host host.docker.internal:host-gateway "$CURL_IMAGE" \
       -fsS -m 5 "$HOST_URL/api/tags" >/dev/null 2>&1; then
       OLLAMA=host OLLAMA_WHY="reachable from a container"
     elif curl -fsS -m 5 http://localhost:11434/api/tags >/dev/null 2>&1; then
