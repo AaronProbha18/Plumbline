@@ -1,0 +1,20 @@
+## Context
+
+Users today clone the repo, copy `.env.example`, pull models by hand and build from source. #134 publishes `ghcr.io/aaronprobha18/plumbline`. Tag `v0.1.0` exists but no GitHub Release does.
+
+## Decisions
+
+1. **A script, not `docker compose -f oci://…` alone.** OCI compose can't detect a GPU, pick models or generate a password, and needs Compose 2.34+.
+2. **Model choice: GPU and RAM.** RAM alone sends the 16 GB CPU-only Windows laptop to `llama3.1:8b`, which is too slow there. Rule: usable GPU and ≥16 GB → `llama3.1:8b`, else `qwen2.5:1.5b`. "Usable GPU" means Apple Silicon with native Ollama, or `nvidia-smi` succeeds (Linux/Windows). The thresholds live in `install-defaults.json`; the benchmark (task 5.1) confirms them on the two reference machines.
+3. **Host Ollama is probed from a container.** On Linux, host Ollama listens on 127.0.0.1 by default, so a host-side check can pass while the app can't connect. The script runs a throwaway container that calls `http://host.docker.internal:11434/api/tags` with `host-gateway`. If that fails on Linux/Windows, it uses the bundled service and prints one line explaining why. On macOS it stops with a fix (`OLLAMA_HOST`).
+4. **Start order.** `ollama` (profile `bundled`, healthcheck `ollama list`) → `models` (`depends_on: service_healthy`; pulls via the provider's `/api/pull`) → `app` (`depends_on: models: service_completed_successfully`, `db: service_healthy`). For host Ollama, `models` points at `host.docker.internal`.
+5. **Model ids in today's format** (`ollama:llama3.1:8b`). #112 must already handle hand-written `.env` files with the old form, so the installer adds no new problem. Its ids sit only in `install-defaults.json`.
+6. **One defaults file for two scripts.** Both read `install-defaults.json`; a CI job compares the two `--dry-run` outputs for a matrix of inputs (GPU yes/no, RAM 8/16/32, host Ollama yes/no, OS). Detection is overridable by flags so the matrix needs no real hardware.
+7. **Versioned delivery.** The release attaches the four files. `releases/latest/download/` excludes drafts and prereleases and returns 404 until a release exists, so the docs publish the URL only after the first real release with the assets. **Unverified:** that 404 behaviour; task 1.1 confirms it.
+8. **Least privilege and checksums.** Creating a release needs `contents: write`; only the release job gets it, and the image job keeps `packages: write`. The release attaches `SHA256SUMS` so careful users can download, check, then run.
+9. **Config is written once.** A re-run never touches `~/.plumbline/.env`; it runs `docker compose pull` and `up -d`. The image migrates on start.
+
+## Risks / Trade-offs
+
+- macOS and Windows are checked by hand only; Linux is end-to-end in CI.
+- Piping a script into a shell: the script is short, published in the repo, and offers `--dry-run`.
