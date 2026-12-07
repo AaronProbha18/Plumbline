@@ -1,0 +1,75 @@
+# Your first answer
+
+By the end of this page you have asked Plumbline a question about a
+document and opened the source of its answer. It assumes Plumbline is
+running: if not, start with [Install](install.md).
+
+## 1. Open Plumbline
+
+Go to <http://localhost:8000>. With no documents yet, you see a welcome
+screen with two buttons, **Upload documents** and **Try the sample
+documents**.
+
+<!-- Screenshot slot (task 2.2): the welcome screen, light and dark. -->
+
+## 2. Add documents
+
+Pick one:
+
+=== "Try the samples"
+
+    Choose **Try the sample documents**. Plumbline adds four short PDFs
+    from a fictional outdoor-gear shop: a returns policy, an e-bike owner
+    manual, an employee handbook and meeting notes. They are made-up
+    text, so nothing about you or your work is in them.
+
+=== "Upload your own"
+
+    Choose **Upload documents**. On the Documents page, choose **Browse
+    files** (or **Upload**) and pick a PDF or Word (DOCX) file. When it is
+    ready, Plumbline shows "Indexed" with the title and the number of
+    sections it found. If you add the same file again, it says the file
+    is already indexed. Then choose **New chat** in the sidebar to go
+    back to the chat.
+
+    Plumbline reads PDF and Word files only. It answers only from
+    documents it has indexed.
+
+## 3. Ask a question
+
+Type a question in your own words and send it. With the samples, try:
+
+> What is the general return window?
+
+Plumbline builds the whole answer, with its citations, before it shows
+anything, so the answer appears all at once. On a slow machine that can
+take a while.
+
+With the samples, the returns policy says most items can be returned
+within 14 days of delivery, so the answer should say the same.
+
+<!-- Screenshot slot (task 2.2): a cited answer, light and dark. -->
+
+## 4. Open a source
+
+Under the answer is a numbered list of sources. Each line gives the document
+title and where in it the passage sits: a page number for a PDF, a
+heading for a Word file. Choose a line to open the passage Plumbline
+used, and read it next to the answer.
+
+If the answer says something the passage doesn't, trust the passage and
+[tell Plumbline the answer was wrong](../use/feedback.md).
+
+## If Plumbline says it can't answer
+
+When the documents don't hold the answer, Plumbline says "I can't answer
+that from the indexed documents." instead of guessing. Try a question the
+documents cover. The samples say nothing about shipping, so "How long
+does standard shipping take?" should show this.
+
+## Next
+
+- [Asking questions and reading citations](../use/asking-questions.md)
+- [Documents and collections](../use/documents.md)
+- [Choosing a model](choosing-a-model.md), if answers are slow or poor
+- [Troubleshooting](../run/troubleshooting.md)

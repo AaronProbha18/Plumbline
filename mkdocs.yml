@@ -71,6 +71,8 @@ nav:
   - Get started:
       - get-started/index.md
       - Install: get-started/install.md
+      - Your first answer: get-started/first-answer.md
+      - Choosing a model: get-started/choosing-a-model.md
   - Use Plumbline:
       - use/index.md
       - Asking questions and reading citations: use/asking-questions.md
