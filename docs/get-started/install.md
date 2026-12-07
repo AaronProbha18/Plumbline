@@ -5,6 +5,8 @@ answered a question about a document, with a citation.
 
 ## Before you start
 
+Tested on: 16 GB Apple M1, Ollama running natively.
+
 You need:
 
 - [Docker](https://docs.docker.com/get-docker/) with Docker Compose.

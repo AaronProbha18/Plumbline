@@ -46,6 +46,10 @@ Each embedding model produces vectors of one size, and the database is
 built for that size when it is first created. If you switch to a model with
 a different size, Plumbline can't use the existing database.
 
+Even a new model with the same vector size needs your documents added
+again. Vectors from two different models can't be compared, and without
+re-adding, answers would quietly draw on poor matches with no error.
+
 !!! warning "Data loss"
 
     Step 2 deletes everything in the database: your indexed documents, and

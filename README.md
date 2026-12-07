@@ -22,7 +22,8 @@ evaluation set.
 https://github.com/user-attachments/assets/dff6077b-1fc1-48f3-bed0-e9558695d972
 
 **Status:** pre-alpha. PDF and Word (DOCX) documents, local models via
-Ollama or any provider LangChain supports.
+Ollama; other providers need an extra package (see
+[Run it > Model providers](docs/run/model-providers.md)).
 
 ## How trust works
 

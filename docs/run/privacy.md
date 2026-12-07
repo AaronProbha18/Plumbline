@@ -1,7 +1,8 @@
 # Privacy
 
 What Plumbline stores, where your text goes, and what it writes to its
-logs. Use test or public documents while Plumbline is pre-alpha.
+logs. While Plumbline is pre-alpha, we recommend using test or public
+documents.
 
 ## What is stored
 

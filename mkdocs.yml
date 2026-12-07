@@ -50,6 +50,12 @@ exclude_docs: |
 extra_css:
   - stylesheets/extra.css
 
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/AaronProbha18/Plumbline
+      name: Plumbline on GitHub
+
 markdown_extensions:
   - admonition
   - pymdownx.details

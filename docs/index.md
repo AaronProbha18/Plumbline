@@ -39,8 +39,9 @@ Ask questions about your own documents and see where every answer comes from.
 
 ## Who it's for
 
-People who want to ask questions of their own PDF and Word (DOCX)
-documents and check the answers, on a machine they control. Plumbline is
+People and small teams who want answers from their own documents, on a
+machine they control, using models that run locally, and who need to
+trust those answers. It reads PDF and Word (DOCX) files. Plumbline is
 pre-alpha: it works, but expect rough edges.
 
 ## How trust works

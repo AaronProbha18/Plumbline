@@ -54,6 +54,7 @@ scripts/smoke.sh           full-stack smoke test
 docs/adr/                  architecture decision records - why things are the way they are
 docs/architecture/         overview.md: components, flows, boundary rules, data model
 docs/guides/               backend, frontend and connector development guides
+docs/get-started/, docs/run/  user documentation (install, configuration, privacy, troubleshooting)
 docs/brand/                Plumbline logos and icons (source files; README has usage)
 mkdocs.yml                 docs site config (MkDocs Material, reads docs/); docs-requirements.txt pins the tooling; netlify.toml deploys it
 openspec/                  specs (living), changes (in flight), schemas (our workflow)
