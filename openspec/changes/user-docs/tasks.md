@@ -1,6 +1,6 @@
 ## 1. Structure
 
-- [ ] 1.1 `mkdocs.yml` nav: Home · Get started · Run it · Develop (existing guides, overview and ADRs regrouped under Develop, paths unchanged). `docs/index.md` rewritten for users: what Plumbline does, how trust works, a link to *Install* above the fold, no developer links there. Test: `mkdocs build --strict` and `python scripts/check_links.py` pass; every existing page still builds at its current path (compare the built site's file list for `guides/`, `architecture/`, `adr/` before and after).
+- [x] 1.1 `mkdocs.yml` nav: Home · Get started · Run it · Develop (existing guides, overview and ADRs regrouped under Develop, paths unchanged). `docs/index.md` rewritten for users: what Plumbline does, how trust works, a link to *Install* above the fold, no developer links there. Test: `mkdocs build --strict` and `python scripts/check_links.py` pass; every existing page still builds at its current path (compare the built site's file list for `guides/`, `architecture/`, `adr/` before and after).
 
 ## 2. Get started and Run it
 
