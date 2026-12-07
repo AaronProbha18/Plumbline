@@ -33,59 +33,13 @@ Each connector is gated by an evaluation run: correctness, faithfulness and
 abstention on unanswerable questions must each reach 0.80, scored by an LLM
 judge that is itself checked against human labels first.
 
-## Quickstart (Docker)
+## Install
 
-You need Docker and a model provider. The reference setup is a 16 GB Apple
-M1 running [Ollama](https://ollama.com) natively, so it uses the GPU.
-
-1. **Models** (check the Ollama library for current tags):
-
-   ```bash
-   ollama pull llama3.1:8b
-   ollama pull nomic-embed-text
-   ```
-
-2. **Configure:**
-
-   ```bash
-   cp .env.example .env
-   ```
-
-   | Variable | Required | Example | Purpose |
-   | --- | --- | --- | --- |
-   | `PLUMBLINE_LLM` | yes | `ollama:llama3.1:8b` | chat model, as `provider:model` |
-   | `PLUMBLINE_EMBEDDINGS` | yes | `ollama:nomic-embed-text` | embedding model |
-   | `PLUMBLINE_EMBEDDING_DIM` | yes | `768` | vector size of that embedding model; fixed at first start |
-   | `PLUMBLINE_MODEL_BASE_URL` | in Docker | `http://host.docker.internal:11434` | where the container reaches Ollama on your machine |
-   | `PLUMBLINE_JUDGE_LLM` | for evals | `ollama:llama3.1:8b` | eval judge; deliberately separate from the chat model |
-   | `PLUMBLINE_ABSTAIN_THRESHOLD` | no | `0.3` | minimum retrieval similarity before answering |
-   | `DATABASE_URL` | no | `postgresql://plumbline:plumbline@localhost:5432/plumbline` | defaults to the compose `db` service on localhost; compose sets its own for the app |
-   | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | no | `plumbline` | database credentials; the defaults are for local use only |
-
-   (`PLUMBLINE_UI_DIR` is set by the Docker image to serve the built UI;
-   you don't set it.)
-
-   Have a database from before the rename? Set `POSTGRES_USER`,
-   `POSTGRES_PASSWORD` and `POSTGRES_DB` (or `DATABASE_URL`) to the values it was
-   created with; the new defaults only apply to a fresh database.
-
-3. **Run:**
-
-   ```bash
-   docker compose up --build
-   ```
-
-   Open <http://localhost:8000>, upload a PDF or DOCX, and ask a question.
-   To check the whole stack from a terminal, run `sh scripts/smoke.sh`.
-
-> **Changing the embedding model** changes the vector size, and the
-> database column is fixed at first start. Run `docker compose down -v`
-> (this deletes indexed documents), update `PLUMBLINE_EMBEDDING_DIM`, and
-> start again.
-
-Other providers: install their LangChain package by building with
-`--build-arg PROVIDER=<extra>`. Only `ollama` is wired up today; add an extra in
-`backend/pyproject.toml` for others.
+Plumbline runs with Docker and Ollama. The steps are in
+[Get started > Install](docs/get-started/install.md); the rest of the
+user documentation starts at the [docs home](docs/index.md). To use a
+provider other than Ollama, see
+[Run it > Model providers](docs/run/model-providers.md).
 
 ## Development
 
@@ -102,6 +56,11 @@ npm install
 npm run dev                                 # UI on :5173, proxies the API
 ```
 
+The settings the backend reads are in
+[Run it > Configuration](docs/run/configuration.md). The guides for
+contributors are under *Develop* on the docs site, and listed in
+[Learn more](#learn-more).
+
 ### Hooks
 
 ```bash
@@ -117,6 +76,7 @@ to do when one changes a file:
 ```bash
 cd backend && uv run ruff check . && uv run pytest   # DB tests skip if Postgres is down
 cd frontend && npm run lint && npm test
+sh scripts/smoke.sh                                  # whole stack: health, one upload, one chat
 ```
 
 On Windows, run the frontend tests from a path with an **upper-case drive
