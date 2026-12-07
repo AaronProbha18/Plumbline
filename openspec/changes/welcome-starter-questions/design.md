@@ -22,7 +22,7 @@ Each fetch records the scope it was made for; a response is applied only if that
 
 ## Rendering
 
-The thread's `config.suggestions` becomes the fetched list (`title` = question, `description`/label = document title, `prompt` = question). **Verified in task 1.2** (`chat/starter-suggestions.dom.test.tsx`, with the installed `@assistant-ui/react`): `AssistantRuntimeProvider` re-reads `config.suggestions` when `config` changes after mount; a rerender with a new list replaces the shown suggestions, and an empty list removes them. So `ChatPane` builds `config` with `useMemo` from the list; no context fallback is needed.
+The thread's `config.suggestions` becomes the fetched list (`title` = question, `description`/label = document title, `prompt` = question). **Verified in task 1.2** (`chat/starter-suggestions.dom.test.tsx`, with the installed `@assistant-ui/react`): `AssistantRuntimeProvider` re-reads `config.suggestions` when `config` changes after mount; a scope switch that changes the list replaces the shown suggestions, and an empty list removes them. So `ChatPane` builds `config` with `useMemo` from the list; no context fallback is needed.
 
 ## Scope on click
 

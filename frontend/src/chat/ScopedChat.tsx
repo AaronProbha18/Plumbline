@@ -26,6 +26,7 @@ export function ScopedChat({ title, documentCount, saved, onConversation, onAnsw
       </ChatHeader>
       <div className="min-h-0 flex-1">
         <ChatPane
+          hasDocuments={documentCount > 0}
           conversationId={saved?.conversation_id}
           turns={saved?.turns}
           scope={scope}

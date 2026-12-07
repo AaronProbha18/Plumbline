@@ -1,44 +1,99 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { Scope } from './adapter'
 import { ChatPane } from './ChatPane'
-import type { StarterQuestion } from './starterQuestions'
+import { ScopedChat } from './ScopedChat'
+
+const A: Scope = [{ id: 'col_A', name: 'A' }]
+const B: Scope = [{ id: 'col_B', name: 'B' }]
+const OLD_PROMPTS = ['Summarise', 'key dates', 'technical terms', 'sample returns policy', 'What is the returns policy?']
+
+let fetchMock: ReturnType<typeof vi.fn>
+
+// Synthetic questions per scope id ('' is All documents).
+const bank: Record<string, object[]> = {
+  '': [{ question: 'All docs question?', document_id: 'doc_1', document_title: 'Returns' }],
+  col_A: [{ question: 'A question?', document_id: 'doc_2', document_title: 'Warranty' }],
+  col_B: [{ question: 'B question?', document_id: 'doc_3', document_title: 'Shipping' }],
+}
 
 beforeEach(() => {
   // jsdom has no ResizeObserver, which the thread viewport needs.
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  fetchMock = vi.fn(async (url: string) => {
+    if (!url.startsWith('/starter-questions')) return new Response('event: done\ndata: {}\n\n')
+    const id = new URL(url, 'http://x').searchParams.get('scope') ?? ''
+    return new Response(JSON.stringify({ questions: bank[id] ?? [] }))
+  })
+  vi.stubGlobal('fetch', fetchMock)
 })
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
 })
 
-const q = (question: string, document_title: string): StarterQuestion => ({ question, document_id: 'doc_A', document_title })
 const shown = (el: HTMLElement) => [...el.querySelectorAll('.aui-thread-welcome-suggestion')].map((b) => b.textContent)
-const OLD_PROMPTS = ['Summarise', 'key dates', 'technical terms', 'sample returns policy', 'What is the returns policy?']
+const questionCalls = () => fetchMock.mock.calls.filter((c: any) => c[0].startsWith('/starter-questions')).length
 
-test('a starter question is the title, with its document title as the muted caption', () => {
-  const { container } = render(<ChatPane starterQuestions={[q('What is the returns window?', 'Returns')]} />)
+test('a starter question is the title, with its document title as the muted caption', async () => {
+  const { container } = render(<ChatPane hasDocuments />)
 
-  expect(shown(container)).toEqual(['>What is the returns window? Returns'])
+  await vi.waitFor(() => expect(shown(container)).toEqual(['>All docs question? Returns']))
   expect(container.querySelector('.aui-thread-welcome-suggestion-text-2')?.className).toContain('text-muted-foreground')
-})
-
-test('an empty list shows no suggestions and no fixed prompt', () => {
-  const { container } = render(<ChatPane />)
-
-  expect(shown(container)).toEqual([])
-  expect(container.querySelector('.aui-thread-welcome-suggestions')?.children).toHaveLength(0)
   for (const text of OLD_PROMPTS) expect(container.textContent).not.toContain(text)
 })
 
-test('the thread re-reads suggestions when the list changes after mount', () => {
-  const { container, rerender } = render(<ChatPane starterQuestions={[q('First?', 'Doc one')]} />)
-  expect(shown(container)).toEqual(['>First? Doc one'])
+test('a collection scope shows only that collection\'s questions', async () => {
+  const detail = { conversation_id: 'conv_A', title: 't', scope: A, turns: [] }
+  const { container } = render(<ScopedChat title="t" documentCount={2} saved={detail} onConversation={() => {}} />)
 
-  rerender(<ChatPane starterQuestions={[q('Second?', 'Doc two')]} />)
-  expect(shown(container)).toEqual(['>Second? Doc two'])
+  await vi.waitFor(() => expect(shown(container)).toEqual(['>A question? Warranty']))
+})
 
-  rerender(<ChatPane starterQuestions={[]} />)
+test('switching scope on an empty chat replaces the questions, and switching back restores them', async () => {
+  const { container, rerender } = render(<ChatPane hasDocuments scope={null} />)
+  await vi.waitFor(() => expect(shown(container)).toEqual(['>All docs question? Returns']))
+
+  rerender(<ChatPane hasDocuments scope={B} />)
+  await vi.waitFor(() => expect(shown(container)).toEqual(['>B question? Shipping']))
+
+  rerender(<ChatPane hasDocuments scope={null} />)
+  await vi.waitFor(() => expect(shown(container)).toEqual(['>All docs question? Returns']))
+})
+
+test('a click sends the question with the scope it was shown for', async () => {
+  const user = userEvent.setup()
+  render(<ChatPane hasDocuments scope={A} />)
+
+  await user.click(await screen.findByRole('button', { name: /A question\?/ }))
+
+  await vi.waitFor(() => expect(fetchMock.mock.calls.some((c: any) => c[0] === '/chat')).toBe(true))
+  const body = JSON.parse(fetchMock.mock.calls.find((c: any) => c[0] === '/chat')![1].body)
+  expect(body.scope).toEqual(['col_A'])
+  expect(body.messages.at(-1)).toEqual({ role: 'user', content: 'A question?' })
+})
+
+test('no questions once the chat has a message, including after a scope change', async () => {
+  const user = userEvent.setup()
+  const { container, rerender } = render(<ChatPane hasDocuments scope={A} />)
+  await user.click(await screen.findByRole('button', { name: /A question\?/ }))
+  await vi.waitFor(() => expect(fetchMock.mock.calls.some((c: any) => c[0] === '/chat')).toBe(true))
+  await vi.waitFor(() => expect(shown(container)).toEqual([]))
+  const before = questionCalls()
+
+  rerender(<ChatPane hasDocuments scope={B} />)
+
   expect(shown(container)).toEqual([])
+  expect(questionCalls()).toBe(before)
+})
+
+test('a failed request shows no questions and no error', async () => {
+  fetchMock.mockImplementation(async () => new Response('boom', { status: 500 }))
+  const { container } = render(<ChatPane hasDocuments />)
+
+  await vi.waitFor(() => expect(questionCalls()).toBe(1))
+  expect(shown(container)).toEqual([])
+  expect(screen.queryByRole('alert')).toBeNull()
 })
