@@ -53,3 +53,11 @@ Tested 2026-12-07 on Docker Desktop for Windows, with a listener on `127.0.0.1:1
 - **Reproduced:** the fallback branch, by making the container probe fail (a `docker` stub that fails `docker run`) while the listener stayed up. `install.sh` printed the line above for Linux and the `OLLAMA_HOST` stop message for macOS (exit 1). With no listener: `bundled (no Ollama found on this machine)`, and macOS stops with the install-Ollama message.
 - `install.ps1`: the host-reachable case printed the same result as `install.sh`; its fallback branch was not exercised (the stub did not apply to `docker.exe`).
 - **Still UNVERIFIED:** the Linux-native refusal itself (needs a Linux host with Ollama on its default bind). The code does not depend on it, because it decides from the container probe.
+
+## Task 1.1 (ii): the CI check for the Linux loopback bind
+
+The CI job `install-host-ollama` is the 1.1 (ii) check. On `ubuntu-latest` it installs Ollama with Ollama's official script (not pinned; `OLLAMA_VERSION` can pin it later), leaves the default bind, asserts the listener is loopback-only, then runs `sh install.sh --dry-run` and requires the exact line `Ollama: bundled (host Ollama is not reachable from a container (it listens on 127.0.0.1 only))`.
+
+- It uses auto-detect on purpose: `--ollama host` or `--ollama bundled` is a forced override that skips the probe, so it would not exercise it. `--dry-run` still runs the container probe and changes nothing.
+- It has not run on GitHub. It also assumes the runner has no Ollama service of its own beforehand (the job logs `command -v ollama`) and that the official install script works there with or without systemd (it falls back to `ollama serve`). Both are UNVERIFIED.
+- If the job shows the container CAN reach a loopback-only Ollama, the assumption in decision 3 is wrong and the design and script must change: the line would then read `Ollama: host (reachable from a container)`.

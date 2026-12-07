@@ -165,3 +165,30 @@ jobs:
           if grep -q '^event: error' chat.txt; then exit 1; fi
       - if: failure()
         run: docker compose -f ~/.plumbline/compose.yml --profile bundled logs --tail 100
+
+  # Task 1.1 (ii): native Linux, host Ollama on its default 127.0.0.1 bind. A container
+  # reaching it through host-gateway should be refused, so the installer must fall back to
+  # the bundled Ollama and say why. Uses auto-detect (no --ollama), so the container probe
+  # runs; --dry-run changes nothing. If this fails because the container CAN reach Ollama,
+  # the design assumption is wrong and the design and script change.
+  install-host-ollama:
+    needs: install-changes
+    if: needs.install-changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Ollama with the official script, default bind
+        # Not pinned: the script is Ollama's own install method (OLLAMA_VERSION can pin it later).
+        run: |
+          command -v ollama || echo "no preinstalled ollama"
+          curl -fsSL https://ollama.com/install.sh | sh
+          # The script starts a systemd service when it can; otherwise serve by hand.
+          # Never set OLLAMA_HOST: the default bind is what is being tested.
+          curl -fsS --retry 5 --retry-connrefused --retry-delay 2 http://127.0.0.1:11434/api/tags ||
+            { nohup ollama serve > ollama.log 2>&1 & }
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:11434/api/tags
+          ss -ltn | grep -E '(127\.0\.0\.1|\[::1\]):11434' # loopback only
+      - name: Installer falls back to the bundled Ollama
+        run: |
+          sh install.sh --dry-run --os linux --gpu none --ram-gb 16 | tee out.txt
+          grep -Fx 'Ollama: bundled (host Ollama is not reachable from a container (it listens on 127.0.0.1 only))' out.txt
