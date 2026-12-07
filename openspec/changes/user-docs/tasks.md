@@ -9,7 +9,7 @@
 - [x] 2.3 `docs/run/model-providers.md` (the README's *Other providers* content), `docs/run/upgrading.md`, `docs/run/your-data.md` (where data is stored: the database volume; backups; no retention limit yet).
 - [x] 2.4 `docs/run/privacy.md` with the statements recorded in #136's decisions, in plain words and without internal ids such as `OQ-ANSWERS-001` (stored data, hosted vs local model, what logs do and do not contain). Starter questions are mentioned only if #144 has merged by then (pages cover shipped features only): stored with their document and deleted with it, written by the chat model from document passages, and the job's diagnostic log records reply lengths and counts, never the text.
 - [x] 2.5 `docs/run/troubleshooting.md`: model server not reachable; model not pulled; port 8000 or 5432 in use; changing the embedding model after first start (the README's warning, with nothing lost); slow answers on a Mac when Ollama runs inside Docker.
-- [ ] 2.6 `docs/run/eval-results.md`: the 0.80 bar in plain words, a link to `evals/README.md` in the repo for running evals, the `docker-compose.override.yml` from #136's comment, the warning "create the summary file before starting, or Docker makes a folder at that path", and what "config differs" means.
+- [x] 2.6 `docs/run/eval-results.md`: the 0.80 bar in plain words, a link to `evals/README.md` in the repo for running evals, the `docker-compose.override.yml` from #136's comment, the warning "create the summary file before starting, or Docker makes a folder at that path", and what "config differs" means.
 
 ## 3. README and rules
 

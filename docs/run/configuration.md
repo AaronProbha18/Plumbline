@@ -19,7 +19,7 @@ stop Plumbline with Ctrl+C and run `docker compose up` again.
 | `POSTGRES_DB` | `plumbline` | The name of the database. |
 | `PLUMBLINE_DB_POOL_MIN` | `1` | How many database connections Plumbline keeps open. A whole number, at least 1, and not more than `PLUMBLINE_DB_POOL_MAX`. |
 | `PLUMBLINE_DB_POOL_MAX` | `5` | The most database connections Plumbline opens at once. A whole number, at least 1. |
-| `PLUMBLINE_EVAL_SUMMARY` | `evals/reports/latest.summary.json` | The evaluation results file that the Quality page reads. |
+| `PLUMBLINE_EVAL_SUMMARY` | `evals/reports/latest.summary.json` | The evaluation results file that the Connectors and quality page reads. In Docker, see [Showing eval results](eval-results.md). |
 | `PLUMBLINE_SAMPLES_DIR` | Set by the image; you don't set it | The folder of sample documents behind **Try the sample documents**. |
 | `PLUMBLINE_UI_DIR` | Set by the image; you don't set it | The folder the chat interface is served from. |
 
