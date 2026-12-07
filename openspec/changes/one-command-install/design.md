@@ -18,3 +18,19 @@ Users today clone the repo, copy `.env.example`, pull models by hand and build f
 
 - macOS and Windows are checked by hand only; Linux is end-to-end in CI.
 - Piping a script into a shell: the script is short, published in the repo, and offers `--dry-run`.
+
+## Task 1.1 results
+
+Checked 2026-12-07 on Docker Desktop (Windows), Docker Engine 29.10.1, Compose 5.8.1.
+
+| Unknown | Result |
+| --- | --- |
+| `ollama list` as a healthcheck in `ollama/ollama` | **Confirmed.** A container with `--health-cmd "ollama list"` reached `healthy` in about 6 s, and `OLLAMA_HOST` is `0.0.0.0:11434` inside the image. The image has no `curl` or `wget`, so the `models` service uses `curlimages/curl` (36 MB) and not the Ollama image (design decision 4 otherwise unchanged). |
+| `releases/latest/download/<file>` returns 404 with no release | **Confirmed** for this repo today (no release exists): `HTTP/1.1 404 Not Found` for `.../releases/latest/download/install.sh`. |
+| `latest/download` ignores drafts and prereleases | **UNVERIFIED** - needs a fork with a draft and a prerelease and no full release; task 4.2's test covers it. Until then the docs publish the URL only after the first full release. |
+| Linux host Ollama on 127.0.0.1 is unreachable from a container via `host.docker.internal` + `host-gateway` | **UNVERIFIED** - needs a Linux host (not Docker Desktop) running Ollama with its default bind. The script probes from a container, so it is correct either way; only the explanatory line depends on it. |
+| `nvidia-smi` and Apple Silicon detection | **UNVERIFIED on real hardware.** Chosen: NVIDIA when `nvidia-smi -L` exits 0 (Linux, Windows; no extra tool); Apple Silicon when `uname -m` is `arm64` on macOS (Windows has no Apple case). Needs a machine with each. |
+| `compose.install.yml` shape | `docker compose config` passes with no profile, `bundled` and `bundled-nvidia`. NVIDIA device reservation in the bundled service needs the NVIDIA container toolkit on the host: **UNVERIFIED** (no NVIDIA host here). |
+| `/api/pull` body `{"model": ...}` | **UNVERIFIED** against the Ollama docs of the version users run (older releases used `name`); task 4.1's end-to-end job exercises it. |
+
+Changes to the decisions above: the bundled service is split into `ollama` (profile `bundled`) and `ollama-nvidia` (profile `bundled-nvidia`, alias `ollama`), because Compose cannot add a device reservation conditionally. On a re-run the provider and models come from the existing `.env` (decision 9: config is written once), so a re-run never re-probes.
