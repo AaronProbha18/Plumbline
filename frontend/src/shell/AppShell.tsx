@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { ScopedChat } from '../chat/ScopedChat'
 import { FirstRun } from '../chat/FirstRun'
 import { DocumentsPage } from '../documents/DocumentsPage'
@@ -51,7 +50,6 @@ export function AppShell({
   onChatError,
 }: Props) {
   const count = documents.documents.length
-  const [samples, setSamples] = useState(false)
   const firstRun = documents.loaded && count === 0 && !documents.message
   const opening = chat.id !== undefined && !chat.adopted // a saved chat is being opened
   // The list is the source for the title, so a rename shows here as soon as it refreshes.
@@ -87,7 +85,6 @@ export function AppShell({
                 key={chat.key}
                 title={title}
                 documentCount={count}
-                samples={samples}
                 saved={saved.status === 'found' ? saved.conversation : undefined}
                 onConversation={onConversation}
                 onAnswer={onAnswer}
@@ -99,10 +96,7 @@ export function AppShell({
         {page === 'chat' && firstRun && (
           <div className="min-h-0 flex-1">
             <FirstRun
-              onIndexed={() => {
-                setSamples(true)
-                documents.refresh()
-              }}
+              onIndexed={documents.refresh}
             />
           </div>
         )}

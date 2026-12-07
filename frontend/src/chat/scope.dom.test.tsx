@@ -27,7 +27,7 @@ async function ask(detail?: ConversationDetail) {
   const fetchMock = vi.fn(async () => new Response('event: done\ndata: {}\n\n'))
   vi.stubGlobal('fetch', fetchMock)
   const user = userEvent.setup()
-  render(<ScopedChat title="t" documentCount={2} samples={false} saved={detail} onConversation={() => {}} />)
+  render(<ScopedChat title="t" documentCount={2} saved={detail} onConversation={() => {}} />)
   await user.type(await screen.findByLabelText('Ask a question about your documents'), 'Leave policy?')
   await user.click(screen.getByRole('button', { name: 'Send message' }))
   await vi.waitFor(() => expect(chatCalls(fetchMock)).toHaveLength(1))
