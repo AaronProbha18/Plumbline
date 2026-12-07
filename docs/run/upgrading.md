@@ -11,9 +11,10 @@ docker compose pull
 docker compose up
 ```
 
-The second command downloads the newest image, and each start updates the database
-to the shape the new version needs. Your documents, questions and answers
-stay in the database's Docker volume, which a new image doesn't touch.
+The second command downloads the newest image, and each start updates
+the database to the shape the new version needs. Your documents,
+questions and answers stay in the database's Docker volume, which a new
+image doesn't touch.
 
 To stay on one version, or to go back to an earlier one, set
 `PLUMBLINE_TAG` in your `.env` to that version (for example

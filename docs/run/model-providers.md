@@ -28,16 +28,13 @@ to be built with that provider's LangChain package:
 1. Add the provider's package as an extra in `backend/pyproject.toml`, next
    to the existing `ollama` one, and update the lock file with `uv lock`
    (the image installs from the lock file).
-2. Build with the extra's name:
+2. Name your build so a later `docker compose pull` can't replace it:
+   add `PLUMBLINE_TAG=local-<extra>` to your `.env`, then build with the
+   extra's name:
 
    ```bash
-   PLUMBLINE_TAG=local-<extra> docker compose build --build-arg PROVIDER=<extra>
+   docker compose build --build-arg PROVIDER=<extra>
    ```
-
-   The `PLUMBLINE_TAG` name keeps your build apart from the published
-   image, so a later `docker compose pull` can't replace it. Add the same
-   line, `PLUMBLINE_TAG=local-<extra>`, to your `.env` so `docker compose
-   up` uses your build.
 
 3. Set `PLUMBLINE_LLM` and `PLUMBLINE_EMBEDDINGS` to that provider's
    `provider:model` names, then start Plumbline.
