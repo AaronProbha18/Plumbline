@@ -94,3 +94,46 @@ def test_invalid_pool_sizes_name_the_variable_not_the_value(environ, name):
 
     assert name in str(exc.value)
     assert "hunter2" not in str(exc.value)
+
+
+@pytest.mark.parametrize("empty", ["", "   "])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "DATABASE_URL",
+        "PLUMBLINE_ABSTAIN_THRESHOLD",
+        "PLUMBLINE_EVAL_SUMMARY",
+        "PLUMBLINE_SAMPLES_DIR",
+        "PLUMBLINE_DB_POOL_MIN",
+        "PLUMBLINE_DB_POOL_MAX",
+    ],
+)
+def test_empty_values_with_a_default_load_the_default(name, empty):
+    assert Settings.from_env({name: empty}) == Settings.from_env({})
+
+
+@pytest.mark.parametrize(
+    ("name", "message"),
+    [
+        ("PLUMBLINE_ABSTAIN_THRESHOLD", "PLUMBLINE_ABSTAIN_THRESHOLD must be a number"),
+        ("PLUMBLINE_DB_POOL_MIN", "PLUMBLINE_DB_POOL_MIN must be an integer"),
+        ("PLUMBLINE_DB_POOL_MAX", "PLUMBLINE_DB_POOL_MAX must be an integer"),
+    ],
+)
+def test_non_empty_invalid_values_still_fail(name, message):
+    with pytest.raises(InvalidSettingError, match=message):
+        Settings.from_env({name: "abc"})
+
+
+@pytest.mark.parametrize(
+    ("name", "field"),
+    [
+        ("PLUMBLINE_LLM", "llm"),
+        ("PLUMBLINE_EMBEDDINGS", "embeddings"),
+        ("PLUMBLINE_JUDGE_LLM", "judge_llm"),
+        ("PLUMBLINE_MODEL_BASE_URL", "model_base_url"),
+        ("PLUMBLINE_UI_DIR", "ui_dir"),
+    ],
+)
+def test_whitespace_only_values_without_a_default_count_as_unset(name, field):
+    assert getattr(Settings.from_env({name: "   "}), field) is None
