@@ -20,7 +20,7 @@ Two things to watch for:
   with the new `.env.example`, and check [Configuration](configuration.md).
 - **A different embedding model.** The database is built for one embedding
   model's vector size. Changing the model needs a fresh database; see
-  Troubleshooting.
+  [Troubleshooting](troubleshooting.md).
 
 When Plumbline is published as a ready-made image, upgrading will change to
 pulling that image. This page will be updated then.

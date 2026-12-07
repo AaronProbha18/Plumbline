@@ -61,6 +61,8 @@ terminal open; Plumbline runs until you stop it with Ctrl+C.
 
 If the answer isn't in your documents, Plumbline tells you that instead.
 
+If something doesn't work, see [Troubleshooting](../run/troubleshooting.md).
+
 ## What changes later
 
 These steps are today's. Two planned changes will shorten them:

@@ -9,7 +9,7 @@ stop Plumbline with Ctrl+C and run `docker compose up` again.
 | --- | --- | --- |
 | `PLUMBLINE_LLM` | none; required | The chat model that writes answers, as `provider:model`, for example `ollama:llama3.1:8b`. |
 | `PLUMBLINE_EMBEDDINGS` | none; required | The model that turns documents and questions into vectors for searching, for example `ollama:nomic-embed-text`. |
-| `PLUMBLINE_EMBEDDING_DIM` | none; required | The vector size of the embedding model, a positive whole number, for example `768` for `nomic-embed-text`. Fixed when the database is first created. |
+| `PLUMBLINE_EMBEDDING_DIM` | none; required | The vector size of the embedding model, a positive whole number, for example `768` for `nomic-embed-text`. Fixed when the database is first created; to change it, see [Troubleshooting](troubleshooting.md). |
 | `PLUMBLINE_MODEL_BASE_URL` | not set | Where Plumbline reaches the model server. Not set means Ollama's own address, `http://localhost:11434`. In Docker with Ollama on your machine, use `http://host.docker.internal:11434`. |
 | `PLUMBLINE_JUDGE_LLM` | none; only for evaluations | The model that scores answers when you run the evaluations, for example `ollama:qwen2.5:7b`. Kept separate from the chat model on purpose. |
 | `PLUMBLINE_ABSTAIN_THRESHOLD` | `0.3` | The minimum similarity between a question and a passage before Plumbline will answer from it. Must be a number. |

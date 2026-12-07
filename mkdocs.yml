@@ -49,6 +49,7 @@ nav:
       - Upgrading: run/upgrading.md
       - Your data: run/your-data.md
       - Privacy: run/privacy.md
+      - Troubleshooting: run/troubleshooting.md
   - Develop:
       - Guides:
           - Backend: guides/backend-development-guide.md
