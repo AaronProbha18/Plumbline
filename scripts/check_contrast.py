@@ -1,6 +1,7 @@
 """Check WCAG text contrast (4.5:1) of the built docs site in both colour schemes.
 
 Usage: mkdocs build --strict && python scripts/check_contrast.py [site_dir] [page ...]
+With no page it checks every page of the built site (each index.html under site_dir).
 Needs Chrome, Chromium or Edge (set CHROME to its path if it is not found).
 Standard library only; not part of CI.
 
@@ -21,7 +22,6 @@ import sys
 import threading
 from pathlib import Path
 
-PAGES = ["index.html", "run/configuration/index.html", "get-started/install/index.html", "run/troubleshooting/index.html"]
 SCHEMES = {"light": "default", "dark": "slate"}
 MIN = 4.5
 
@@ -96,7 +96,7 @@ def chrome() -> str:
 def main() -> int:
     args = sys.argv[1:]
     site = Path(args[0] if args else "site")
-    pages = args[1:] or PAGES
+    pages = args[1:] or sorted(p.relative_to(site).as_posix() for p in site.rglob("index.html"))
     exe = chrome()
     page = {"p": ""}
 
