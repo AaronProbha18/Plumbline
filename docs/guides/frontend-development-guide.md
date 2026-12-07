@@ -206,9 +206,11 @@ scope (`GET /starter-questions`, up to three), not fixed prompts:
 change, ignores a response for a scope that is no longer current, and shows none
 when the list is empty or the request fails. Right after an upload the list is
 still empty while the job runs, so an empty chat with documents refetches at
-about 10, 30 and 60 seconds, then stops. The question is the suggestion's title
-and its document's title the muted caption; a click sends it with the scope it
-was shown for.
+about 10, 30 and 60 seconds, then stops. They render as a labelled group
+("Questions from your documents", or from the scope's collection names), the
+question on its own line and its document's title on a muted second line; each
+row is a button named "Ask: <question> (from <document>)". A click sends it
+with the scope it was shown for.
 
 ## 3. Calling the API
 

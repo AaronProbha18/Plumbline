@@ -65,6 +65,8 @@ Model facts from the same run: the starter-questions job succeeded, and with `qw
 
 I viewed light-3 and dark-2 directly; the other four were checked by their extracted suggestion text only.
 
+Follow-up, same day: the starter rows were restyled to the design canvas boards "Chat · starter questions" (a labelled group, the question on its own line clamped to two, the document on a muted second line with an icon, a send arrow, rows 56 px or taller, name "Ask: <question> (from <document>)", full title as tooltip). Seen again in light and dark with the same data: all documents (two questions), "Manuals" (one question, heading "Questions from Manuals"), empty collection (no group, no heading). `npm test` 488/488, lint and `tsc -b` clean. Not built from the board: its "newest documents first" and "a fresh set per new chat" rules are server behaviour (#144), unchanged here.
+
 ## Verdict
 
 PASS for #147's change, with one failing check recorded above: the full `npm test` run
