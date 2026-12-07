@@ -158,6 +158,7 @@ FEATURE_PACKAGES = [
     "quality",
     "chat",
     "jobs",
+    "starter_questions",
 ]
 
 

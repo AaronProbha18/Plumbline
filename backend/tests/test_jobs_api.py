@@ -62,6 +62,26 @@ def test_job_status_shape_and_result(client, job_runner, job_handlers):
     assert "payload" not in body
 
 
+def test_a_starter_questions_job_reports_its_kind_and_result(
+    client, job_runner, job_handlers
+):
+    job_handlers["starter_questions"] = lambda conn, payload, progress: {
+        "documents": 1,
+        "generated": 3,
+        "kept": 2,
+    }
+    job_id, _ = job_runner.submit("starter_questions", {})
+    deadline = time.monotonic() + 10
+    while job_runner.status(job_id)["state"] in ("queued", "running"):
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+
+    body = client.get(f"/jobs/{job_id}").json()
+
+    assert (body["kind"], body["state"]) == ("starter_questions", "succeeded")
+    assert body["result"] == {"documents": 1, "generated": 3, "kept": 2}
+
+
 def test_failed_job_shows_a_fixed_error_and_no_internals(
     client, job_runner, job_handlers
 ):

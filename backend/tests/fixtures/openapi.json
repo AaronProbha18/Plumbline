@@ -620,7 +620,10 @@
             "type": "string"
           },
           "kind": {
-            "const": "recheck_all",
+            "enum": [
+              "recheck_all",
+              "starter_questions"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -939,6 +942,45 @@
           "name"
         ],
         "title": "ScopeCollection",
+        "type": "object"
+      },
+      "StarterQuestion": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "document_title": {
+            "title": "Document Title",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "document_id",
+          "document_title"
+        ],
+        "title": "StarterQuestion",
+        "type": "object"
+      },
+      "StarterQuestionsResponse": {
+        "properties": {
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/StarterQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions"
+        ],
+        "title": "StarterQuestionsResponse",
         "type": "object"
       },
       "TurnCitation": {
@@ -1865,6 +1907,55 @@
           }
         },
         "summary": "Quality"
+      }
+    },
+    "/starter-questions": {
+      "get": {
+        "operationId": "list_starter_questions_starter_questions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarterQuestionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Starter Questions"
       }
     },
     "/unanswered": {

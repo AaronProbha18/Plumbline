@@ -3,7 +3,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-JobKind = Literal["recheck_all"]
+JobKind = Literal["recheck_all", "starter_questions"]
 JobState = Literal["queued", "running", "succeeded", "failed"]
 
 

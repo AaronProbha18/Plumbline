@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Form, Response, UploadFile
 from plumbline.api.deps import (
     Cfg,
     Conn,
+    Runner,
     get_connectors,
     get_embeddings,
 )
@@ -30,6 +31,7 @@ def upload_document(
     conn: Conn,
     connectors: Annotated[dict[str, Any], Depends(get_connectors)],
     embeddings: Annotated[object, Depends(get_embeddings)],
+    runner: Runner,
     collection_id: Annotated[str | None, Form()] = None,
 ) -> dict:
     result = service.upload(
@@ -38,6 +40,7 @@ def upload_document(
         file.filename or "",
         connectors,
         embeddings,
+        runner,
         collection_id,
     )
     if not result["created"]:
@@ -55,8 +58,11 @@ def index_samples(
     connectors: Annotated[dict[str, Any], Depends(get_connectors)],
     embeddings: Annotated[object, Depends(get_embeddings)],
     settings: Cfg,
+    runner: Runner,
 ) -> dict:
-    return service.index_samples(conn, settings.samples_dir, connectors, embeddings)
+    return service.index_samples(
+        conn, settings.samples_dir, connectors, embeddings, runner
+    )
 
 
 @router.get(

@@ -6,7 +6,7 @@ from typing import Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from plumbline.retrieval import RetrievedChunk
+from plumbline.retrieval import DEFAULT_TOP_K, RetrievedChunk
 
 ABSTAIN_MESSAGE = "I can't answer that from the indexed documents."
 NOT_IN_SOURCES = "NOT_IN_SOURCES"
@@ -76,7 +76,10 @@ def _abstain(_: State) -> State:
 
 
 def build_graph(
-    retriever: Retriever, llm, threshold: float = DEFAULT_THRESHOLD, top_k: int = 5
+    retriever: Retriever,
+    llm,
+    threshold: float = DEFAULT_THRESHOLD,
+    top_k: int = DEFAULT_TOP_K,
 ):
     def retrieve(state: State) -> State:
         return {"chunks": retriever(state["question"], top_k)}

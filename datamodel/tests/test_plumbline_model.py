@@ -19,6 +19,8 @@ COLUMNS = {
     "document_collections": ["id", "document_id", "collection_id"],
     "jobs": ["id", "public_id", "kind", "state", "done", "total", "payload", "result", "error",
              "runner_id", "started_at", "finished_at", "created_at", "updated_at"],
+    "starter_questions": ["id", "document_id", "chunk_id", "question", "created_at"],
+    "starter_question_runs": ["id", "document_id", "processed_at", "generated", "kept", "failed_attempts"],
 }
 
 
