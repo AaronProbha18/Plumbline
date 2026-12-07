@@ -3,7 +3,7 @@
 Plumbline reads its settings from environment variables. When you run it
 with Docker, put them in the `.env` file next to `docker-compose.yml`
 (created from `.env.example` in [Install](../get-started/install.md)), then
-stop Plumbline with ++ctrl+c++ and run `docker compose up` again.
+stop Plumbline with ++ctrl+c++ and run `docker compose up` again. An empty or whitespace-only value counts as unset and uses the default.
 
 | Variable | Default | What it does |
 | --- | --- | --- |

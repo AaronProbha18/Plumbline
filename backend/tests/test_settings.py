@@ -123,3 +123,17 @@ def test_empty_values_with_a_default_load_the_default(name, empty):
 def test_non_empty_invalid_values_still_fail(name, message):
     with pytest.raises(InvalidSettingError, match=message):
         Settings.from_env({name: "abc"})
+
+
+@pytest.mark.parametrize(
+    ("name", "field"),
+    [
+        ("PLUMBLINE_LLM", "llm"),
+        ("PLUMBLINE_EMBEDDINGS", "embeddings"),
+        ("PLUMBLINE_JUDGE_LLM", "judge_llm"),
+        ("PLUMBLINE_MODEL_BASE_URL", "model_base_url"),
+        ("PLUMBLINE_UI_DIR", "ui_dir"),
+    ],
+)
+def test_whitespace_only_values_without_a_default_count_as_unset(name, field):
+    assert getattr(Settings.from_env({name: "   "}), field) is None

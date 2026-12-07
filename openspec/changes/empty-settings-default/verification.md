@@ -6,6 +6,7 @@ Run in this session on the squashed branch unless marked otherwise.
 - `uv run python -m pytest -q -rs` (backend/) -> 786 passed, 1 skipped (`test_models.py:67`, needs a live Ollama on localhost:11434).
 - `uv run ruff check .` -> All checks passed.
 - `uv run ruff format --check .` -> 156 files already formatted.
+- After review, added the whitespace-only cases for the five settings without a default and one docs sentence in `docs/run/configuration.md`. `uv run python -m pytest -q tests/test_settings.py tests/test_settings_docs.py` -> 34 passed; ruff check and format --check clean; `mkdocs build --strict` -> built with no warnings. The full suite was not re-run after this commit.
 - `openspec validate empty-settings-default` -> valid.
 - Red run, before the fix (reported by the implementation agent, run before the tests and the fix were squashed into one commit; not re-run here): the 12 new empty-value cases failed (6 variables x `""` and `"   "`). The value won over the default; the threshold and pool cases raised `InvalidSettingError`. The 3 `abc` invalid-value cases passed.
 - `docker compose config` with a scratch `.env` holding `PLUMBLINE_EVAL_SUMMARY=` and the docs' `docker-compose.override.yml` (reported by the implementation agent, scratch files removed): `PLUMBLINE_EVAL_SUMMARY: /app/eval-summary.json`, the override's path. Not re-run here.
