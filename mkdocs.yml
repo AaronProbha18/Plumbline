@@ -1,14 +1,15 @@
 site_name: Plumbline
 site_description: Retrieval-augmented generation over pluggable connectors.
-repo_url: https://github.com/AaronProbha18/Plumbline
-repo_name: AaronProbha18/Plumbline
-edit_uri: edit/main/docs/
+# No repo_url: Material would fetch repo facts (stars, version) from api.github.com
+# in every reader's browser. edit_uri is absolute for that reason.
+edit_uri: https://github.com/AaronProbha18/Plumbline/edit/main/docs/
 strict: true
 
 theme:
   name: material
   logo: brand/plumbline-icon.svg
   favicon: brand/plumbline-icon-small.svg
+  font: false
   features:
     - navigation.tabs
     - navigation.top

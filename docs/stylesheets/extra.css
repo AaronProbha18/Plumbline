@@ -3,6 +3,37 @@
    Contrast: brass on paper is 2.06:1 (fails), so light-mode links use a darker
    brass (#8A5F00, 5.18:1). Brass on ink is 7.97:1. */
 
+/* IBM Plex Sans (SIL OFL 1.1, docs/assets/fonts/OFL.txt), latin subset,
+   self-hosted so pages request nothing from another host. Bold (700) maps to
+   the 600 face. Code stays in the system monospace. */
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/ibm-plex-sans-latin-400-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../assets/fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
+}
+
+:root {
+  --md-text-font: "IBM Plex Sans";
+}
+
 [data-md-color-scheme="default"] {
   --md-primary-fg-color: #15171c;
   --md-primary-bg-color: #f6f5f1;
