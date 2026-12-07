@@ -22,7 +22,7 @@ from plumbline.features.system import routes as system
 from plumbline.features.unanswered import routes as unanswered
 from plumbline.features.unanswered import service as unanswered_service
 from plumbline.infra.db import make_pool
-from plumbline.infra.jobs import Handler, InProcessJobRunner
+from plumbline.infra.jobs import STARTUP_DB_WAIT, Handler, InProcessJobRunner
 from plumbline.retrieval import DEFAULT_TOP_K
 
 log = logging.getLogger(__name__)
@@ -81,6 +81,16 @@ def create_app() -> FastAPI:
             runner.recover_interrupted()
         except Exception:  # Postgres down: start anyway, recover on the next start
             log.exception("could not recover interrupted jobs; skipped")
+        else:
+            # Documents the sweep missed (uploaded during it, before it existed, or
+            # left by an interrupted one) wait for no upload. Never blocks startup.
+            try:
+                with pool.connection(timeout=STARTUP_DB_WAIT) as conn:
+                    pending = starter_questions_service.has_unprocessed(conn)
+                if pending:
+                    runner.submit("starter_questions", {})
+            except Exception:
+                log.exception("could not queue the starter questions sweep; skipped")
         app.state.job_runner = runner
         try:
             yield

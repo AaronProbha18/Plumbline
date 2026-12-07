@@ -54,6 +54,7 @@ scripts/smoke.sh           full-stack smoke test
 docs/adr/                  architecture decision records - why things are the way they are
 docs/architecture/         overview.md: components, flows, boundary rules, data model
 docs/guides/               backend, frontend and connector development guides
+docs/get-started/, docs/run/  user documentation (install, configuration, privacy, troubleshooting)
 docs/brand/                Plumbline logos and icons (source files; README has usage)
 mkdocs.yml                 docs site config (MkDocs Material, reads docs/); docs-requirements.txt pins the tooling; netlify.toml deploys it
 openspec/                  specs (living), changes (in flight), schemas (our workflow)
@@ -113,7 +114,10 @@ carry the handoff:
 7. **Docs move with the code.** A change that alters behaviour, a public
    contract, a boundary rule, or a command updates
    `docs/architecture/overview.md` and the matching guide in
-   `docs/guides/` in the same PR. Docs describe what the code does; a rule
+   `docs/guides/` in the same PR. A change a user sees or sets (a setting,
+   an install step, a screen, a message) also updates the user docs
+   (`docs/index.md`, `docs/get-started/`, `docs/run/`) in the same PR.
+   Docs describe what the code does; a rule
    the code breaks is a bug in one of them. A new Alembic revision also
    updates `datamodel/models/plumbline/` in the same PR; `plumbline-drift`
    fails otherwise (ADR 0004).

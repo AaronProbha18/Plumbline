@@ -54,12 +54,12 @@ repos:
         name: ruff check
         entry: uv run --project backend ruff check --fix
         language: system
-        files: ^backend/.*\.py$
+        files: ^(backend|datamodel|evals)/.*\.py$
       - id: ruff-format
         name: ruff format
         entry: uv run --project backend ruff format
         language: system
-        files: ^backend/.*\.py$
+        files: ^(backend|datamodel|evals)/.*\.py$
       # node form: the .bin shim fails under pre-commit on Windows.
       - id: oxlint
         name: oxlint

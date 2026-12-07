@@ -1,0 +1,39 @@
+# Privacy
+
+This page covers what Plumbline stores, where your text goes, and what it
+writes to its logs. While Plumbline is pre-alpha, we recommend using test or public
+documents.
+
+## What is stored
+
+Plumbline stores this in its own database, on the machine that runs it:
+
+- the title, file name and passages of each document you add;
+- every question you ask and every answer, with its citations;
+- your ratings of answers and the comments you wrote;
+- the notes you wrote when dismissing an unanswered question.
+
+Plumbline has no retention limit yet. Questions, answers, ratings and notes
+stay until you delete the database. Deleting a document removes its
+passages but keeps the answers already given about it. See
+[Your data](your-data.md) for where the database lives and how to back it
+up or delete it.
+
+## Where your text goes
+
+The models read your text, so where they run decides who sees it.
+
+| Model | Runs on your machine (such as Ollama) | Hosted by a provider |
+| --- | --- | --- |
+| Chat model | Your question and the passages used to answer it stay on your machine. | They are sent to that provider. |
+| Embedding model | Document text and questions stay on your machine. | Document text is sent when you add a document, and each question when you ask it. |
+
+Only Ollama is included today; see [Model providers](model-providers.md).
+
+## What the logs hold
+
+Plumbline's logs don't contain your questions, answers or document text.
+Error logs can, however, include the text of an error raised by a library
+Plumbline uses, and that text may contain a fragment of a file being read
+or of a request to a model. Treat the logs as sensitive if your documents
+are.

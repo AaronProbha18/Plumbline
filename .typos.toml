@@ -1,5 +1,5 @@
 [files]
-extend-exclude = ["openspec/changes/archive/"]
+extend-exclude = ["openspec/changes/archive/", "docs/assets/fonts/"]
 
 [default.extend-words]
 # Project terms and identifiers the spell checker would otherwise flag.

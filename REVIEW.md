@@ -15,6 +15,10 @@ test wasn't weakened or skipped to get the change through.
       [the overview](docs/architecture/overview.md) and the matching guide
       changed in the same diff ([AGENTS.md](AGENTS.md) rule 7). Links still
       resolve *(CI)*.
+- [ ] Does a user see or set something that changed (a setting, an install
+      step, a screen, a message)? Then the user docs changed in the same
+      diff ([docs guide](docs/guides/docs-site.md)). The settings table is
+      checked by a test *(CI: `test_settings_docs.py`)*.
 - [ ] No secrets, real personal data, internal URLs or organisation names
       anywhere, including fixtures, eval sets and commit messages.
 - [ ] Unverified library behaviour is marked UNVERIFIED, not stated as

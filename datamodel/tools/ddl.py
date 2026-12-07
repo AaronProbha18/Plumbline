@@ -3,14 +3,21 @@
 build_objects() returns a plain dict describing every database object; render_full() renders it
 as the DDL the plumbline-drift job loads into Postgres.
 """
+
 from __future__ import annotations
 
 import argparse
-import json
-import pathlib
 import sys
 
-from model import DEFAULT_MODEL, Model, all_columns, column_type, con_name, load, model_dir
+from model import (
+    DEFAULT_MODEL,
+    Model,
+    all_columns,
+    column_type,
+    con_name,
+    load,
+    model_dir,
+)
 
 HEADER = "-- GENERATED from domains/**/*.yaml. Do not edit. Change the YAML and run `make ddl`.\n"
 
@@ -41,7 +48,8 @@ def build_objects(m: Model) -> dict:
             if c.references:
                 rt, rc = c.references.split(".")
                 cons[con_name("fk", t.table, [c.name])] = (
-                    f"FOREIGN KEY ({c.name}) REFERENCES {rt} ({rc}) ON DELETE {c.on_delete.upper()}")
+                    f"FOREIGN KEY ({c.name}) REFERENCES {rt} ({rc}) ON DELETE {c.on_delete.upper()}"
+                )
         for grp in t.unique:
             cons[con_name("uq", t.table, grp)] = f"UNIQUE ({', '.join(grp)})"
         for ck in t.checks:
@@ -56,7 +64,12 @@ def build_objects(m: Model) -> dict:
                 sql += f" WHERE {ix.where}"
             idx[name] = sql + ";"
 
-        tables[t.table] = {"domain": t.domain, "columns": columns, "constraints": cons, "indexes": idx}
+        tables[t.table] = {
+            "domain": t.domain,
+            "columns": columns,
+            "constraints": cons,
+            "indexes": idx,
+        }
     return {"tables": tables}
 
 

@@ -14,8 +14,8 @@ For the frontend hook, run `npm install` in `frontend/` once.
 
 | Hook | Checks | Files |
 | --- | --- | --- |
-| `ruff check --fix` | lint, with fixes | `backend/**/*.py` |
-| `ruff format` | formatting | `backend/**/*.py` |
+| `ruff check --fix` | lint, with fixes | `{backend,datamodel,evals}/**/*.py` |
+| `ruff format` | formatting | `{backend,datamodel,evals}/**/*.py` |
 | `oxlint` | frontend lint | `frontend/` scripts |
 | `typos` | spelling, using `.typos.toml` | all |
 | `gitleaks` | secrets in the staged changes | all |

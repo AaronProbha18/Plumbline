@@ -1,0 +1,33 @@
+---
+config:
+  theme: base
+  fontFamily: "Segoe UI, Helvetica, Arial, sans-serif"
+  htmlLabels: false
+  themeVariables:
+    fontSize: "15px"
+    primaryColor: "#FFFFFF"
+    primaryTextColor: "#15171C"
+    primaryBorderColor: "#3A3F48"
+    lineColor: "#3A3F48"
+    edgeLabelBackground: "#F6F5F1"
+    clusterBkg: "#EBE9E1"
+    clusterBorder: "#3A3F48"
+    titleColor: "#15171C"
+  flowchart:
+    htmlLabels: false
+    padding: 14
+    wrappingWidth: 170
+---
+%% Regenerate: npx -p @mermaid-js/mermaid-cli@11.4.2 mmdc -i ask-flow.mmd -o ask-flow.svg -b "#F6F5F1"
+flowchart TD
+  Q[Your question] --> F[Find the passages in your documents that are most like the question]
+  F --> S{{Is the best passage similar enough?}}
+  S -- No --> N[Says it can't answer]
+  S -- Yes --> W[The chat model writes an answer from those passages only, citing each one]
+  W --> C{{Did it answer from the passages, with citations?}}
+  C -- No --> N
+  C -- Yes --> A[Shows the answer with its citations]
+  classDef terminal fill:#15171C,stroke:#15171C,color:#F6F5F1
+  class Q,N,A terminal
+  classDef gate fill:#F3E3BD,stroke:#8A5F00,color:#15171C
+  class S,C gate
