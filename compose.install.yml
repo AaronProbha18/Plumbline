@@ -1,0 +1,99 @@
+# User compose file written by install.sh / install.ps1 to ~/.plumbline.
+# Not for development: the repo's docker-compose.yml is that.
+# Settings come from the .env next to this file.
+name: plumbline-app # own project name, so it never shares volumes with a dev checkout
+
+x-ollama: &ollama
+  image: ollama/ollama:latest
+  restart: unless-stopped
+  volumes:
+    - ollama:/root/.ollama
+  healthcheck:
+    test: ["CMD", "ollama", "list"]
+    interval: 5s
+    timeout: 5s
+    retries: 20
+
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: plumbline
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run install.sh to create .env}
+      POSTGRES_DB: plumbline
+    # No host port: the app reaches it as `db`, so a Postgres on host 5432 never clashes.
+    volumes:
+      - pgdata:/var/lib/postgresql # pg18+ image volume root
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Bundled Ollama, started with --profile bundled (CPU) or --profile bundled-nvidia.
+  ollama:
+    <<: *ollama
+    profiles: [bundled]
+
+  ollama-nvidia:
+    <<: *ollama
+    profiles: [bundled-nvidia]
+    networks:
+      default:
+        aliases: [ollama] # same address as the CPU service
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # One-shot: pulls the chat and embedding models through the provider's /api/pull.
+  models:
+    image: curlimages/curl:latest
+    restart: "no"
+    env_file: .env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      ollama:
+        condition: service_healthy
+        required: false
+      ollama-nvidia:
+        condition: service_healthy
+        required: false
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        for id in "$${PLUMBLINE_LLM#ollama:}" "$${PLUMBLINE_EMBEDDINGS#ollama:}"; do
+          echo "Pulling $$id"
+          { curl -sS -N --fail-with-body "$${PLUMBLINE_MODEL_BASE_URL}/api/pull" \
+              -d "{\"model\":\"$$id\"}" || : > /tmp/failed; } |
+            while IFS= read -r line; do
+              echo "$$line"
+              case "$$line" in *'"error"'*) : > /tmp/failed ;; esac
+            done
+          [ ! -e /tmp/failed ] || { echo "Pulling $$id failed"; exit 1; }
+        done
+
+  app:
+    image: ghcr.io/aaronprobha18/plumbline:${PLUMBLINE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://plumbline:${POSTGRES_PASSWORD:?run install.sh to create .env}@db:5432/plumbline
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # reach Ollama running on the host
+    depends_on:
+      db:
+        condition: service_healthy
+      models:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  ollama:

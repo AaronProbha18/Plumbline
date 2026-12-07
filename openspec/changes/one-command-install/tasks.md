@@ -4,7 +4,7 @@
 
 ## 2. Compose and defaults
 
-- [ ] 2.1 `install-defaults.json` (GPU and RAM rule, model ids in today's format, embedding dimension 768, `.env` template) and `compose.install.yml` (`db` with no host port; `app` from GHCR; `ollama` under profile `bundled` with an `ollama list` healthcheck and the NVIDIA device when asked; one-shot `models` pulling via `/api/pull`; `app` waits for `models` to complete). Test: `docker compose -f compose.install.yml config` passes for both profiles, and a manual `up` with host Postgres on 5432 starts.
+- [x] 2.1 `install-defaults.json` (GPU and RAM rule, model ids in today's format, embedding dimension 768, `.env` template) and `compose.install.yml` (`db` with no host port; `app` from GHCR; `ollama` under profile `bundled` with an `ollama list` healthcheck and the NVIDIA device when asked; one-shot `models` pulling via `/api/pull`; `app` waits for `models` to complete). Test: `docker compose -f compose.install.yml config` passes for both profiles, and a manual `up` with host Postgres on 5432 starts.
 
 ## 3. Scripts
 
