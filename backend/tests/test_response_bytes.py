@@ -484,6 +484,17 @@ def test_quality_from_fixture(plain, spy, monkeypatch, name, state):
     assert r.json()["state"] == state
 
 
+def test_quality_ignores_per_question(plain, monkeypatch):
+    bodies = []
+    for name in ("with_counts", "with_per_question"):
+        monkeypatch.setenv(
+            "PLUMBLINE_EVAL_SUMMARY", str(QUALITY_FIXTURES / f"{name}.json")
+        )
+        bodies.append(plain.get("/quality").content)
+
+    assert bodies[0] == bodies[1] and b"per_question" not in bodies[1]
+
+
 def test_quality_not_measured_is_exactly_two_keys(plain, monkeypatch):
     monkeypatch.setenv("PLUMBLINE_EVAL_SUMMARY", str(QUALITY_FIXTURES / "nope.json"))
 
