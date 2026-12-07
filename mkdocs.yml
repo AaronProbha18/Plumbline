@@ -48,6 +48,7 @@ nav:
       - Model providers: run/model-providers.md
       - Upgrading: run/upgrading.md
       - Your data: run/your-data.md
+      - Privacy: run/privacy.md
   - Develop:
       - Guides:
           - Backend: guides/backend-development-guide.md
