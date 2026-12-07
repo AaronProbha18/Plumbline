@@ -216,31 +216,20 @@ def test_summary_lists_per_question_flags_in_golden_order(evals_dir, tmp_path):
     _, report = _run(evals_dir, tmp_path, llm=AbstainsOnOneAnswerable())
 
     pdf = _summary(report)["connectors"]["pdf"]
-    by_id = {q["id"]: q for q in pdf["per_question"]}
-    assert [q["id"] for q in pdf["per_question"]] == [i["id"] for i in golden]
     assert pdf["questions"] == len(pdf["per_question"]) == 40
     assert all(
         list(q) == ["id", "correct", "faithful", "abstained"]
         for q in pdf["per_question"]
     )
-    assert by_id[refused["id"]] == {
-        "id": refused["id"],
-        "correct": False,
-        "faithful": None,
-        "abstained": True,
-    }
-    for item in golden:
-        q = by_id[item["id"]]
+
+    def expected(item):
         if not item["answerable"]:
-            assert q["correct"] is None and q["abstained"] is True
-            assert q["faithful"] is None
-        elif item is not refused:
-            assert q == {
-                "id": item["id"],
-                "correct": True,
-                "faithful": True,
-                "abstained": False,
-            }
+            return {"correct": None, "faithful": None, "abstained": True}
+        if item is refused:
+            return {"correct": False, "faithful": None, "abstained": True}
+        return {"correct": True, "faithful": True, "abstained": False}
+
+    assert pdf["per_question"] == [{"id": i["id"], **expected(i)} for i in golden]
 
 
 def test_summary_written_when_judge_not_validated(evals_dir, tmp_path):
