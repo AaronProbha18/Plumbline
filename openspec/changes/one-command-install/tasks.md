@@ -19,5 +19,5 @@
 ## 5. Benchmark and docs
 
 - [ ] 5.1 Benchmark on the 16 GB M1 (native Ollama) and the CPU-only 16 GB Windows laptop: time to first token and to a full answer for both chat models. Confirm or change the rule in `install-defaults.json`. Update *Get started › Choosing a model* with the results and the machines covered.
-- [ ] 5.2 README: the one command is the Quickstart, and clone-and-build moves to Development. Update *Get started › Install* for the one-command path, with a short "Verify before running" option (download the script and `SHA256SUMS`, check, then run); the one line stays the default, using the URL only once the first release with the assets exists. `mkdocs build --strict`, `check_links.py` and typos pass.
+- [x] 5.2 README: the one command is the Quickstart, and clone-and-build moves to Development. Update *Get started › Install* for the one-command path, with a short "Verify before running" option (download the script and `SHA256SUMS`, check, then run); the one line stays the default, using the URL only once the first release with the assets exists. `mkdocs build --strict`, `check_links.py` and typos pass.
 - [ ] 5.3 Manual check, recorded in `verification.md`: macOS with and without Ollama, Windows without Ollama, a re-run upgrade keeping documents, and Docker stopped (exits non-zero, changes nothing).
