@@ -13,7 +13,8 @@ from plumbline.answering.prompts import (
     RETRY_NO_CITATION,
     RETRY_NO_TEXT,
 )
-from plumbline.answering.retrieval import DEFAULT_TOP_K, RetrievedChunk
+from plumbline.answering.retrieval import DEFAULT_TOP_K
+from plumbline.core.retrieval import RetrievedChunk
 
 # Calibrated in rag-foundation task 7.4 (M1 baseline): 0.2 did not raise correctness,
 # so 0.3 stays. Changing it is an answer-quality change: re-run the evals.

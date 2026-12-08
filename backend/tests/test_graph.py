@@ -4,7 +4,8 @@ from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
 from plumbline.answering.graph import _classify, build_graph
 from plumbline.answering.prompts import ABSTAIN_MESSAGE
-from plumbline.answering.retrieval import DEFAULT_TOP_K, RetrievedChunk
+from plumbline.answering.retrieval import DEFAULT_TOP_K
+from plumbline.core.retrieval import RetrievedChunk
 
 
 def _chunk(i: int, score: float) -> RetrievedChunk:

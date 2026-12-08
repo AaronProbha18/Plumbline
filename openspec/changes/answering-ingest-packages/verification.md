@@ -8,3 +8,4 @@ Partial: rag-verify extends this file once every task is done.
 - Embedding model: `ollama:nomic-embed-text` (768 dims), Ollama container `plumbline-99-parity-ollama` on host port 11435 (`PLUMBLINE_MODEL_BASE_URL`), digest `0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f`.
 - Pre-move dump: `.parity/main.jsonl` (gitignored), taken at commit 5c6db97 with no production changes; 800 rows. A second dump on the same tree compared identical, so query embeddings are repeatable.
 - `--compare` checked by hand: self-compare exit 0, 1e-5 nudge exit 1, 1e-7 nudge exit 0, altered digest refused (exit 1).
+- Commit 4dbb8ca (task 2.1) had only a partial test run (link, boundary and graph tests, after the one failing link test was fixed). Task 2.2's full backend run (794 passed, 1 skipped) passed on top of it.

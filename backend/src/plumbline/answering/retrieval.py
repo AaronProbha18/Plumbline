@@ -1,23 +1,12 @@
 """Exact cosine top-k search over stored chunks."""
 
-from dataclasses import dataclass
-
 import psycopg
+
+from plumbline.core.retrieval import RetrievedChunk
 
 # Chunks retrieved per question, the one value for answering (graph), the eval runner
 # and the starter-question check (which create_app() gives it).
 DEFAULT_TOP_K = 5
-
-
-@dataclass(frozen=True)
-class RetrievedChunk:
-    chunk_id: int  # internal; never sent to clients
-    document_id: str  # public doc_<ULID>
-    title: str
-    locator: str
-    text: str
-    score: float  # cosine similarity, higher is closer
-    filename: str = ""  # internal; recorded with answers, never sent to clients
 
 
 def retrieve(
