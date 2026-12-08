@@ -12,13 +12,16 @@ must be used for both runs.
     # exit 0: same chunk ids and ranks, scores within 1e-6
     uv run python ../scripts/retrieval_parity.py --compare ../.parity/main.jsonl ../.parity/branch.jsonl
 
-The dump asks every eval question unscoped and with the lowest collection id as
+The first line of a dump records the embedding model id and its Ollama digest
+(from `<PLUMBLINE_MODEL_BASE_URL>/api/tags`); `--compare` refuses two dumps whose
+header differs. The dump asks every eval question unscoped and with the lowest collection id as
 scope. It is read-only. `.parity/` is gitignored; never commit a dump.
 """
 
 import argparse
 import json
 import sys
+import urllib.request
 from pathlib import Path
 
 import psycopg
@@ -33,6 +36,20 @@ TOLERANCE = 1e-6
 KEY = ("question", "scope", "rank", "chunk_id")
 
 
+def _model_header(settings: Settings) -> dict:
+    """Embedding model id and its Ollama digest, so a compare can refuse mixed models."""
+    provider, _, name = (settings.embeddings or "").partition(":")
+    if provider != "ollama":
+        raise SystemExit("PLUMBLINE_EMBEDDINGS must be an ollama:<model> id")
+    base = settings.model_base_url or "http://localhost:11434"
+    with urllib.request.urlopen(f"{base}/api/tags", timeout=10) as r:
+        models_ = json.load(r)["models"]
+    digests = [m["digest"] for m in models_ if m["name"] in (name, f"{name}:latest")]
+    if len(digests) != 1:
+        raise SystemExit(f"cannot find a digest for {name} at {base}/api/tags")
+    return {"embeddings": settings.embeddings, "digest": digests[0]}
+
+
 def dump(out: Path) -> int:
     settings = Settings.from_env()
     questions = [
@@ -40,6 +57,7 @@ def dump(out: Path) -> int:
         for path in sorted(EVALS_DIR.glob("connectors/*/golden.yaml"))
         for item in load_golden(path)
     ]
+    header = _model_header(settings)
     embeddings = models.embeddings(settings)
     out.parent.mkdir(parents=True, exist_ok=True)
     with psycopg.connect(settings.database_url, autocommit=True) as conn:
@@ -47,11 +65,15 @@ def dump(out: Path) -> int:
             "SELECT id, public_id FROM collections ORDER BY id LIMIT 1"
         ).fetchone()
         if row is None:
-            print("no collection in the database; create one in the app first", file=sys.stderr)
+            print(
+                "no collection in the database; create one in the app first",
+                file=sys.stderr,
+            )
             return 1
         collection_id, public_id = row
         scopes = (("all", None), (public_id, [collection_id]))
         with out.open("w", encoding="utf-8") as f:
+            f.write(json.dumps({"header": header}) + "\n")
             for question in questions:
                 for scope, ids in scopes:
                     chunks = retrieve(
@@ -75,8 +97,15 @@ def dump(out: Path) -> int:
 
 
 def compare(a: Path, b: Path) -> int:
-    rows_a = [json.loads(line) for line in a.read_text(encoding="utf-8").splitlines()]
-    rows_b = [json.loads(line) for line in b.read_text(encoding="utf-8").splitlines()]
+    rows_a, rows_b = (
+        [json.loads(x) for x in p.read_text("utf-8").splitlines()] for p in (a, b)
+    )
+    if rows_a[0].get("header") != rows_b[0].get("header"):
+        print("refusing to compare: embedding model or digest differs")
+        print(f"  A: {rows_a[0].get('header')}")
+        print(f"  B: {rows_b[0].get('header')}")
+        return 1
+    rows_a, rows_b = rows_a[1:], rows_b[1:]
     for i in range(max(len(rows_a), len(rows_b))):
         ra = rows_a[i] if i < len(rows_a) else None
         rb = rows_b[i] if i < len(rows_b) else None
