@@ -3,6 +3,7 @@
 # check the first Dependabot run, and rename the file to compose.yaml-style if it does not.
 version: 2
 updates:
+  # Also bumps the base images in the root Dockerfile: intended.
   - package-ecosystem: docker
     directory: /
     schedule:
