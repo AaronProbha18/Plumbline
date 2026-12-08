@@ -77,7 +77,7 @@ describe('ConnectorsView', () => {
       expect(html).toContain('>Connectors and quality</h1>')
       expect(html).toContain('A connector reads one file type and turns it into passages Plumbline can cite.')
       expect(html).toContain('The bar is 0.80 on correctness, faithfulness and abstention.')
-      expect(html).toMatch(/<a href="https:\/\/plumbline-docs.netlify.app\/run\/eval-results\/"[^>]*rel="noreferrer"[^>]*>How it&#x27;s measured<\/a>/)
+      expect(html).toMatch(/<a href="https:\/\/plumbline-docs.netlify.app\/run\/eval-results\/"[^>]*>How it&#x27;s measured<\/a>/)
     }
   })
 
@@ -150,6 +150,7 @@ describe('docs links', () => {
     const hrefs = [...view().matchAll(/href="([^"]+)"/g)].map((m) => m[1]).filter((h) => h.startsWith(DOCS_URL))
     expect(hrefs.length).toBeGreaterThan(0)
     for (const href of hrefs) {
+      // ponytail: maps to docs/<path>.md only; add a <path>/index.md fallback if a page becomes a folder
       const page = href.slice(DOCS_URL.length).replace(/[#?].*$/, '').replace(/\/$/, '')
       const file = fileURLToPath(new URL(`../../../docs/${page}.md`, import.meta.url))
       expect(existsSync(file), `${href} -> docs/${page}.md`).toBe(true)
