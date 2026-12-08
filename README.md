@@ -46,7 +46,7 @@ provider other than Ollama, see
 
 ```bash
 docker compose up -d db                     # Postgres + pgvector only
-# Port 5432 taken? Set POSTGRES_PORT=5434 in .env, and DATABASE_URL=postgresql://plumbline:plumbline@localhost:5434/plumbline
+# Port 5432 taken? Set POSTGRES_PORT=5434 in .env, and DATABASE_URL=postgresql://plumbline:plumbline@127.0.0.1:5434/plumbline
 # in your shell. .env alone does not move the tests or Alembic.
 
 cd backend

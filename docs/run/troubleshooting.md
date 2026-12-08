@@ -40,11 +40,14 @@ about the port.
 - move the database by setting `POSTGRES_PORT=5434` in `.env`. Plumbline
   itself reaches its database inside Docker, so it is unaffected. If you
   run the tests, Alembic or the evaluation command from your own shell,
-  also set `DATABASE_URL=postgresql://plumbline:plumbline@localhost:5434/plumbline`
+  also set `DATABASE_URL=postgresql://plumbline:plumbline@127.0.0.1:5434/plumbline`
   there; `.env` alone does not move them.
 
 The database is published on `127.0.0.1` only, so other machines on your
 network cannot reach it.
+
+Use `127.0.0.1`, not `localhost`, in `DATABASE_URL`. On some Windows setups
+`localhost` tries IPv6 first and each connection stalls for several seconds.
 
 ## Changing the embedding model
 

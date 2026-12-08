@@ -175,7 +175,7 @@ npm test
 # stack (from repo root)
 docker compose up -d db            # Postgres + pgvector for dev and tests
 # 5432 taken (another worktree)? Set POSTGRES_PORT=5434 in .env, and export
-# DATABASE_URL=postgresql://plumbline:plumbline@localhost:5434/plumbline in the shell.
+# DATABASE_URL=postgresql://plumbline:plumbline@127.0.0.1:5434/plumbline in the shell.
 # .env alone does not move the tests, Alembic or the eval CLI.
 docker compose up --build          # full app on :8000, builds your code (plain `up` pulls the image)
 sh scripts/smoke.sh                # health, one upload, one chat
