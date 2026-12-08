@@ -15,7 +15,7 @@ Every task's commit leaves the full backend suite green, including `test_boundar
 
 ## 4. Docs
 
-- [ ] 4.1 `docs/architecture/overview.md`: the `answering/`, `ingest/`, `Retriever` and `infra/pgvector.py` layout. Test: `mkdocs build --strict`, `check_links.py`.
+- [x] 4.1 `docs/architecture/overview.md`: the `answering/`, `ingest/`, `Retriever` and `infra/pgvector.py` layout. Test: `mkdocs build --strict`, `check_links.py`.
 
 ## 5. Eval
 

@@ -44,6 +44,10 @@ goes:
 | a file connector | its own package, registered under the `plumbline.connectors` entry point ([guide](../guides/connector-development-guide.md)); built-ins in `backend/src/plumbline/connectors/builtin/` |
 | an API route | `backend/src/plumbline/features/<name>/routes.py`, an `APIRouter` that `create_app()` in `api/app.py` includes (thin: validate, call a module; errors are mapped once in `api/errors.py`). Providers (`get_conn`, `get_retriever`, `get_recorder`, ...) and the model caches live in `api/deps.py`. `get_conn` borrows a connection from the pool that the app's lifespan opens (`infra/db.py`, stored on `app.state.pool`); the pool is per process, so N workers hold up to N x `PLUMBLINE_DB_POOL_MAX` Postgres connections. `tests/test_boundaries.py` limits what a routes file may import (ADR 0005); today's flat-module imports sit in its temporary `LEGACY_ROUTE_IMPORTS` allowlist, and a service's (none today) in `LEGACY_SERVICE_IMPORTS`; each entry names the issue that removes it, and an entry the file no longer needs fails the test |
 | a schema change | a new revision in `backend/migrations/versions/` |
+| the answer graph, its prompts and the retrieval settings | `backend/src/plumbline/answering/`: `graph.py` (retrieve, then generate or abstain), `prompts.py` (the prompt, the retry prompts, the fixed replies), `retrieval.py` (`DEFAULT_TOP_K`). The graph takes a `Retriever` and a `Scope` per question and never sees SQL |
+| chunking and the ingestion pipeline | `backend/src/plumbline/ingest/`: `chunking.py`, `pipeline.py` (`ingest`: hash, dedupe, parse, chunk, embed, one transaction); `ingest` re-exports `ParseError`, so `features/documents/service.py` imports it from there |
+| what retrieval takes and returns, and the `Retriever` port | `backend/src/plumbline/core/retrieval.py` (`Scope`: `None` is all documents, `()` none, ids only those collections; `RetrievedChunk`) and `core/protocols.py` (`Retriever.retrieve(question, scope, top_k)`) |
+| a new search strategy (hybrid search, reranking) | a new `Retriever` in `backend/src/plumbline/infra/` beside `pgvector.py` (`PgVectorRetriever(conn, embeddings)`: exact cosine top-k, scope applied in SQL before ranking), built in the composition root that needs it (`api/deps.py`, `api/app.py`, `evals/runner.py`); callers pass `top_k` explicitly |
 | a UI page or component | `frontend/src/chat/`, `conversations/`, `documents/`, `collections/`, `connectors/`, `unanswered/` or `shell/` (navigation and layout), or a new folder per feature; vendored kit parts in `frontend/src/components/` ([guide §4.1](../guides/frontend-development-guide.md#4-components)) |
 | the quality summary the UI shows | `backend/src/plumbline/features/quality/service.py` (`GET /quality`); the Connectors page reads it |
 | the chat model's status (active or unavailable, with a fixed reason) | `backend/src/plumbline/model_status.py`, called by `GET /models/chat/status[?refresh=true]`. An `ollama:` model is looked up with `GET {base}/api/tags` (2 s timeout); any other provider gets one tiny prompt. The result is cached in memory for 30 s per process and `refresh=true` skips the cache. Reasons are fixed ("Model server not reachable", "Model not installed", "Model check failed", "No model configured"); no URL, key or exception text reaches the client. `GET /health` is unchanged and never calls the model |
@@ -436,6 +440,14 @@ fails CI.
 - **The graph knows nothing about HTTP or the database.** `answering/graph.py` gets
   a `Retriever` and an LLM injected. That's why it is tested with
   fakes and no Postgres.
+- **Every retrieval goes through a `Retriever`.** Chat, single re-check, the
+  re-check-all and starter-question jobs, and the eval CLI call
+  `Retriever.retrieve(question, scope, top_k)`; only `infra/pgvector.py`
+  holds the search SQL. Each composition root builds the retriever on its own
+  connection (a job on the job's pool connection). The graph requires a
+  `Scope`: a caller that forgets one fails instead of searching every
+  document, and the sweep and re-check jobs pass `Scope()` (all documents)
+  explicitly.
 - **Built-in connectors use only the public contract**
   (`plumbline.connectors.contract`), the same surface a third-party
   connector gets. If a built-in needs more, the contract is missing
