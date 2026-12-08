@@ -290,3 +290,92 @@ def test_feature_schemas_import_only_pydantic_stdlib_and_core():
                 or top in sys.stdlib_module_names
                 or _in(module, "plumbline.core")
             ), f"{path.relative_to(PKG).as_posix()} imports {module}"
+
+
+# Package-root modules not yet moved into a layer. #182 moves them and then asserts
+# the package root holds only layers; delete this set there.
+ROOT_FILES = {"models.py", "db.py", "model_status.py"}
+
+# Composition roots: the only files outside infra/ that may import plumbline.infra
+# (ADR 0005). `features/*/cli.py` is matched by pattern in `_is_composition_root`.
+COMPOSITION_ROOTS = {"api/app.py", "api/deps.py", "evals/runner.py"}
+
+
+def _is_composition_root(rel: str) -> bool:
+    return rel in COMPOSITION_ROOTS or bool(re.fullmatch(r"features/\w+/cli\.py", rel))
+
+
+def _assert_imports_only(rel_glob: str, allowed) -> None:
+    """Every file matching `rel_glob` imports only plumbline modules `allowed(path, module)` accepts."""
+    files = list(PKG.glob(rel_glob))
+    assert files, f"no files match {rel_glob}"
+    for path in files:
+        bad = {m for m in _plumbline_imports(path) if not allowed(path, m)}
+        assert not bad, f"{path.relative_to(PKG).as_posix()} imports {sorted(bad)}"
+
+
+def test_ingest_imports_only_core_and_connectors():
+    _assert_imports_only(
+        "ingest/**/*.py",
+        lambda p, m: _in(
+            m, "plumbline.core", "plumbline.connectors", "plumbline.ingest"
+        ),
+    )
+
+
+def test_answering_imports_only_core():
+    _assert_imports_only(
+        "answering/**/*.py",
+        lambda p, m: _in(m, "plumbline.core", "plumbline.answering"),
+    )
+
+
+def test_infra_imports_only_core():
+    _assert_imports_only(
+        "infra/**/*.py",
+        lambda p, m: _in(m, "plumbline.core", "plumbline.infra"),
+    )
+
+
+def _feature_allows(path: Path, module: str, *, infra: bool = False) -> bool:
+    own = f"plumbline.features.{path.parent.name}"
+    return (
+        _in(module, "plumbline.core", "plumbline.ingest", "plumbline.answering", own)
+        or bool(re.fullmatch(r"plumbline\.features\.\w+\.service", module))
+        or (infra and _in(module, "plumbline.infra"))
+    )
+
+
+def test_feature_files_import_only_their_layer_neighbours():
+    # routes.py has its own test (it may import api.deps); cli.py is the next test.
+    files = [
+        p for p in PKG.glob("features/*/*.py") if p.name not in {"routes.py", "cli.py"}
+    ]
+    assert files, "no feature files found"
+    for path in files:
+        bad = {m for m in _plumbline_imports(path) if not _feature_allows(path, m)}
+        assert not bad, f"{path.relative_to(PKG).as_posix()} imports {sorted(bad)}"
+
+
+def test_feature_cli_may_also_import_infra():
+    for path in PKG.glob("features/*/cli.py"):
+        bad = {
+            m
+            for m in _plumbline_imports(path)
+            if not _feature_allows(path, m, infra=True)
+        }
+        assert not bad, f"{path.relative_to(PKG).as_posix()} imports {sorted(bad)}"
+
+
+def test_only_composition_roots_import_infra():
+    for path in PKG.rglob("*.py"):
+        rel = path.relative_to(PKG).as_posix()
+        if rel.startswith("infra/") or _is_composition_root(rel):
+            continue
+        bad = {m for m in _plumbline_imports(path) if _in(m, "plumbline.infra")}
+        assert not bad, f"{rel} imports {sorted(bad)}"
+
+
+def test_package_root_holds_only_allowlisted_modules():
+    stray = {p.name for p in PKG.glob("*.py") if p.name != "__init__.py"} - ROOT_FILES
+    assert not stray, f"{sorted(stray)} at the package root; put each in a layer"

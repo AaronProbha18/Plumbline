@@ -4,6 +4,7 @@
 
 Accepted.
 Amended: #95: record_answer opens no transaction.
+Amended: 2026-12: `api/deps.py` added as a composition root; it builds the per-request retriever (#99).
 Architecture and technical sign-off: business tech review.
 Issue #87.
 

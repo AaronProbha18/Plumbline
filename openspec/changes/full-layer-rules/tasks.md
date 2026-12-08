@@ -1,6 +1,6 @@
 ## 1. Layer rules
 
-- [ ] 1.1 Confirm every boundary test reads files only through the module-level `PKG` (record any that don't; route them through `PKG` first). Add one test per ADR 0005 layer row (`core`, `ingest`, `answering`, features, `infra`) and the composition-root rule for `infra` (`api/app.py`, `api/deps.py`, `evals/runner.py`, feature `cli.py`); each failure message names the file and the import. Add the named root-file allowlist (`models.py`, `db.py`, `model_status.py`, comment naming #182). Add the dated amendment line to ADR 0005. Test: the suite passes on this tree; each new test shown failing once by hand.
+- [x] 1.1 Confirm every boundary test reads files only through the module-level `PKG` (record any that don't; route them through `PKG` first). Add one test per ADR 0005 layer row (`core`, `ingest`, `answering`, features, `infra`) and the composition-root rule for `infra` (`api/app.py`, `api/deps.py`, `evals/runner.py`, feature `cli.py`); each failure message names the file and the import. Add the named root-file allowlist (`models.py`, `db.py`, `model_status.py`, comment naming #182). Add the dated amendment line to ADR 0005. Test: the suite passes on this tree; each new test shown failing once by hand.
 
 ## 2. Permanent evidence
 
