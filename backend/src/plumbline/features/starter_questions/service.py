@@ -131,9 +131,10 @@ def process_document(
     kept questions and the run row (`failed_attempts` of an earlier failure is kept).
     `top_k` is answering's own, given by the caller. Any error before that propagates
     and stores nothing; recording the failure is `sweep`'s job. `generated` counts the questions that
-    survived parsing; a question is kept when `retriever.retrieve(question, Scope(), top_k)` has a top
-    score at or above `threshold` and returns the chunk it was written from. If the
-    document was deleted meanwhile, nothing is stored and `kept` is 0.
+    survived parsing; a question is kept when `retriever.retrieve(question, Scope(),
+    top_k)` has a top score at or above `threshold` and returns the chunk it was
+    written from. If the document was deleted meanwhile, nothing is stored and `kept`
+    is 0.
     """
     chunks = repo.chunks_at(
         conn, document_pk, pick_passages(repo.chunk_count(conn, document_pk))

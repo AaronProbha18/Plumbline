@@ -27,11 +27,11 @@ from pathlib import Path
 import psycopg
 
 from plumbline import models
+from plumbline.answering.retrieval import DEFAULT_TOP_K
+from plumbline.core.retrieval import Scope
 from plumbline.core.settings import Settings
 from plumbline.evals.golden import load_golden
 from plumbline.evals.runner import EVALS_DIR
-from plumbline.answering.retrieval import DEFAULT_TOP_K
-from plumbline.core.retrieval import Scope
 from plumbline.infra.pgvector import PgVectorRetriever
 
 TOLERANCE = 1e-6
@@ -101,6 +101,9 @@ def compare(a: Path, b: Path) -> int:
     rows_a, rows_b = (
         [json.loads(x) for x in p.read_text("utf-8").splitlines()] for p in (a, b)
     )
+    if not rows_a or not rows_b:
+        print("refusing to compare: a dump is empty")
+        return 1
     if rows_a[0].get("header") != rows_b[0].get("header"):
         print("refusing to compare: embedding model or digest differs")
         print(f"  A: {rows_a[0].get('header')}")
