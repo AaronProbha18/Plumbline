@@ -1,11 +1,12 @@
 from pathlib import Path
 
+from fake_retriever import FakeRetriever
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
 from plumbline.answering.graph import _classify, build_graph
 from plumbline.answering.prompts import ABSTAIN_MESSAGE
 from plumbline.answering.retrieval import DEFAULT_TOP_K
-from plumbline.core.retrieval import RetrievedChunk
+from plumbline.core.retrieval import RetrievedChunk, Scope
 
 
 def _chunk(i: int, score: float) -> RetrievedChunk:
@@ -29,10 +30,14 @@ class RecordingLLM:
         return self.model.invoke(prompt)
 
 
+def _state():
+    return {"question": "What is the refund window?", "scope": Scope()}
+
+
 def _run(chunks, reply="unused", threshold=0.3):
     llm = RecordingLLM(*([reply] if isinstance(reply, str) else reply))
-    graph = build_graph(lambda q, k: chunks[:k], llm, threshold=threshold)
-    return graph.invoke({"question": "What is the refund window?"}), llm
+    graph = build_graph(FakeRetriever(chunks), llm, threshold=threshold)
+    return graph.invoke(_state()), llm
 
 
 def test_answer_with_citations():
@@ -166,18 +171,25 @@ def test_out_of_range_marker_plus_valid_is_citation_only():
     assert _classify("14 days [c1]", 1) == "answer"
 
 
+def test_the_graph_retrieves_with_the_scope_it_is_given():
+    retriever = FakeRetriever()
+
+    build_graph(retriever, RecordingLLM("unused")).invoke(
+        {"question": "Q?", "scope": Scope((3,))}
+    )
+
+    assert retriever.calls == [("Q?", Scope((3,)), DEFAULT_TOP_K)]
+
+
 def test_the_graph_retrieves_with_default_top_k_unless_told_otherwise():
-    asked = []
+    retriever = FakeRetriever()
     llm = RecordingLLM("unused")
+    state = {"question": "Q?", "scope": Scope()}
 
-    def retriever(q, k):
-        asked.append(k)
-        return []
+    build_graph(retriever, llm).invoke(state)
+    build_graph(retriever, llm, top_k=2).invoke(state)
 
-    build_graph(retriever, llm).invoke({"question": "Q?"})
-    build_graph(retriever, llm, top_k=2).invoke({"question": "Q?"})
-
-    assert asked == [DEFAULT_TOP_K, 2]
+    assert [k for _, _, k in retriever.calls] == [DEFAULT_TOP_K, 2]
     assert DEFAULT_TOP_K == 5  # the value answering has always used
 
 
@@ -185,9 +197,7 @@ def test_prompt_bytes_unchanged():
     chunks = [_chunk(1, 0.9), _chunk(2, 0.8)]
     llm = RecordingLLM("x [c1]")
 
-    build_graph(lambda q, k: chunks[:k], llm).invoke(
-        {"question": "What is the refund window?"}
-    )
+    build_graph(FakeRetriever(chunks), llm).invoke(_state())
 
     fixture = Path(__file__).parent / "fixtures" / "prompt_parity.txt"
     assert llm.prompts[0].encode("utf-8") == fixture.read_bytes()

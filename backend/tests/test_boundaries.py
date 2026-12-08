@@ -23,6 +23,7 @@ def test_graph_knows_nothing_about_http_or_db():
     imports = _imports(PKG / "answering" / "graph.py")
 
     assert not {m for m in imports if m.split(".")[0] in {"psycopg", "fastapi"}}
+    assert not {m for m in imports if _in(m, "plumbline.infra")}
 
 
 def test_builtin_connectors_use_only_the_public_contract():

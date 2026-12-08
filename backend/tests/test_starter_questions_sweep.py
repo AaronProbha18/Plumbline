@@ -320,11 +320,14 @@ def test_an_unreachable_embeddings_server_fails_the_job_and_burns_no_attempt(
     httpx.ConnectError (observed with Ollama stopped and on a closed port)."""
     doc = _seed(conn, [0, 40, 80])
 
-    def down(question, top_k):
-        try:
-            raise httpx.ConnectError("refused")
-        except httpx.ConnectError as cause:
-            raise ConnectionError("embeddings unreachable") from cause
+    class Down:
+        def retrieve(self, question, scope, top_k):
+            try:
+                raise httpx.ConnectError("refused")
+            except httpx.ConnectError as cause:
+                raise ConnectionError("embeddings unreachable") from cause
+
+    down = Down()
 
     job_handlers["starter_questions"] = lambda c, payload, progress: service.sweep(
         c, Replies(GOOD), down, THRESHOLD, TOP_K, progress

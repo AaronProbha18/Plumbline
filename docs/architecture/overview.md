@@ -24,7 +24,7 @@ flowchart LR
   API --> COL[features/collections: service -> repo] --> DB
   ING --> C[connectors via entry points]
   ING --> DB[(Postgres + pgvector)]
-  G --> R[answering.retrieval.retrieve] --> DB
+  G --> R[infra.pgvector.PgVectorRetriever] --> DB
   ING --> M[models.py: LangChain initializers]
   G --> M
   M --> P[Model provider, e.g. Ollama]
@@ -118,8 +118,8 @@ the last file, one `starter_questions` job is queued if any file created a docum
    `[]` means All documents. If the resolved scope holds no documents, the
    stream is `scope_empty` then `done` (no `answer_id`), with no graph run
    and nothing recorded.
-2. `answering.graph.build_graph` runs `retrieve` (`answering.retrieval.retrieve`: exact cosine
-   top-k). With a scope, `collection_ids` filters the chunk query in SQL
+2. `answering.graph.build_graph` runs `retrieve` (a `Retriever`, `infra/pgvector.py`: exact cosine
+   top-k). With a scope, `Scope.collection_ids` filters the chunk query in SQL
    (documents in those collections) before ranking, so top-k only sees
    in-scope chunks; without one the query is unchanged. Unsorted documents
    are searched only with All documents.
@@ -330,7 +330,7 @@ A conversation is a title plus the `answers` rows that point at it, in
    Each reply line is dropped when it does not hold exactly one number, its number was not sent, it is empty or over 300 characters, it repeats
    a passage word for word, or it repeats an earlier question. A question is then kept
    only if retrieval over all documents (top `answering.retrieval.DEFAULT_TOP_K`, the one value the chat
-   (`answering.graph.build_graph`), the eval runner and `retrieve` default to; `create_app()` passes
+   (`answering.graph.build_graph`), the eval runner default to; `create_app()` passes
    it to the sweep, so the check never drifts from answering) has a top
    score at or above `PLUMBLINE_ABSTAIN_THRESHOLD` and returns the chunk it was written
    from. The checks make no model call. A document whose reply parses to zero questions
@@ -434,7 +434,7 @@ These are enforced by `backend/tests/test_boundaries.py`, so breaking one
 fails CI.
 
 - **The graph knows nothing about HTTP or the database.** `answering/graph.py` gets
-  a retriever function and an LLM injected. That's why it is tested with
+  a `Retriever` and an LLM injected. That's why it is tested with
   fakes and no Postgres.
 - **Built-in connectors use only the public contract**
   (`plumbline.connectors.contract`), the same surface a third-party

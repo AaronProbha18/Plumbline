@@ -50,13 +50,13 @@ changes on purpose.
 feature's `cli.py` (a command's entry point) wire together the database,
 models, connectors and graph. Every other module receives what it needs as arguments.
 
-**1.3 Inject dependencies; don't import them.** The graph gets a retriever
-*function* and an LLM, so its tests need no database and no model:
+**1.3 Inject dependencies; don't import them.** The graph gets a `Retriever`
+(`retrieve(question, scope, top_k)`) and an LLM, so its tests need no database and no model:
 
 ```python
 # ✅ api/deps.py
 def get_retriever(conn: Conn, embeddings: Annotated[object, Depends(get_embeddings)]):
-    return lambda question, top_k: retrieve(conn, embeddings, question, top_k)
+    return PgVectorRetriever(conn, embeddings)
 ```
 
 ```python

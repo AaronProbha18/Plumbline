@@ -1,6 +1,14 @@
-"""What retrieval returns, shared by the graph, the services and the retriever."""
+"""What retrieval takes and returns, shared by the graph, the services and the retriever."""
 
 from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Scope:
+    """Which documents a search covers: `None` is all of them, a tuple of internal
+    collection ids only documents in those collections (`()` is none)."""
+
+    collection_ids: tuple[int, ...] | None = None
 
 
 @dataclass(frozen=True)

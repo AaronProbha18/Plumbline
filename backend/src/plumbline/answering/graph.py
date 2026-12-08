@@ -1,7 +1,6 @@
 """Answer graph: retrieve -> generate | abstain (design D7)."""
 
 import re
-from collections.abc import Callable
 from typing import Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -14,17 +13,17 @@ from plumbline.answering.prompts import (
     RETRY_NO_TEXT,
 )
 from plumbline.answering.retrieval import DEFAULT_TOP_K
-from plumbline.core.retrieval import RetrievedChunk
+from plumbline.core.protocols import Retriever
+from plumbline.core.retrieval import RetrievedChunk, Scope
 
 # Calibrated in rag-foundation task 7.4 (M1 baseline): 0.2 did not raise correctness,
 # so 0.3 stays. Changing it is an answer-quality change: re-run the evals.
 DEFAULT_THRESHOLD = 0.3
 
-Retriever = Callable[[str, int], list[RetrievedChunk]]
-
 
 class State(TypedDict, total=False):
     question: str
+    scope: Scope  # required input: a missing scope must fail, not search everything
     chunks: list[RetrievedChunk]
     answer: str
     citations: list[dict]
@@ -63,7 +62,7 @@ def build_graph(
     top_k: int = DEFAULT_TOP_K,
 ):
     def retrieve(state: State) -> State:
-        return {"chunks": retriever(state["question"], top_k)}
+        return {"chunks": retriever.retrieve(state["question"], state["scope"], top_k)}
 
     def route(state: State) -> str:
         chunks = state["chunks"]

@@ -7,8 +7,8 @@ import psycopg
 import pytest
 from psycopg.pq import TransactionStatus
 
-from plumbline.answering.retrieval import retrieve
 from plumbline.features.starter_questions import repo, service
+from plumbline.infra.pgvector import PgVectorRetriever
 
 pytestmark = pytest.mark.db
 
@@ -71,8 +71,7 @@ def _seed(conn, angles, public_id="doc_A", hash_="a"):
 
 
 def _retriever(conn, vectors):
-    emb = MapEmbeddings(vectors)
-    return lambda q, top_k: retrieve(conn, emb, q, top_k)
+    return PgVectorRetriever(conn, MapEmbeddings(vectors))
 
 
 def _stored(conn):
@@ -153,11 +152,13 @@ def test_zero_kept_still_writes_the_run_row(conn):
 def test_model_and_retrieval_run_outside_any_transaction(conn):
     doc = _seed(conn, [0, 40, 80])
     seen = []
-    emb = MapEmbeddings({ONE: _unit(0)})
 
-    def retriever(q, top_k):
-        seen.append(conn.info.transaction_status)
-        return retrieve(conn, emb, q, top_k)
+    class Retriever(PgVectorRetriever):
+        def retrieve(self, question, scope, top_k):
+            seen.append(conn.info.transaction_status)
+            return super().retrieve(question, scope, top_k)
+
+    retriever = Retriever(conn, MapEmbeddings({ONE: _unit(0)}))
 
     model = ScriptedModel(
         f"{ONE} [1]", on_call=lambda: seen.append(conn.info.transaction_status)
@@ -206,8 +207,11 @@ def test_a_model_error_stores_nothing_and_leaves_the_document_unprocessed(conn):
 def test_a_retrieval_error_stores_nothing(conn):
     doc = _seed(conn, [0, 40, 80])
 
-    def broken(q, top_k):
-        raise ConnectionError("embeddings down")
+    class Broken:
+        def retrieve(self, question, scope, top_k):
+            raise ConnectionError("embeddings down")
+
+    broken = Broken()
 
     with pytest.raises(ConnectionError):
         service.process_document(
@@ -221,12 +225,15 @@ def test_a_document_deleted_after_the_checks_writes_nothing(conn):
     doc = _seed(conn, [0, 40, 80])
     check = _retriever(conn, {ONE: _unit(0)})
 
-    def retriever_then_delete(q, top_k):
-        found = check(q, top_k)  # the question passes ...
-        conn.execute(
-            "DELETE FROM documents WHERE id = %s", (doc,)
-        )  # ... then it is gone
-        return found
+    class RetrieverThenDelete:
+        def retrieve(self, question, scope, top_k):
+            found = check.retrieve(question, scope, top_k)  # the question passes ...
+            conn.execute(
+                "DELETE FROM documents WHERE id = %s", (doc,)
+            )  # ... then it is gone
+            return found
+
+    retriever_then_delete = RetrieverThenDelete()
 
     out = service.process_document(
         conn, doc, ScriptedModel(f"{ONE} [1]"), retriever_then_delete, THRESHOLD, TOP_K
@@ -256,9 +263,12 @@ def test_the_retrieval_check_uses_the_top_k_it_is_given(conn):
     asked = []
     check = _retriever(conn, {ONE: _unit(0)})
 
-    def recording(q, top_k):
-        asked.append(top_k)
-        return check(q, top_k)
+    class Recording:
+        def retrieve(self, question, scope, top_k):
+            asked.append(top_k)
+            return check.retrieve(question, scope, top_k)
+
+    recording = Recording()
 
     service.process_document(
         conn, doc, ScriptedModel(f"{ONE} [1]"), recording, THRESHOLD, 7

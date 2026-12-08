@@ -8,6 +8,7 @@ import psycopg
 from plumbline.answering.graph import build_graph
 from plumbline.core.errors import InvalidInput, NotFound, Unavailable
 from plumbline.core.protocols import JobRunner
+from plumbline.core.retrieval import Scope
 from plumbline.features.unanswered import repo
 from plumbline.features.unanswered.schemas import DismissRequest
 
@@ -100,7 +101,7 @@ def recheck(
             outcome = None
         else:
             result = build_graph(retriever, llm, threshold).invoke(
-                {"question": question}
+                {"question": question, "scope": Scope()}
             )
             if result["abstained"] or not result["citations"]:
                 repo.mark_rechecked(conn, public_id)

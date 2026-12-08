@@ -30,7 +30,9 @@ from plumbline import models
 from plumbline.core.settings import Settings
 from plumbline.evals.golden import load_golden
 from plumbline.evals.runner import EVALS_DIR
-from plumbline.answering.retrieval import DEFAULT_TOP_K, retrieve
+from plumbline.answering.retrieval import DEFAULT_TOP_K
+from plumbline.core.retrieval import Scope
+from plumbline.infra.pgvector import PgVectorRetriever
 
 TOLERANCE = 1e-6
 KEY = ("question", "scope", "rank", "chunk_id")
@@ -71,14 +73,13 @@ def dump(out: Path) -> int:
             )
             return 1
         collection_id, public_id = row
-        scopes = (("all", None), (public_id, [collection_id]))
+        scopes = (("all", Scope()), (public_id, Scope((collection_id,))))
+        retriever = PgVectorRetriever(conn, embeddings)
         with out.open("w", encoding="utf-8") as f:
             f.write(json.dumps({"header": header}) + "\n")
             for question in questions:
-                for scope, ids in scopes:
-                    chunks = retrieve(
-                        conn, embeddings, question, DEFAULT_TOP_K, collection_ids=ids
-                    )
+                for scope, where in scopes:
+                    chunks = retriever.retrieve(question, where, DEFAULT_TOP_K)
                     for rank, c in enumerate(chunks, 1):
                         f.write(
                             json.dumps(

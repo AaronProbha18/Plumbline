@@ -2,6 +2,14 @@
 
 from typing import Protocol
 
+from plumbline.core.retrieval import RetrievedChunk, Scope
+
+
+class Retriever(Protocol):
+    def retrieve(self, question: str, scope: Scope, top_k: int) -> list[RetrievedChunk]:
+        """The `top_k` chunks nearest the question, best first, from the documents in `scope`."""
+        ...
+
 
 class JobRunner(Protocol):
     def submit(self, kind: str, payload: dict) -> tuple[str, bool]:

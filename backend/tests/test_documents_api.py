@@ -13,7 +13,6 @@ from fake_jobs import FakeJobRunner
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 
-from plumbline.answering.retrieval import retrieve
 from plumbline.api.app import app
 from plumbline.api.deps import (
     get_conn,
@@ -23,6 +22,8 @@ from plumbline.api.deps import (
     get_llm,
 )
 from plumbline.core.errors import INTERNALS
+from plumbline.core.retrieval import Scope
+from plumbline.infra.pgvector import PgVectorRetriever
 
 pytestmark = pytest.mark.db
 
@@ -219,7 +220,9 @@ def test_deleted_document_is_never_retrieved_or_cited(client, database_url):
     assert [n for n, _ in after] == ["abstain", "done"]
     assert llm.calls == 1  # best remaining score is below the threshold
     with psycopg.connect(database_url) as conn:
-        hits = retrieve(conn, KeywordEmbeddings(), "zebra", 5)
+        hits = PgVectorRetriever(conn, KeywordEmbeddings()).retrieve(
+            "zebra", Scope(), 5
+        )
     assert zebra["document_id"] not in {h.document_id for h in hits}
 
 
