@@ -25,10 +25,12 @@ LOADING_RELS = {
     "stylesheet", "preload", "prefetch", "modulepreload", "preconnect",
     "dns-prefetch", "icon", "shortcut", "apple-touch-icon", "manifest", "mask-icon",
 }  # fmt: skip
-EXTERNAL = re.compile(r"^\s*(https?:)?//", re.I)
-CSS_URL = re.compile(r"""url\(\s*(['"]?)(.*?)\1\s*\)""", re.I | re.S)
-CSS_IMPORT = re.compile(r"""@import\s+(?:url\()?\s*['"]?([^'")\s;]+)""", re.I)
-JS_URL = re.compile(r"""["'`](https?://[A-Za-z0-9][^"'`\s]*|//[A-Za-z0-9-]+\.[^"'`\s]*)""")
+EXTERNAL = re.compile(r"^\s*(https?:)?//", re.IGNORECASE)
+CSS_URL = re.compile(r"""url\(\s*(['"]?)(.*?)\1\s*\)""", re.IGNORECASE | re.DOTALL)
+CSS_IMPORT = re.compile(r"""@import\s+(?:url\()?\s*['"]?([^'")\s;]+)""", re.IGNORECASE)
+JS_URL = re.compile(
+    r"""["'`](https?://[A-Za-z0-9][^"'`\s]*|//[A-Za-z0-9-]+\.[^"'`\s]*)"""
+)
 
 # JS strings that are not loaded with this site's configuration. Matched by
 # prefix, only in JS, and always printed so they are never hidden.
@@ -100,7 +102,9 @@ def scan(site: Path):
             p = _Html()
             p.feed(text)
             if 'data-md-component="source"' in text:
-                errors.append(f"{rel}: header repo link -> Material fetches repo facts from api.github.com (remove repo_url)")
+                errors.append(
+                    f"{rel}: header repo link -> Material fetches repo facts from api.github.com (remove repo_url)"
+                )
             hits += p.found
             hits += [h for c in p.css for h in _css(c)]
             hits += [("JS string", u) for j in p.js for u in JS_URL.findall(j)]
@@ -112,10 +116,16 @@ def scan(site: Path):
             if not EXTERNAL.match(url):
                 continue
             reason = next(
-                (r for p, r in JS_NOT_LOADED.items() if what == "JS string" and url.startswith(p)),
+                (
+                    r
+                    for p, r in JS_NOT_LOADED.items()
+                    if what == "JS string" and url.startswith(p)
+                ),
                 None,
             )
-            (allowed if reason else errors).append(f"{rel}: {what} -> {url}" + (f"  [{reason}]" if reason else ""))
+            (allowed if reason else errors).append(
+                f"{rel}: {what} -> {url}" + (f"  [{reason}]" if reason else "")
+            )
     return errors, allowed
 
 

@@ -8,7 +8,7 @@ from pathlib import Path
 NEW_PREFIX = "PLUMBLINE_"
 
 # Matches the docker-compose `db` service defaults; local development only.
-DEFAULT_DATABASE_URL = "postgresql://plumbline:plumbline@localhost:5432/plumbline"
+DEFAULT_DATABASE_URL = "postgresql://plumbline:plumbline@127.0.0.1:5432/plumbline"
 # Core imports nothing from plumbline, so this repeats graph.DEFAULT_THRESHOLD;
 # tests/test_settings.py asserts they match.
 DEFAULT_ABSTAIN_THRESHOLD = 0.3
