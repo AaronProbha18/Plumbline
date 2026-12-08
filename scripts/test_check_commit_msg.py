@@ -34,7 +34,9 @@ assert subject_error("chore(tooling): pre-commit hooks (#138) (#141)") is None
 assert subject_error("chore(tooling): pre-commit hooks") is not None
 # The rag-triage planning-commit template must pass the hook: read it from the skill.
 skill = Path(__file__).parent.parent / ".claude/skills/rag-triage/SKILL.md"
-template = re.search(r"`(docs\(openspec\): plan <title> \(#<N>\))`", skill.read_text(encoding="utf-8"))
+template = re.search(
+    r"`(docs\(openspec\): plan <title> \(#<N>\))`", skill.read_text(encoding="utf-8")
+)
 assert template, "rag-triage planning-commit template changed: update this test"
 for title in (
     "PDF connector keeps table rows together",
