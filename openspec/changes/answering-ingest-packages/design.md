@@ -20,6 +20,7 @@ Call sites today, all through `retrieve(conn, embeddings, question, top_k, colle
    - *Retrieval parity:* `scripts/retrieval_parity.py` runs every eval question unscoped and with one collection scope, writes JSON lines (question, scope, rank, chunk id, score) to a gitignored `.parity/`, against a local database. Dump before any move, then on the branch, and compare: chunk ids and ranks must match exactly, scores within 1e-6 (bit-identical floats can differ on harmless changes such as summation order). The script is committed; the dumps never are.
    - *Prompt parity:* a test renders the prompt for a fixed question and fixed chunks and compares it to bytes captured from `main` (a fixture file).
    - *Then one eval run on the M1*, per-metric tolerance from #26's two runs, floor 0.01 (see `eval-plan.md`). If both parity checks pass and the eval misses, re-measure `main` before suspecting the change.
+6. **Parity script embeds with `models.embeddings(settings)`**, as `evals/runner.py` does, not `get_embeddings(Settings.from_env())`: that is a FastAPI dependency returning a lazy wrapper, and a script has no use for it. Each dump's first line records the embedding model id and its Ollama digest, and `--compare` refuses two dumps whose header differs, so a model change cannot pass as a retrieval change.
 
 ## Risks
 

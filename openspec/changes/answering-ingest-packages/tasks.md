@@ -2,7 +2,7 @@ Every task's commit leaves the full backend suite green, including `test_boundar
 
 ## 1. Baselines on main (before any move)
 
-- [ ] 1.1 `scripts/retrieval_parity.py`: for every eval question, unscoped and with one collection scope, write JSON lines (question, scope, rank, chunk id, score) through today's `retrieve` to a gitignored `.parity/` (added to `.gitignore` here); a `--compare A B` mode passes when chunk ids and ranks match exactly and every score is within 1e-6. Docstring: how to run it on `main` and on the branch. Add a prompt-parity test: render `PROMPT` for a fixed question and fixed chunks and compare to a fixture captured now. Add a test that `collection_ids=[]` returns no chunks. Run the script on this pre-move tree; the dump stays in `.parity/` and is never committed. Test: the new tests pass on `main`.
+- [x] 1.1 `scripts/retrieval_parity.py`: for every eval question, unscoped and with one collection scope, write JSON lines (question, scope, rank, chunk id, score) through today's `retrieve` to a gitignored `.parity/` (added to `.gitignore` here); a `--compare A B` mode passes when chunk ids and ranks match exactly and every score is within 1e-6. Docstring: how to run it on `main` and on the branch. Add a prompt-parity test: render `PROMPT` for a fixed question and fixed chunks and compare to a fixture captured now. Add a test that `collection_ids=[]` returns no chunks. Run the script on this pre-move tree; the dump stays in `.parity/` and is never committed. Test: the new tests pass on `main`.
 
 ## 2. Packages
 
