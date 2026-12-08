@@ -83,7 +83,10 @@ setTimeout(() => {{ o.textContent = 'RESULT' + JSON.stringify(({js})(d, f.conten
 
 
 def chrome() -> str:
-    for c in [os.environ.get("CHROME"), *(shutil.which(n) for n in ("google-chrome", "chromium", "chrome", "msedge"))]:
+    for c in [
+        os.environ.get("CHROME"),
+        *(shutil.which(n) for n in ("google-chrome", "chromium", "chrome", "msedge")),
+    ]:
         if c:
             return c
     for c in (r"C:\Program Files\Google\Chrome\Application\chrome.exe", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -96,14 +99,18 @@ def chrome() -> str:
 def main() -> int:
     args = sys.argv[1:]
     site = Path(args[0] if args else "site")
-    pages = args[1:] or sorted(p.relative_to(site).as_posix() for p in site.rglob("index.html"))
+    pages = args[1:] or sorted(
+        p.relative_to(site).as_posix() for p in site.rglob("index.html")
+    )
     exe = chrome()
     page = {"p": ""}
 
     class Handler(http.server.SimpleHTTPRequestHandler):
         def do_GET(self):
             if self.path.startswith("/__contrast"):
-                body = WRAPPER.format(page=page["p"], scheme=page["s"], js=JS, cats=json.dumps(CATEGORIES)).encode()
+                body = WRAPPER.format(
+                    page=page["p"], scheme=page["s"], js=JS, cats=json.dumps(CATEGORIES)
+                ).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html")
                 self.send_header("Content-Length", str(len(body)))
@@ -115,7 +122,9 @@ def main() -> int:
         def log_message(self, *a):
             pass
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=str(site)))
+    server = http.server.ThreadingHTTPServer(
+        ("127.0.0.1", 0), functools.partial(Handler, directory=str(site))
+    )
     threading.Thread(target=server.serve_forever, daemon=True).start()
     bad = 0
     for pg in pages:
@@ -130,7 +139,13 @@ def main() -> int:
                 print(f"{pg} [{name}]: no result from Chrome")
                 bad += 1
                 continue
-            rows = json.loads(dom.split("RESULT", 1)[1].split("END", 1)[0].replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
+            rows = json.loads(
+                dom.split("RESULT", 1)[1]
+                .split("END", 1)[0]
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&amp;", "&")
+            )
             low = {}
             for r in rows:
                 if r["cat"] not in low or r["r"] < low[r["cat"]]["r"]:
@@ -139,11 +154,15 @@ def main() -> int:
             for cat, r in sorted(low.items()):
                 ok = r["r"] >= MIN
                 bad += not ok
-                print(f"  {'ok  ' if ok else 'FAIL'} {cat:22} {r['r']:5.2f}  {r['fg']} on {r['bg']}  {r['tag']} {r['text']!r}")
+                print(
+                    f"  {'ok  ' if ok else 'FAIL'} {cat:22} {r['r']:5.2f}  {r['fg']} on {r['bg']}  {r['tag']} {r['text']!r}"
+                )
             for r in rows:
                 if r["r"] < MIN and r is not low.get(r["cat"]):
                     bad += 1
-                    print(f"  FAIL {r['cat']:22} {r['r']:5.2f}  {r['fg']} on {r['bg']}  {r['tag']} {r['text']!r}")
+                    print(
+                        f"  FAIL {r['cat']:22} {r['r']:5.2f}  {r['fg']} on {r['bg']}  {r['tag']} {r['text']!r}"
+                    )
     print("\ncontrast ok" if not bad else f"\n{bad} pair(s) under {MIN}:1")
     return 1 if bad else 0
 
