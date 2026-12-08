@@ -20,7 +20,7 @@ def _imports(path: Path) -> set[str]:
 
 
 def test_graph_knows_nothing_about_http_or_db():
-    imports = _imports(PKG / "graph.py")
+    imports = _imports(PKG / "answering" / "graph.py")
 
     assert not {m for m in imports if m.split(".")[0] in {"psycopg", "fastapi"}}
 
@@ -170,8 +170,6 @@ LEGACY_SERVICE_IMPORTS = {
         ("plumbline.ingestion", "#99"),
         ("plumbline.connectors", "#99"),
     },
-    "features/chat/service.py": {("plumbline.graph", "#99")},
-    "features/unanswered/service.py": {("plumbline.graph", "#99")},
 }
 
 

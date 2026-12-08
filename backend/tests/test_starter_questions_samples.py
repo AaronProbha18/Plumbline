@@ -13,6 +13,7 @@ from fake_jobs import FakeJobRunner
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 
+from plumbline.answering.retrieval import DEFAULT_TOP_K as TOP_K
 from plumbline.api.app import app
 from plumbline.api.deps import (
     get_conn,
@@ -24,7 +25,6 @@ from plumbline.api.deps import (
 from plumbline.core.errors import INTERNALS
 from plumbline.features.starter_questions import service
 from plumbline.infra.jobs import FAILED
-from plumbline.retrieval import DEFAULT_TOP_K as TOP_K
 
 pytestmark = pytest.mark.db
 

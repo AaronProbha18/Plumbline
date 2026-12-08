@@ -5,9 +5,9 @@ import psycopg
 import pytest
 from fake_embeddings import FixedEmbeddings
 
+from plumbline.answering.graph import build_graph
+from plumbline.answering.retrieval import DEFAULT_TOP_K, retrieve
 from plumbline.evals.runner import run
-from plumbline.graph import build_graph
-from plumbline.retrieval import DEFAULT_TOP_K, retrieve
 
 pytestmark = pytest.mark.db
 

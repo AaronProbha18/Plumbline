@@ -14,7 +14,7 @@ flowchart LR
   UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}; GET /quality; GET /models/chat/status; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck; POST /unanswered/recheck-all; GET /starter-questions; GET /jobs/{job_id}| API[FastAPI create_app in api/app.py]
   API --> DOCS[features/documents: service -> repo] --> DB
   DOCS --> ING[ingestion.ingest]
-  API --> G[graph.build_graph]
+  API --> G[answering.graph.build_graph]
   API --> CONV[features/conversations: service -> repo] --> DB
   API --> UNA[features/unanswered: service -> repo] --> DB
   API --> SQ[features/starter_questions: service -> repo] --> DB
@@ -24,7 +24,7 @@ flowchart LR
   API --> COL[features/collections: service -> repo] --> DB
   ING --> C[connectors via entry points]
   ING --> DB[(Postgres + pgvector)]
-  G --> R[retrieval.retrieve] --> DB
+  G --> R[answering.retrieval.retrieve] --> DB
   ING --> M[models.py: LangChain initializers]
   G --> M
   M --> P[Model provider, e.g. Ollama]
@@ -42,7 +42,7 @@ goes:
 | Adding… | Goes in |
 | --- | --- |
 | a file connector | its own package, registered under the `plumbline.connectors` entry point ([guide](../guides/connector-development-guide.md)); built-ins in `backend/src/plumbline/connectors/builtin/` |
-| an API route | `backend/src/plumbline/features/<name>/routes.py`, an `APIRouter` that `create_app()` in `api/app.py` includes (thin: validate, call a module; errors are mapped once in `api/errors.py`). Providers (`get_conn`, `get_retriever`, `get_recorder`, ...) and the model caches live in `api/deps.py`. `get_conn` borrows a connection from the pool that the app's lifespan opens (`infra/db.py`, stored on `app.state.pool`); the pool is per process, so N workers hold up to N x `PLUMBLINE_DB_POOL_MAX` Postgres connections. `tests/test_boundaries.py` limits what a routes file may import (ADR 0005); today's flat-module imports sit in its temporary `LEGACY_ROUTE_IMPORTS` allowlist, and a service's (today `features/unanswered/service.py` -> `plumbline.graph`) in `LEGACY_SERVICE_IMPORTS`; each entry names the issue that removes it, and an entry the file no longer needs fails the test |
+| an API route | `backend/src/plumbline/features/<name>/routes.py`, an `APIRouter` that `create_app()` in `api/app.py` includes (thin: validate, call a module; errors are mapped once in `api/errors.py`). Providers (`get_conn`, `get_retriever`, `get_recorder`, ...) and the model caches live in `api/deps.py`. `get_conn` borrows a connection from the pool that the app's lifespan opens (`infra/db.py`, stored on `app.state.pool`); the pool is per process, so N workers hold up to N x `PLUMBLINE_DB_POOL_MAX` Postgres connections. `tests/test_boundaries.py` limits what a routes file may import (ADR 0005); today's flat-module imports sit in its temporary `LEGACY_ROUTE_IMPORTS` allowlist, and a service's (today `features/documents/service.py` -> `plumbline.ingestion`) in `LEGACY_SERVICE_IMPORTS`; each entry names the issue that removes it, and an entry the file no longer needs fails the test |
 | a schema change | a new revision in `backend/migrations/versions/` |
 | a UI page or component | `frontend/src/chat/`, `conversations/`, `documents/`, `collections/`, `connectors/`, `unanswered/` or `shell/` (navigation and layout), or a new folder per feature; vendored kit parts in `frontend/src/components/` ([guide §4.1](../guides/frontend-development-guide.md#4-components)) |
 | the quality summary the UI shows | `backend/src/plumbline/features/quality/service.py` (`GET /quality`); the Connectors page reads it |
@@ -118,7 +118,7 @@ the last file, one `starter_questions` job is queued if any file created a docum
    `[]` means All documents. If the resolved scope holds no documents, the
    stream is `scope_empty` then `done` (no `answer_id`), with no graph run
    and nothing recorded.
-2. `graph.build_graph` runs `retrieve` (`retrieval.retrieve`: exact cosine
+2. `answering.graph.build_graph` runs `retrieve` (`answering.retrieval.retrieve`: exact cosine
    top-k). With a scope, `collection_ids` filters the chunk query in SQL
    (documents in those collections) before ranking, so top-k only sees
    in-scope chunks; without one the query is unchanged. Unsorted documents
@@ -329,8 +329,8 @@ A conversation is a title plus the `answers` rows that point at it, in
    the number at the start or the end of a line (small models write `[1] question`).
    Each reply line is dropped when it does not hold exactly one number, its number was not sent, it is empty or over 300 characters, it repeats
    a passage word for word, or it repeats an earlier question. A question is then kept
-   only if retrieval over all documents (top `retrieval.DEFAULT_TOP_K`, the one value the chat
-   (`graph.build_graph`), the eval runner and `retrieve` default to; `create_app()` passes
+   only if retrieval over all documents (top `answering.retrieval.DEFAULT_TOP_K`, the one value the chat
+   (`answering.graph.build_graph`), the eval runner and `retrieve` default to; `create_app()` passes
    it to the sweep, so the check never drifts from answering) has a top
    score at or above `PLUMBLINE_ABSTAIN_THRESHOLD` and returns the chunk it was written
    from. The checks make no model call. A document whose reply parses to zero questions
@@ -404,7 +404,7 @@ by hand; nothing is added automatically ([evals README](https://github.com/Aaron
    below 0.80 → **exit 2**, no result.
 2. Per connector: a throwaway database is created and migrated, the corpus
    is ingested with the production `ingestion.ingest`, and every golden
-   question is asked through the **production** `graph.build_graph`.
+   question is asked through the **production** `answering.graph.build_graph`.
 3. `evals.scoring.score_question`, then `aggregate` and `gate`:
    correctness, faithfulness and abstention must each be ≥ 0.80.
 4. Write the JSON report → **exit 0** (all pass) or **1**. The database is
@@ -433,7 +433,7 @@ chat goes back to `/` with an empty thread and leaves the list as it was.
 These are enforced by `backend/tests/test_boundaries.py`, so breaking one
 fails CI.
 
-- **The graph knows nothing about HTTP or the database.** `graph.py` gets
+- **The graph knows nothing about HTTP or the database.** `answering/graph.py` gets
   a retriever function and an LLM injected. That's why it is tested with
   fakes and no Postgres.
 - **Built-in connectors use only the public contract**

@@ -6,7 +6,7 @@ Every task's commit leaves the full backend suite green, including `test_boundar
 
 ## 2. Packages
 
-- [ ] 2.1 `answering/`: move `graph.py`; move `PROMPT`, the retry prompts, `NOT_IN_SOURCES` and `ABSTAIN_MESSAGE` to `answering/prompts.py`; move `RetrievedChunk` and `DEFAULT_TOP_K` to `answering/retrieval.py`, leaving `retrieve()` there for now. Update importers; drop the `plumbline.graph` `#99` entries. Test: suite, and the prompt-parity test unchanged.
+- [x] 2.1 `answering/`: move `graph.py`; move `PROMPT`, the retry prompts, `NOT_IN_SOURCES` and `ABSTAIN_MESSAGE` to `answering/prompts.py`; move `RetrievedChunk` and `DEFAULT_TOP_K` to `answering/retrieval.py`, leaving `retrieve()` there for now. Update importers; drop the `plumbline.graph` `#99` entries. Test: suite, and the prompt-parity test unchanged.
 - [ ] 2.2 `ingest/`: move `chunking.py` and `ingestion.py` (as `pipeline.py`); re-export `ParseError` from `ingest`; point `features/documents/service.py` at it. Drop the `plumbline.ingestion` and `plumbline.connectors` `#99` entries. Test: suite.
 
 ## 3. Retriever

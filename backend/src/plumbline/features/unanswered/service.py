@@ -5,11 +5,11 @@ from collections.abc import Callable
 
 import psycopg
 
+from plumbline.answering.graph import build_graph
 from plumbline.core.errors import InvalidInput, NotFound, Unavailable
 from plumbline.core.protocols import JobRunner
 from plumbline.features.unanswered import repo
 from plumbline.features.unanswered.schemas import DismissRequest
-from plumbline.graph import build_graph
 
 log = logging.getLogger(__name__)
 

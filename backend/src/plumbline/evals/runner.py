@@ -24,14 +24,14 @@ from alembic.config import Config
 from psycopg import sql
 
 from plumbline import models
+from plumbline.answering.graph import DEFAULT_THRESHOLD, build_graph
+from plumbline.answering.retrieval import DEFAULT_TOP_K, retrieve
 from plumbline.connectors.registry import load_connectors
 from plumbline.core.settings import InvalidSettingError, Settings
 from plumbline.evals.golden import load_golden, load_labelled
 from plumbline.evals.judge import JudgeNotValidated, validate_judge
 from plumbline.evals.scoring import aggregate, gate, score_question
-from plumbline.graph import DEFAULT_THRESHOLD, build_graph
 from plumbline.ingestion import ingest
-from plumbline.retrieval import DEFAULT_TOP_K, retrieve
 
 BACKEND = Path(__file__).parents[3]
 EVALS_DIR = BACKEND.parent / "evals"

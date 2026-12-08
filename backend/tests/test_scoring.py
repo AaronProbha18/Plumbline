@@ -1,8 +1,8 @@
 from types import SimpleNamespace
 
+from plumbline.answering.retrieval import RetrievedChunk
 from plumbline.evals.golden import GoldenItem
 from plumbline.evals.scoring import QuestionScore, aggregate, gate, score_question
-from plumbline.retrieval import RetrievedChunk
 
 
 class ScriptedJudge:

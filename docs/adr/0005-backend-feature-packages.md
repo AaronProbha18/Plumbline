@@ -143,7 +143,7 @@ the import tables above. Each migration PR updates it for the rules it
 introduces. A service may import only its own repo and schemas, other features' services,
 `answering`, `ingest`, `core` and `psycopg`; a flat module it still needs is
 listed in `LEGACY_SERVICE_IMPORTS` in `tests/test_boundaries.py` (today
-`features/unanswered/service.py` -> `plumbline.graph`, #99), beside
+`features/documents/service.py` -> `plumbline.ingestion`, #99), beside
 `LEGACY_ROUTE_IMPORTS` for routes. Both lists follow the same three rules: an
 unlisted import fails, a stale entry fails (so removing the import forces
 removing the entry), and every entry names `#<issue>`.

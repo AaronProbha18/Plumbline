@@ -35,8 +35,8 @@ backend/                   Python package `plumbline` (uv project)
                            builtin/ (pdf, docx), testing/ (conformance kit)
     ingestion.py           hash -> dedupe -> parse -> chunk -> embed -> atomic insert
     chunking.py            section-preserving splitter
-    retrieval.py           cosine top-k over chunks
-    graph.py               LangGraph answer graph: retrieve -> generate | abstain
+    answering/             graph.py (LangGraph: retrieve -> generate | abstain), prompts.py,
+                           retrieval.py (RetrievedChunk, DEFAULT_TOP_K, cosine top-k)
     models.py              chat / embedding / judge models from env
     db.py                  DATABASE_URL with the local default
     evals/                 golden + label loaders, judge, scoring, runner (plumbline-eval)

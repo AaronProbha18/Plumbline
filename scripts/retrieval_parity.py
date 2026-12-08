@@ -30,7 +30,7 @@ from plumbline import models
 from plumbline.core.settings import Settings
 from plumbline.evals.golden import load_golden
 from plumbline.evals.runner import EVALS_DIR
-from plumbline.retrieval import DEFAULT_TOP_K, retrieve
+from plumbline.answering.retrieval import DEFAULT_TOP_K, retrieve
 
 TOLERANCE = 1e-6
 KEY = ("question", "scope", "rank", "chunk_id")

@@ -8,13 +8,13 @@ import psycopg
 from fastapi import Depends, Request
 
 from plumbline import models
+from plumbline.answering.retrieval import retrieve
 from plumbline.connectors import FileConnector
 from plumbline.connectors.registry import load_connectors
 from plumbline.core.protocols import JobRunner
 from plumbline.core.settings import Settings
 from plumbline.features.collections import service as collections_service
 from plumbline.features.conversations import service as conversations_service
-from plumbline.retrieval import retrieve
 
 
 def get_settings() -> Settings:

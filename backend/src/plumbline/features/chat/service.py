@@ -3,9 +3,9 @@
 import logging
 import re
 
+from plumbline.answering.graph import build_graph
 from plumbline.core.errors import NotFound
 from plumbline.features.chat.schemas import ChatRequest
-from plumbline.graph import build_graph
 
 log = logging.getLogger(__name__)
 

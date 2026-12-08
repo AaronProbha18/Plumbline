@@ -31,7 +31,7 @@ test wasn't weakened or skipped to get the change through.
 Rules: [backend guide](docs/guides/backend-development-guide.md).
 
 - [ ] Routes stay thin. Logic lives in modules and dependencies are
-      injected (§1). `graph.py` doesn't import `psycopg` or `fastapi`;
+      injected (§1). `answering/graph.py` doesn't import `psycopg` or `fastapi`;
       configuration is read only by its owners *(CI: `test_boundaries.py`)*.
 - [ ] Status codes follow §2.1. No internal ids, retrieval scores or
       confidence numbers in responses (§2.2–2.3) *(CI for `/chat`)*.

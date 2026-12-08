@@ -7,8 +7,8 @@ import psycopg
 import pytest
 from psycopg.pq import TransactionStatus
 
+from plumbline.answering.retrieval import retrieve
 from plumbline.features.starter_questions import repo, service
-from plumbline.retrieval import retrieve
 
 pytestmark = pytest.mark.db
 
