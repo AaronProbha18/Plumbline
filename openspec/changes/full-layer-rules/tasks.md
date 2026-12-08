@@ -8,4 +8,4 @@
 
 ## 3. Verify
 
-- [ ] 3.1 Full backend suite (db up, `uv sync --locked --extra ollama`), ruff, pre-commit. Record in `verification.md`, including that the stacked base is #99's branch and the rebase onto `main` is pending until #99 merges.
+- [x] 3.1 Full backend suite (db up, `uv sync --locked --extra ollama`), ruff, pre-commit. Record in `verification.md`, including that the stacked base is #99's branch and the rebase onto `main` is pending until #99 merges.
