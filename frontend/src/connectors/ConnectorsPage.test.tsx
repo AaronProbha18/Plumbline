@@ -1,3 +1,6 @@
+/// <reference types="node" /> // the guard test checks docs/ on disk
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { DocumentSummary } from '../documents/api'
@@ -5,6 +8,7 @@ import type { Quality } from '../quality/api'
 import type { Connector } from './api'
 import { countByConnector } from '../documents/pageLogic'
 import { ConnectorsView } from './ConnectorsPage'
+import { DOCS_URL } from '@/lib/docsSite'
 
 const connectors: Connector[] = [
   { name: 'docx', extensions: ['.docx'], contract_version: 1, builtin: true },
@@ -73,8 +77,14 @@ describe('ConnectorsView', () => {
       expect(html).toContain('>Connectors and quality</h1>')
       expect(html).toContain('A connector reads one file type and turns it into passages Plumbline can cite.')
       expect(html).toContain('The bar is 0.80 on correctness, faithfulness and abstention.')
-      expect(html).toMatch(/<a href="https:\/\/plumbline-docs.netlify.app\/architecture\/overview\/#evaluate-plumbline-eval"[^>]*rel="noreferrer"[^>]*>How it&#x27;s measured<\/a>/)
+      expect(html).toMatch(/<a href="https:\/\/plumbline-docs.netlify.app\/run\/eval-results\/"[^>]*rel="noreferrer"[^>]*>How it&#x27;s measured<\/a>/)
     }
+  })
+
+  it("opens How it's measured in a new tab on the eval results page", () => {
+    const tag = view().match(/<a [^>]*href="https:\/\/plumbline-docs.netlify.app\/run\/eval-results\/"[^>]*>/)?.[0] ?? ''
+    expect(tag).toContain('target="_blank"')
+    expect(tag).toContain('rel="noreferrer"')
   })
 
   it('ends with Build your own, linking to the connector guide, once loaded', () => {
@@ -132,5 +142,17 @@ describe('ConnectorsView', () => {
 
   it('says so when no connectors are loaded', () => {
     expect(view({ connectors: [] })).toContain('No connectors loaded.')
+  })
+})
+
+describe('docs links', () => {
+  it('each docs-site link maps to an existing docs/<path>.md file', () => {
+    const hrefs = [...view().matchAll(/href="([^"]+)"/g)].map((m) => m[1]).filter((h) => h.startsWith(DOCS_URL))
+    expect(hrefs.length).toBeGreaterThan(0)
+    for (const href of hrefs) {
+      const page = href.slice(DOCS_URL.length).replace(/[#?].*$/, '').replace(/\/$/, '')
+      const file = fileURLToPath(new URL(`../../../docs/${page}.md`, import.meta.url))
+      expect(existsSync(file), `${href} -> docs/${page}.md`).toBe(true)
+    }
   })
 })
