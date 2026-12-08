@@ -38,7 +38,7 @@ Apple Silicon detection and the manual macOS and Windows checks are task 5.3.
 
 ## Deviations
 
-<!-- from design/specs, or "none" -->
+User docs for the installer follow in #173, after the first release (option A: the releases/latest one-liners 404 until a release exists). REVIEW.md 'Every diff' user-docs item is deliberately deferred.
 
 ## Verdict
 
