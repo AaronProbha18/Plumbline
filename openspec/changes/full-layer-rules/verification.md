@@ -10,11 +10,13 @@ Run in `D:/PROJECTS/plumbline-102` on branch `refactor/102-full-layer-rules`. Po
 - `uvx pre-commit run --from-ref origin/refactor/99-retriever-protocol --to-ref HEAD` -> every hook that applied passed (trailing whitespace, end of files, mixed line ending, merge conflicts, yaml, large files, typos, secrets, ruff check, ruff format). oxlint and json/toml had no files.
 - `openspec validate full-layer-rules` -> valid.
 - `git diff --stat HEAD~3 -- backend/src` -> empty; `git status --porcelain` clean after the run. The evidence test never writes to `src/`.
+- Task 3.2 (docs only, after review): `python scripts/check_links.py` -> links ok (434 files); `mkdocs build --strict` -> built, no warnings as errors. The suite run above (`829 passed`) predates this markdown edit and still covers all the code; it was not re-run.
 
 ## Confirms
 
 - Every layer row of ADR 0005 (`core`, `ingest`, `answering`, features, `infra`), the composition-root rule for `infra` and the root-file allowlist (`models.py`, `db.py`, `model_status.py`, #182) are tested in `test_boundaries.py`; the suite passes on this tree. Each failure message names the file and the import.
 - `test_boundaries_evidence.py` shows each rule failing with its message on a bad edit to a copy of the package: #96's 15 cases (cases tied to the removed `LEGACY_SERVICE_IMPORTS` entries rebuilt with synthetic entries), one per new layer-row test, one for core, one for the root allowlist, and a `cli.py` case (an `infra` import passes in `cli.py`, still fails in a `service.py`).
+- `docs/architecture/overview.md` "Boundary rules" lists the layer, composition-root, root-file and evidence rules; the backend guide notes the `cli.py` exception.
 - ADR 0005 has the dated amendment line; the original composition-root sentence is unchanged.
 - All boundary tests read files only through the module-level `PKG`.
 - Tests and one ADR line only; no production code, API, persistence, retrieval or prompt change. Answer quality: no eval needed (no `answer-quality-change` label). No `db-change`.

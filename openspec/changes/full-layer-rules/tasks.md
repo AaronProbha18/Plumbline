@@ -8,4 +8,6 @@
 
 ## 3. Verify
 
+- [x] 3.2 Docs: list the enforced layer, composition-root, root-file and evidence rules under "Boundary rules" in `docs/architecture/overview.md` (one line each, pointing to ADR 0005); fix the backend guide's "A feature never imports `infra`" for `cli.py`. Test: `check_links.py` and `mkdocs build --strict` pass.
+
 - [x] 3.1 Full backend suite (db up, `uv sync --locked --extra ollama`), ruff, pre-commit. Record in `verification.md`, including that the stacked base is #99's branch and the rebase onto `main` is pending until #99 merges.

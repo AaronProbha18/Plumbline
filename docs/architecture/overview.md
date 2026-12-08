@@ -461,6 +461,18 @@ fails CI.
   hidden from `repr`, and error messages name a variable, never its value.
 - **`core/` is the bottom layer.** It does no I/O and imports no `psycopg`,
   `fastapi`, `httpx` or other `plumbline` package, so every module can use it.
+- **Each layer imports only the layers below it.** `core`, `ingest`,
+  `answering`, features and `infra` each have an import test, with the full
+  table in [ADR 0005](../adr/0005-backend-feature-packages.md). A failure names the file and
+  the import.
+- **Only composition roots import `infra/`.** They are `api/app.py`,
+  `api/deps.py` (it builds the per-request retriever), `evals/runner.py` and a
+  feature's `cli.py`. ADR 0005 records the `api/deps.py` amendment.
+- **The package root holds only layers**, apart from a temporary allowlist
+  (`models.py`, `db.py`, `model_status.py`) that #182 moves.
+- **Each rule is proved to fail.** `tests/test_boundaries_evidence.py` applies a
+  bad edit to a copy of the package and expects the named test to fail with the
+  expected message, so a rule that stops checking is caught in CI.
 - **Evals exercise production code**, never a copy of it. A metric that
   moves reflects a real behaviour change.
 
