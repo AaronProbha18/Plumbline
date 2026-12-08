@@ -4,4 +4,4 @@
 
 ## 2. Verify
 
-- [ ] 2.1 `python scripts/check_links.py`, frontend lint and tests, `openspec validate`. Manual: on the Connectors page, click "How it's measured"; *Showing eval results* opens in a new tab. Record in `verification.md`.
+- [x] 2.1 `python scripts/check_links.py`, frontend lint and tests, `openspec validate`. Manual: on the Connectors page, click "How it's measured"; *Showing eval results* opens in a new tab. Record in `verification.md`.
