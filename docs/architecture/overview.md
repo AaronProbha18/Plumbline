@@ -13,7 +13,7 @@ page at a time: the chat, a Documents page, a Connectors page and an Unanswered 
 flowchart LR
   UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}; GET /quality; GET /models/chat/status; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck; POST /unanswered/recheck-all; GET /starter-questions; GET /jobs/{job_id}| API[FastAPI create_app in api/app.py]
   API --> DOCS[features/documents: service -> repo] --> DB
-  DOCS --> ING[ingestion.ingest]
+  DOCS --> ING[ingest.pipeline.ingest]
   API --> G[answering.graph.build_graph]
   API --> CONV[features/conversations: service -> repo] --> DB
   API --> UNA[features/unanswered: service -> repo] --> DB
@@ -42,7 +42,7 @@ goes:
 | Adding… | Goes in |
 | --- | --- |
 | a file connector | its own package, registered under the `plumbline.connectors` entry point ([guide](../guides/connector-development-guide.md)); built-ins in `backend/src/plumbline/connectors/builtin/` |
-| an API route | `backend/src/plumbline/features/<name>/routes.py`, an `APIRouter` that `create_app()` in `api/app.py` includes (thin: validate, call a module; errors are mapped once in `api/errors.py`). Providers (`get_conn`, `get_retriever`, `get_recorder`, ...) and the model caches live in `api/deps.py`. `get_conn` borrows a connection from the pool that the app's lifespan opens (`infra/db.py`, stored on `app.state.pool`); the pool is per process, so N workers hold up to N x `PLUMBLINE_DB_POOL_MAX` Postgres connections. `tests/test_boundaries.py` limits what a routes file may import (ADR 0005); today's flat-module imports sit in its temporary `LEGACY_ROUTE_IMPORTS` allowlist, and a service's (today `features/documents/service.py` -> `plumbline.ingestion`) in `LEGACY_SERVICE_IMPORTS`; each entry names the issue that removes it, and an entry the file no longer needs fails the test |
+| an API route | `backend/src/plumbline/features/<name>/routes.py`, an `APIRouter` that `create_app()` in `api/app.py` includes (thin: validate, call a module; errors are mapped once in `api/errors.py`). Providers (`get_conn`, `get_retriever`, `get_recorder`, ...) and the model caches live in `api/deps.py`. `get_conn` borrows a connection from the pool that the app's lifespan opens (`infra/db.py`, stored on `app.state.pool`); the pool is per process, so N workers hold up to N x `PLUMBLINE_DB_POOL_MAX` Postgres connections. `tests/test_boundaries.py` limits what a routes file may import (ADR 0005); today's flat-module imports sit in its temporary `LEGACY_ROUTE_IMPORTS` allowlist, and a service's (none today) in `LEGACY_SERVICE_IMPORTS`; each entry names the issue that removes it, and an entry the file no longer needs fails the test |
 | a schema change | a new revision in `backend/migrations/versions/` |
 | a UI page or component | `frontend/src/chat/`, `conversations/`, `documents/`, `collections/`, `connectors/`, `unanswered/` or `shell/` (navigation and layout), or a new folder per feature; vendored kit parts in `frontend/src/components/` ([guide §4.1](../guides/frontend-development-guide.md#4-components)) |
 | the quality summary the UI shows | `backend/src/plumbline/features/quality/service.py` (`GET /quality`); the Connectors page reads it |
@@ -61,14 +61,14 @@ goes:
 ### Ingest: `POST /documents`
 
 1. `features/documents/routes.py` `upload_document` calls `features/documents/service.py`
-   `upload`, which passes the bytes and filename to `ingestion.ingest`.
+   `upload`, which passes the bytes and filename to `ingest.pipeline.ingest`.
 2. SHA-256 of the bytes. If that hash is already stored, return the
    existing document (**200**, `created: false`), with no other work.
 3. Pick the connector by file extension. If none matches:
    `UnsupportedFileType` → **415**, listing supported types.
 4. `connector.parse` → sections with locators. If the file is unreadable:
    `ParseError` → **422**.
-5. `chunking.chunk` splits each section on its own, so every chunk keeps
+5. `ingest.chunking.chunk` splits each section on its own, so every chunk keeps
    its section's locator.
 6. **Embed before writing anything**, so a provider failure stores nothing.
 7. Insert the document and all chunks in **one transaction** → **201**.
@@ -87,7 +87,7 @@ collections.
 ### Index the samples: `POST /documents/samples`
 
 `features/documents/routes.py` `index_samples` calls `features/documents/service.py`
-`index_samples`, which runs `ingestion.ingest` on each file
+`index_samples`, which runs `ingest.pipeline.ingest` on each file
 in `PLUMBLINE_SAMPLES_DIR` (`/app/samples` in the image), in name order, so
 the steps above apply to each file. Unreadable or unsupported files go into
 `failed`; the rest go into `indexed`. A missing directory returns **404**. After
@@ -403,7 +403,7 @@ by hand; nothing is added automatically ([evals README](https://github.com/Aaron
    (`evals.judge.validate_judge`). If they're unreviewed or agreement is
    below 0.80 → **exit 2**, no result.
 2. Per connector: a throwaway database is created and migrated, the corpus
-   is ingested with the production `ingestion.ingest`, and every golden
+   is ingested with the production `ingest.pipeline.ingest`, and every golden
    question is asked through the **production** `answering.graph.build_graph`.
 3. `evals.scoring.score_question`, then `aggregate` and `gate`:
    correctness, faithfulness and abstention must each be ≥ 0.80.

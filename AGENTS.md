@@ -33,8 +33,8 @@ backend/                   Python package `plumbline` (uv project)
     features/<name>/routes.py  one APIRouter per feature (ADR 0005)
     connectors/            contract.py (v1), registry.py (entry points),
                            builtin/ (pdf, docx), testing/ (conformance kit)
-    ingestion.py           hash -> dedupe -> parse -> chunk -> embed -> atomic insert
-    chunking.py            section-preserving splitter
+    ingest/                pipeline.py (hash -> dedupe -> parse -> chunk -> embed -> atomic insert),
+                           chunking.py (section-preserving splitter); re-exports ParseError
     answering/             graph.py (LangGraph: retrieve -> generate | abstain), prompts.py,
                            retrieval.py (RetrievedChunk, DEFAULT_TOP_K, cosine top-k)
     models.py              chat / embedding / judge models from env

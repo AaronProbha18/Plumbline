@@ -13,7 +13,7 @@ from plumbline.connectors import ParseError
 from plumbline.core.errors import INTERNALS, NotFound
 from plumbline.features.documents import service
 from plumbline.features.documents.repo import DocumentRow
-from plumbline.ingestion import IngestResult, UnsupportedFileType
+from plumbline.ingest.pipeline import IngestResult, UnsupportedFileType
 
 WHEN = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 RESULT = IngestResult("doc_1", "T", "pdf", 2, created=True)

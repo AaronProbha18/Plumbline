@@ -26,7 +26,7 @@ The target layering is in [ADR 0005](../adr/0005-backend-feature-packages.md).
 
 **1.1 Routes are thin.** A route validates input, calls one module, and
 lets that module's errors propagate; `api/errors.py` maps them to status codes.
-Logic lives in `ingestion.py`, `answering/retrieval.py`, `answering/graph.py` and so on, where it
+Logic lives in `ingest/pipeline.py`, `answering/retrieval.py`, `answering/graph.py` and so on, where it
 can be tested without HTTP.
 
 ```python
@@ -282,13 +282,13 @@ Don't break them without an eval-backed reason and a design note.
 
 | Invariant | Where | Proven by |
 | --- | --- | --- |
-| Identical bytes are stored once (SHA-256 key) | `ingestion.ingest` | `test_same_bytes_twice_is_idempotent` |
-| Embed **before** any write | `ingestion.ingest` | `test_embedding_failure_stores_nothing` |
-| Document + chunks in **one transaction** | `ingestion.ingest` | `test_insert_failure_rolls_back` |
-| A chunk never crosses a section, so it keeps an exact locator | `chunking.chunk` | `test_never_crosses_sections` |
+| Identical bytes are stored once (SHA-256 key) | `ingest.pipeline.ingest` | `test_same_bytes_twice_is_idempotent` |
+| Embed **before** any write | `ingest.pipeline.ingest` | `test_embedding_failure_stores_nothing` |
+| Document + chunks in **one transaction** | `ingest.pipeline.ingest` | `test_insert_failure_rolls_back` |
+| A chunk never crosses a section, so it keeps an exact locator | `ingest.chunking.chunk` | `test_never_crosses_sections` |
 
 ```python
-# ✅ ingestion.py
+# ✅ ingest/pipeline.py
     # Embed before any write: a provider failure must leave nothing stored.
     vectors = embeddings.embed_documents([c.text for c in chunks])
 ```

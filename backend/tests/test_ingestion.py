@@ -9,7 +9,7 @@ from fake_embeddings import FailingEmbeddings, FakeEmbeddings
 from plumbline.connectors import ParseError
 from plumbline.connectors.builtin.docx import DocxConnector
 from plumbline.connectors.builtin.pdf import PdfConnector
-from plumbline.ingestion import UnsupportedFileType, ingest, new_document_id
+from plumbline.ingest.pipeline import UnsupportedFileType, ingest, new_document_id
 
 EVALS = Path(__file__).parents[2] / "evals" / "connectors"
 PDF = (EVALS / "pdf" / "corpus" / "returns-policy.pdf").read_bytes()

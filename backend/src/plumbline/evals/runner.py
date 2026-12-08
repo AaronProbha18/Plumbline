@@ -31,7 +31,7 @@ from plumbline.core.settings import InvalidSettingError, Settings
 from plumbline.evals.golden import load_golden, load_labelled
 from plumbline.evals.judge import JudgeNotValidated, validate_judge
 from plumbline.evals.scoring import aggregate, gate, score_question
-from plumbline.ingestion import ingest
+from plumbline.ingest.pipeline import ingest
 
 BACKEND = Path(__file__).parents[3]
 EVALS_DIR = BACKEND.parent / "evals"

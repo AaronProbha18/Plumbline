@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from plumbline.chunking import chunk
 from plumbline.connectors import ParsedDocument, Section
 from plumbline.connectors.builtin.docx import DocxConnector
+from plumbline.ingest.chunking import chunk
 
 CORPUS = Path(__file__).parents[2] / "evals" / "connectors" / "docx" / "corpus"
 

@@ -7,10 +7,10 @@ from pathlib import Path
 import psycopg
 from psycopg import errors
 
-from plumbline.chunking import chunk
 from plumbline.connectors.contract import FileConnector
 from plumbline.core.errors import Unsupported
 from plumbline.core.ids import new_public_id
+from plumbline.ingest.chunking import chunk
 
 
 class UnsupportedFileType(Unsupported):

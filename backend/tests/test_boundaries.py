@@ -165,12 +165,7 @@ FEATURE_PACKAGES = [
 # A service may import its own repo, other features' services, answering, ingest and
 # core (ADR 0005). Until a dependency is behind a service, each entry below names the
 # issue that removes it. The check fails on a stale entry or a missing "#N".
-LEGACY_SERVICE_IMPORTS = {
-    "features/documents/service.py": {
-        ("plumbline.ingestion", "#99"),
-        ("plumbline.connectors", "#99"),
-    },
-}
+LEGACY_SERVICE_IMPORTS = {}
 
 
 def _feature_file(feature: str, name: str) -> Path:
