@@ -7,7 +7,7 @@ import { ConnectorCard } from './ConnectorCard'
 import { DOCS_URL } from '@/lib/docsSite'
 import { useConnectors } from './useConnectors'
 
-const MEASURED_URL = `${DOCS_URL}architecture/overview/#evaluate-plumbline-eval`
+const MEASURED_URL = `${DOCS_URL}run/eval-results/`
 const GUIDE_URL = `${DOCS_URL}guides/connector-development-guide/`
 const link =
   'rounded-sm font-medium text-foreground underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'

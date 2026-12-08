@@ -41,7 +41,8 @@ card SHALL show the connector's name, "Built-in" when it is, its extensions,
 the number of indexed documents that use it, and its latest quality result.
 The page SHALL end with a "Build your own" card linking to the connector
 guide, and SHALL NOT show planned or not-yet-built connectors. The "How it's
-measured" and connector guide links SHALL open pages on the deployed docs
+measured" link SHALL open the user-facing eval results page, and the
+connector guide link the connector guide, both on the deployed docs
 site, not Markdown files on GitHub.
 
 #### Scenario: Cards for each connector
@@ -72,4 +73,10 @@ site, not Markdown files on GitHub.
 
 - **GIVEN** the Connectors page
 - **WHEN** the person clicks How it's measured
-- **THEN** the deployed architecture overview opens at its evaluation section (`/architecture/overview/#evaluate-plumbline-eval`)
+- **THEN** the deployed user-facing *Showing eval results* page opens in a new tab (`https://plumbline-docs.netlify.app/run/eval-results/`)
+
+#### Scenario: Every docs link's page exists
+
+- **GIVEN** each docs-site link on the Connectors page
+- **WHEN** the frontend tests run
+- **THEN** its path maps to a Markdown file under `docs/` that exists (`run/eval-results.md`, `guides/connector-development-guide.md`)
