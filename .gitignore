@@ -37,3 +37,6 @@ Thumbs.db
 # mkdocs output
 site/
 .venv-docs/
+
+# Retrieval parity dumps (scripts/retrieval_parity.py); local only
+.parity/

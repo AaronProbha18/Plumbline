@@ -137,6 +137,14 @@ def test_empty_scope_returns_nothing_and_unsorted_only_unscoped(conn):
     assert _texts(conn) == ["a", "b", "c"]  # unscoped unchanged, incl. Unsorted
 
 
+def test_empty_collection_list_returns_nothing(conn):
+    _seed(conn, ("only", "p. 1", _unit(0)))
+    emb = FixedEmbeddings(_unit(0))
+
+    assert [r.text for r in retrieve(conn, emb, "q", DEFAULT_TOP_K)] == ["only"]
+    assert retrieve(conn, emb, "q", DEFAULT_TOP_K, collection_ids=[]) == []
+
+
 def test_one_default_top_k_serves_retrieve_the_graph_and_the_eval_runner():
     defaults = {
         f.__name__: inspect.signature(f).parameters["top_k"].default
