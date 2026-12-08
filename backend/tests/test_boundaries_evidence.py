@@ -4,11 +4,13 @@ Every case edits one file in a session-wide copy of the package (never `src/`),
 points `test_boundaries.PKG` at the copy, and expects the named test to fail.
 """
 
+import contextlib
 import shutil
 
 import pytest
 import test_boundaries as tb
 
+REAL_PKG = tb.PKG  # the pristine source: read only, never written, never patched
 _NOT_FOUND = (
     "\n\ndef _x():\n    try:\n        pass\n    except NotFound:\n        pass\n"
 )
@@ -164,7 +166,7 @@ CASES = [
         (None, "\nimport plumbline.ingest\n"),
         {},
         "test_core_imports_no_io_or_other_plumbline_package",
-        "ids.py",
+        "core/ids.py imports plumbline.ingest",
     ),
     (
         "ingest-imports-answering",
@@ -207,6 +209,14 @@ CASES = [
         "features/feedback/cli.py imports ['plumbline.connectors']",
     ),
     (
+        "service-imports-infra",
+        "features/collections/service.py",
+        (None, "\nimport plumbline.infra\n"),
+        {},
+        "test_no_feature_file_imports_infra",
+        "features/collections/service.py imports ['plumbline.infra']",
+    ),
+    (
         "non-root-imports-infra",
         "connectors/contract.py",
         (None, "\nimport plumbline.infra\n"),
@@ -232,15 +242,10 @@ def pkg_copy(tmp_path_factory):
     return dest
 
 
-@pytest.mark.parametrize(
-    ("rel", "edit", "patches", "test", "message"),
-    [c[1:] for c in CASES],
-    ids=[c[0] for c in CASES],
-)
-def test_bad_edit_fails_the_named_boundary_test(
-    pkg_copy, monkeypatch, rel, edit, patches, test, message
-):
-    real = tb.PKG  # read before patching: the pristine source, never written
+@contextlib.contextmanager
+def _edited(pkg_copy, monkeypatch, rel, edit, patches):
+    """Apply one bad edit to the shared copy, point `tb.PKG` at it, restore on exit."""
+    real = REAL_PKG
     monkeypatch.setattr(tb, "PKG", pkg_copy)
     for name, value in patches.items():
         monkeypatch.setattr(tb, name, value)
@@ -260,12 +265,37 @@ def test_bad_edit_fails_the_named_boundary_test(
                 after = before.replace(old, new, 1)
             assert after != before, "the edit changed nothing"
             path.write_text(after, encoding="utf-8")
-        with pytest.raises(AssertionError) as exc:
-            getattr(tb, test)()
-        assert message in str(exc.value)
+        yield
     finally:
         if path is not None:
             if (real / rel).exists():
                 shutil.copyfile(real / rel, path)
             else:
                 path.unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize(
+    ("rel", "edit", "patches", "test", "message"),
+    [c[1:] for c in CASES],
+    ids=[c[0] for c in CASES],
+)
+def test_bad_edit_fails_the_named_boundary_test(
+    pkg_copy, monkeypatch, rel, edit, patches, test, message
+):
+    with _edited(pkg_copy, monkeypatch, rel, edit, patches):
+        with pytest.raises(AssertionError) as exc:
+            getattr(tb, test)()
+        assert message in str(exc.value)
+
+
+def test_infra_import_is_allowed_in_cli_but_not_in_a_service(pkg_copy, monkeypatch):
+    bad = (None, "\nimport plumbline.infra\n")
+    with _edited(pkg_copy, monkeypatch, "features/feedback/cli.py", bad, {}):
+        tb.test_no_feature_file_imports_infra()
+        tb.test_feature_cli_may_also_import_infra()
+        tb.test_only_composition_roots_import_infra()
+    with _edited(pkg_copy, monkeypatch, "features/collections/service.py", bad, {}):
+        with pytest.raises(AssertionError, match="collections/service.py imports"):
+            tb.test_no_feature_file_imports_infra()
+        with pytest.raises(AssertionError, match="collections/service.py imports"):
+            tb.test_only_composition_roots_import_infra()

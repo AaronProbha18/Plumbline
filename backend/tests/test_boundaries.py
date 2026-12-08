@@ -47,8 +47,13 @@ def test_core_imports_no_io_or_other_plumbline_package():
     for path in (PKG / "core").glob("*.py"):
         for module in _imports(path):
             root = module.split(".")[0]
-            assert root not in {"psycopg", "fastapi", "httpx"}, path.name
-            assert root != "plumbline" or _in(module, "plumbline.core"), path.name
+            rel = path.relative_to(PKG).as_posix()
+            assert root not in {"psycopg", "fastapi", "httpx"}, (
+                f"{rel} imports {module}"
+            )
+            assert root != "plumbline" or _in(module, "plumbline.core"), (
+                f"{rel} imports {module}"
+            )
 
 
 _CORE_ERRORS = {
@@ -228,7 +233,8 @@ def test_legacy_service_imports_name_an_issue():
 
 
 def test_no_feature_file_imports_infra():
-    files = list(PKG.glob("features/*/*.py"))
+    # cli.py is a composition root (ADR 0005), so it may import infra.
+    files = [p for p in PKG.glob("features/*/*.py") if p.name != "cli.py"]
     assert len(files) > 1, "no feature files found"
     for path in files:
         forbidden = {
