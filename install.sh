@@ -62,6 +62,32 @@ case "$OLLAMA" in '' | host | bundled) ;; *) echo "--ollama must be host or bund
 case "$OS" in '' | macos | linux | windows) ;; *) echo "--os must be macos, linux or windows" >&2; exit 2 ;; esac
 case "$RAM" in *[!0-9]*) echo "--ram-gb must be a whole number" >&2; exit 2 ;; esac
 
+# https for any host; http only for localhost, 127.0.0.1 or [::1]. Parsed, not prefix-matched,
+# so http://localhost.evil.com and http://localhost@evil.com fail. Keep in step with install.ps1.
+valid_base_url() {
+  case $1 in
+    http://*) scheme=http rest=${1#http://} ;;
+    https://*) scheme=https rest=${1#https://} ;;
+    *) return 1 ;;
+  esac
+  auth=${rest%%[/?#]*}
+  case $auth in '' | *@* | *\\* | *[[:space:]]*) return 1 ;; esac
+  case $auth in
+    \[*\]*) host=${auth%%]*}] ;;
+    *) host=${auth%%:*} ;;
+  esac
+  port=${auth#"$host"}
+  case $port in '') ;; :*) case ${port#:} in '' | *[!0-9]*) return 1 ;; esac ;; *) return 1 ;; esac
+  [ -n "$host" ] || return 1
+  [ "$scheme" = https ] && return 0
+  case $host in localhost | 127.0.0.1 | '[::1]') return 0 ;; esac
+  return 1
+}
+if [ -n "${PLUMBLINE_BASE_URL:-}" ] && ! valid_base_url "$PLUMBLINE_BASE_URL"; then
+  echo "PLUMBLINE_BASE_URL must be https://, or http:// only for localhost, 127.0.0.1 or [::1]." >&2
+  exit 2
+fi
+
 # --- Docker -----------------------------------------------------------------
 need_docker() {
   docker version >/dev/null 2>&1 ||
@@ -128,6 +154,11 @@ KEEP=0
 if [ -f "$CONF/.env" ]; then
   # Re-run: provider and models come from the existing config.
   KEEP=1
+  # Every key the compose file needs is a key of the .env template. Never edit the file.
+  for key in $(echo "$TEMPLATE" | sed 's/=.*//'); do
+    grep -q "^$key=" "$CONF/.env" ||
+      die "Existing ~/.plumbline/.env is missing $key. Add it, or delete the file to start over. Nothing was changed."
+  done
   LLM=$(sed -n 's/^PLUMBLINE_LLM=//p' "$CONF/.env")
   EMB=$(sed -n 's/^PLUMBLINE_EMBEDDINGS=//p' "$CONF/.env")
   URL=$(sed -n 's/^PLUMBLINE_MODEL_BASE_URL=//p' "$CONF/.env")
@@ -214,7 +245,7 @@ if [ "$KEEP" = 0 ]; then
     echo "$TEMPLATE" | sed -e "s|{llm}|$LLM|" -e "s|{embeddings}|$EMB|" \
       -e "s|{embedding_dim}|$EMB_DIM|" -e "s|{model_base_url}|$URL|" \
       -e "s|{db_password}|$PASSWORD|" >"$CONF/.env"
-  )
+  ) || { rm -f "$CONF/.env"; die "Could not write $CONF/.env"; }
   chmod 600 "$CONF/.env"
 fi
 

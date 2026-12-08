@@ -39,21 +39,50 @@ class InstallError : System.Exception {
 function Stop-Install([string] $Message, [int] $Code = 1) { throw [InstallError]::new($Message, $Code) }
 
 function Test-Command([scriptblock] $Block) {
-    try { & $Block *> $null; return ($LASTEXITCODE -eq 0) } catch { return $false }
+    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { & $Block *> $null; return ($LASTEXITCODE -eq 0) } catch { return $false } finally { $ErrorActionPreference = $prev }
 }
 
+# https for any host; http only for localhost, 127.0.0.1 or [::1]. Parsed, not prefix-matched,
+# so http://localhost.evil.com and http://localhost@evil.com fail. Keep in step with install.sh.
+function Test-BaseUrl([string] $u) {
+    $uri = $null
+    if (-not [Uri]::TryCreate($u, [UriKind]::Absolute, [ref] $uri)) { return $false }
+    if ($u -cnotmatch '^https?://') { return $false }
+    $auth = ($u -replace '^https?://', '') -replace '(?s)[/?#].*$', ''
+    if ($auth -eq '' -or $auth -match '[@\\\s]' -or $uri.UserInfo) { return $false }
+    if ($auth -cnotmatch '^(\[[^\]]*\]|[^:\[\]]*)(:[0-9]+)?$') { return $false }
+    $hostName = $Matches[1]
+    if ($hostName -eq '') { return $false }
+    if ($u -cmatch '^https://') { return $true }
+    return ($hostName -cin 'localhost', '127.0.0.1', '[::1]') -and ($uri.Host -in 'localhost', '127.0.0.1', '[::1]')
+}
+
+# Wrapper: strict errors, and the caller's settings and the temp dir restored on every exit.
 function Install-Plumbline([string[]] $Arguments) {
+    $prevPref = $ErrorActionPreference; $prevTag = $env:PLUMBLINE_TAG
+    $script:TempSrc = $null
+    $ErrorActionPreference = 'Stop'
+    try { Invoke-Install $Arguments }
+    finally {
+        $ErrorActionPreference = $prevPref
+        $env:PLUMBLINE_TAG = $prevTag
+        if ($script:TempSrc) { Remove-Item -Recurse -Force $script:TempSrc -ErrorAction SilentlyContinue }
+    }
+}
+
+function Invoke-Install([string[]] $Arguments) {
     $dry = $false; $open = $true; $model = ''; $gpu = ''; $ram = ''; $ollama = ''; $os = ''
     for ($i = 0; $i -lt $Arguments.Count; $i++) {
         $a = $Arguments[$i]
-        switch ($a) {
+        switch -CaseSensitive ($a) {
             '--dry-run' { $dry = $true }
             '--no-open' { $open = $false }
-            { $_ -in '-h', '--help' } { Show-Usage; return }
-            { $_ -in '--model', '--gpu', '--ram-gb', '--ollama', '--os' } {
+            { $_ -cin '-h', '--help' } { Show-Usage; return }
+            { $_ -cin '--model', '--gpu', '--ram-gb', '--ollama', '--os' } {
                 if ($i + 1 -ge $Arguments.Count) { Stop-Install "Missing value for $a (see --help)" 2 }
                 $i++
-                switch ($a) {
+                switch -CaseSensitive ($a) {
                     '--model' { $model = $Arguments[$i] }
                     '--gpu' { $gpu = $Arguments[$i] }
                     '--ram-gb' { $ram = $Arguments[$i] }
@@ -64,10 +93,13 @@ function Install-Plumbline([string[]] $Arguments) {
             default { Stop-Install "Unknown option: $a (see --help)" 2 }
         }
     }
-    if ($gpu -notin '', 'none', 'nvidia', 'apple') { Stop-Install '--gpu must be none, nvidia or apple' 2 }
-    if ($ollama -notin '', 'host', 'bundled') { Stop-Install '--ollama must be host or bundled' 2 }
-    if ($os -notin '', 'macos', 'linux', 'windows') { Stop-Install '--os must be macos, linux or windows' 2 }
+    if ($gpu -cnotin '', 'none', 'nvidia', 'apple') { Stop-Install '--gpu must be none, nvidia or apple' 2 }
+    if ($ollama -cnotin '', 'host', 'bundled') { Stop-Install '--ollama must be host or bundled' 2 }
+    if ($os -cnotin '', 'macos', 'linux', 'windows') { Stop-Install '--os must be macos, linux or windows' 2 }
     if ($ram -ne '' -and $ram -notmatch '^[0-9]+$') { Stop-Install '--ram-gb must be a whole number' 2 }
+    if ($env:PLUMBLINE_BASE_URL -and -not (Test-BaseUrl $env:PLUMBLINE_BASE_URL)) {
+        Stop-Install 'PLUMBLINE_BASE_URL must be https://, or http:// only for localhost, 127.0.0.1 or [::1].' 2
+    }
 
     $onWindows = ($PSVersionTable.PSEdition -ne 'Core') -or $IsWindows
     $conf = Join-Path $HOME '.plumbline'
@@ -91,9 +123,11 @@ function Install-Plumbline([string[]] $Arguments) {
     if (-not ($src -and (Test-Path (Join-Path $src 'install-defaults.json')) -and (Test-Path (Join-Path $src 'compose.install.yml')))) {
         $src = Join-Path ([IO.Path]::GetTempPath()) ("plumbline-" + [Guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $src | Out-Null
+        $script:TempSrc = $src
+        if ($PSVersionTable.PSEdition -ne 'Core') { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 }
         foreach ($f in 'install-defaults.json', 'compose.install.yml') {
             try { Invoke-WebRequest -UseBasicParsing -Uri "$base/$f" -OutFile (Join-Path $src $f) }
-            catch { Stop-Install "Could not download $base/$f" }
+            catch { Stop-Install "Could not download $base/${f}: $($_.Exception.Message)" }
         }
     }
     $defaults = Get-Content -Raw (Join-Path $src 'install-defaults.json') | ConvertFrom-Json
@@ -120,7 +154,14 @@ function Install-Plumbline([string[]] $Arguments) {
     $keep = Test-Path $envFile
     if ($keep) {
         # Re-run: provider and models come from the existing config.
-        $lines = Get-Content $envFile
+        $lines = @(Get-Content $envFile)
+        # Every key the compose file needs is a key of the .env template. Never edit the file.
+        foreach ($t in $defaults.env_template) {
+            $k = $t.Split('=')[0]
+            if (-not ($lines | Where-Object { $_ -like "$k=*" })) {
+                Stop-Install "Existing ~/.plumbline/.env is missing $k. Add it, or delete the file to start over. Nothing was changed."
+            }
+        }
         $llm = ($lines | Where-Object { $_ -like 'PLUMBLINE_LLM=*' }) -replace '^PLUMBLINE_LLM=', ''
         $emb = ($lines | Where-Object { $_ -like 'PLUMBLINE_EMBEDDINGS=*' }) -replace '^PLUMBLINE_EMBEDDINGS=', ''
         $url = ($lines | Where-Object { $_ -like 'PLUMBLINE_MODEL_BASE_URL=*' }) -replace '^PLUMBLINE_MODEL_BASE_URL=', ''
@@ -196,6 +237,7 @@ function Install-Plumbline([string[]] $Arguments) {
 
     # --- Install ---
     New-Item -ItemType Directory -Force -Path $conf | Out-Null
+    if (-not $onWindows) { & chmod 700 $conf }
     Copy-Item (Join-Path $src 'compose.install.yml') (Join-Path $conf 'compose.yml') -Force
     if (-not $keep) {
         $bytes = New-Object byte[] 48
@@ -204,13 +246,14 @@ function Install-Plumbline([string[]] $Arguments) {
         # Create the empty file and lock it to the current user before the password goes in.
         New-Item -ItemType File -Path $envFile | Out-Null
         if ($onWindows) {
-            $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-            & icacls $envFile /inheritance:r /grant:r "${me}:(R,W)" | Out-Null
+            $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+            & icacls $envFile /inheritance:r /grant:r "*${sid}:(R,W)" | Out-Null
             if ($LASTEXITCODE -ne 0) { Remove-Item $envFile; Stop-Install "Could not restrict access to $envFile" }
         }
         else { & chmod 600 $envFile }
         $text = ((Expand-Template $password) -join "`n") + "`n"
-        [IO.File]::WriteAllText($envFile, $text, (New-Object Text.UTF8Encoding $false))
+        try { [IO.File]::WriteAllText($envFile, $text, (New-Object Text.UTF8Encoding $false)) }
+        catch { Remove-Item $envFile -Force -ErrorAction SilentlyContinue; Stop-Install "Could not write ${envFile}: $($_.Exception.Message)" }
     }
 
     if ($PlumblineVersion -ne 'latest' -and -not $env:PLUMBLINE_TAG) { $env:PLUMBLINE_TAG = $PlumblineVersion.TrimStart('v') }
@@ -232,12 +275,13 @@ function Install-Plumbline([string[]] $Arguments) {
         try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 -Uri 'http://localhost:8000/health' | Out-Null; $healthy = $true }
         catch { Start-Sleep -Seconds 2 }
     }
-    if (-not $healthy) { Stop-Install 'Plumbline did not become healthy in 2 minutes. See: docker compose -f ~/.plumbline/compose.yml logs app' }
+    if (-not $healthy) { Stop-Install "Plumbline did not become healthy in 2 minutes. See: docker compose -f `"$(Join-Path $conf 'compose.yml')`" logs app" }
     Write-Output 'Plumbline is running at http://localhost:8000'
     if ($open) { try { Start-Process 'http://localhost:8000' } catch {} }
 }
 
 try { Install-Plumbline $args; $code = 0 }
 catch [InstallError] { [Console]::Error.WriteLine($_.Exception.Message); $code = $_.Exception.Code }
+catch { [Console]::Error.WriteLine($_.Exception.Message); $code = 1 }
 # Only a script file may exit; under `irm | iex` that would close the terminal.
 if ($PSCommandPath -and $code -ne 0) { exit $code }
