@@ -6,7 +6,7 @@
 | --- | --- |
 | | |
 
-CI run for this PR (links needed for tasks 4.1 and 1.1 (ii)): PENDING
+CI run for this PR (tasks 4.1 and 1.1 (ii)): https://github.com/AaronProbha18/Plumbline/actions/runs/48017076864 at `e23943a`. Green: `install-changes`, `install-parity` (with shellcheck), `install-e2e`, `install-host-ollama`. `install-e2e` runs the real installer end to end, so it is also the end-to-end test of the narrowed `models` service.
 
 ## Scenario Coverage
 
