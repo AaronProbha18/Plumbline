@@ -9,6 +9,7 @@ Run in `D:/PROJECTS/plumbline-102` on branch `refactor/102-full-layer-rules`. Po
 - `uv run python -m pytest tests/test_boundaries_evidence.py -q` -> 27 passed in 0.52 s wall (about 0.3 s of the suite's 126 s). The evidence adds well under a second, not minutes.
 - `uvx pre-commit run --from-ref origin/refactor/99-retriever-protocol --to-ref HEAD` -> every hook that applied passed (trailing whitespace, end of files, mixed line ending, merge conflicts, yaml, large files, typos, secrets, ruff check, ruff format). oxlint and json/toml had no files.
 - `openspec validate full-layer-rules` -> valid.
+- `openspec validate --all` -> 26 passed, 0 failed.
 - `git diff --stat HEAD~3 -- backend/src` -> empty; `git status --porcelain` clean after the run. The evidence test never writes to `src/`.
 - Task 3.2 (docs only, after review): `python scripts/check_links.py` -> links ok (434 files); `mkdocs build --strict` -> built, no warnings as errors. The suite run above (`829 passed`) predates this markdown edit and still covers all the code; it was not re-run.
 
