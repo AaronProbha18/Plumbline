@@ -35,10 +35,16 @@ another program already uses one, `docker compose up` stops with an error
 about the port.
 
 - Stop the other program, or
-- change the left-hand number of the port in `docker-compose.yml`. For
-  example, `"8001:8000"` serves Plumbline at <http://localhost:8001>, and
-  `"5433:5432"` moves the database's outside port. Plumbline itself
-  reaches its database inside Docker, so it is unaffected by the second.
+- change the left-hand number of the web port in `docker-compose.yml`. For
+  example, `"8001:8000"` serves Plumbline at <http://localhost:8001>.
+- move the database by setting `POSTGRES_PORT=5434` in `.env`. Plumbline
+  itself reaches its database inside Docker, so it is unaffected. If you
+  run the tests, Alembic or the evaluation command from your own shell,
+  also set `DATABASE_URL=postgresql://plumbline:plumbline@localhost:5434/plumbline`
+  there; `.env` alone does not move them.
+
+The database is published on `127.0.0.1` only, so other machines on your
+network cannot reach it.
 
 ## Changing the embedding model
 

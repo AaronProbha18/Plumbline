@@ -14,6 +14,7 @@ stop Plumbline with ++ctrl+c++ and run `docker compose up` again. An empty or wh
 | `PLUMBLINE_JUDGE_LLM` | none; only for evaluations | The model that scores answers when you run the evaluations, for example `ollama:qwen2.5:7b`. Kept separate from the chat model on purpose. |
 | `PLUMBLINE_ABSTAIN_THRESHOLD` | `0.3` | The minimum similarity between a question and a passage before Plumbline will answer from it. Must be a number. |
 | `DATABASE_URL` | `postgresql://plumbline:plumbline@localhost:5432/plumbline` | Where the database is. The default points at the Docker database on your own machine; Docker Compose sets its own value for the app. |
+| `POSTGRES_PORT` | `5432` | The port the Docker database is published on, on your own machine only. If you change it, set `DATABASE_URL` to the same port in your shell; `.env` does not move the tests, Alembic or the evaluation command. |
 | `POSTGRES_USER` | `plumbline` | The database user the Docker database is created with. The default is for local use only. |
 | `POSTGRES_PASSWORD` | `plumbline` | The password for that user. The default is for local use only. |
 | `POSTGRES_DB` | `plumbline` | The name of the database. |
