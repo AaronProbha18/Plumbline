@@ -13,7 +13,7 @@
 
 ## 4. Unanswered after dismissing
 
-- [ ] 4.1 open = 0 and dismissed > 0 shows "No open questions · N dismissed" with a link that opens the Dismissed tab; the long text stays when both are 0; test
+- [x] 4.1 open = 0 and dismissed > 0 shows "No open questions · N dismissed" with a link that opens the Dismissed tab; the long text stays when both are 0; test
 
 ## 5. Upload error
 
