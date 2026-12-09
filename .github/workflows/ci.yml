@@ -41,7 +41,7 @@ jobs:
       - run: uv sync --locked --extra ollama
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run pytest -q -rs # -rs shows why anything skipped
+      - run: uv run pytest -q -rs -n auto # -rs shows why anything skipped
 
   frontend:
     runs-on: ubuntu-latest

@@ -25,9 +25,12 @@ def get_settings() -> Settings:
 Cfg = Annotated[Settings, Depends(get_settings)]
 
 
+BORROW_TIMEOUT = 5  # seconds; tests shorten it via monkeypatch
+
+
 def get_conn(request: Request) -> Iterator[psycopg.Connection]:
-    # Waits at most 5 s for a free connection, then raises PoolTimeout (a 500, as before).
-    with request.app.state.pool.connection(timeout=5) as conn:
+    # Waits at most BORROW_TIMEOUT for a free connection, then raises PoolTimeout (a 500, as before).
+    with request.app.state.pool.connection(timeout=BORROW_TIMEOUT) as conn:
         yield conn
 
 

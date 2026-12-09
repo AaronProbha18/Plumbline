@@ -168,6 +168,7 @@ file, as the required `pre-commit` check. What each hook does:
 uv sync --extra ollama             # install, incl. the Ollama provider
 uv run ruff check . && uv run ruff format --check .
 uv run pytest                      # db tests skip if Postgres is down
+uv run pytest -n auto              # parallel, as CI
 
 # frontend (from frontend/)
 npm run lint && npm run build
@@ -207,6 +208,8 @@ openspec validate --all            # before opening a PR
 # GitHub (repo admin, from repo root; re-run after editing the files)
 sh scripts/apply_rulesets.sh       # branch ruleset for main + squash-only merging
 ```
+
+Writing or running backend tests: read the [testing guide](docs/guides/backend-development-guide.md#8-testing) first.
 
 **Windows.** If a command fails with the error shown, use the alternative:
 
