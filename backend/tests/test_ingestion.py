@@ -248,7 +248,7 @@ def test_an_unsupported_type_is_still_415_under_a_mismatch(conn):
 def test_no_configured_model_skips_the_check_and_records_unknown(conn):
     _insert_doc(conn, "a", "model-a")
 
-    ingest(conn, PDF, "b.pdf", CONNECTORS, FakeEmbeddings(), "")
+    ingest(conn, PDF, "b.pdf", CONNECTORS, FakeEmbeddings(), None)
 
     assert dict(_recorded(conn)) == {"a.pdf": "model-a", "b.pdf": None}
 

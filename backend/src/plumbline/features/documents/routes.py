@@ -41,7 +41,7 @@ def upload_document(
         file.filename or "",
         connectors,
         embeddings,
-        settings.embeddings or "",
+        settings.embeddings,
         runner,
         collection_id,
     )
@@ -67,7 +67,7 @@ def index_samples(
         settings.samples_dir,
         connectors,
         embeddings,
-        settings.embeddings or "",
+        settings.embeddings,
         runner,
     )
 

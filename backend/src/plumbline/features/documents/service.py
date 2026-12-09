@@ -37,7 +37,7 @@ def upload(
     filename: str,
     connectors: dict[str, Any],
     embeddings: object,
-    embedding_model: str,
+    embedding_model: str | None,
     runner: JobRunner,
     collection_id: str | None = None,
 ) -> dict:
@@ -64,7 +64,7 @@ def index_samples(
     directory: Path,
     connectors: dict[str, Any],
     embeddings: object,
-    embedding_model: str,
+    embedding_model: str | None,
     runner: JobRunner,
 ) -> dict:
     """Ingest every file in `directory`, sorted by name. `{"indexed", "failed"}`: a

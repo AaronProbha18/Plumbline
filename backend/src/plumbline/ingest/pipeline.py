@@ -63,9 +63,9 @@ def ingest(
     filename: str,
     connectors: dict[str, FileConnector],
     embeddings,
-    embedding_model: str,
+    embedding_model: str | None,
 ) -> IngestResult:
-    """`embedding_model` is the configured id, recorded on the document. Empty means none
+    """`embedding_model` is the configured id, recorded on the document. None means none
     is configured: nothing is checked and the document records NULL (unknown). Raises
     EmbeddingModelMismatch before parsing or embedding when documents were indexed with
     another model."""
@@ -108,7 +108,7 @@ def ingest(
                     doc.title,
                     filename,
                     connector.name,
-                    embedding_model or None,
+                    embedding_model,
                 ),
             ).fetchone()
             with conn.cursor() as cur:

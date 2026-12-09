@@ -107,7 +107,7 @@ def _eval_connector(
                 f.name,
                 {name: connector},
                 embeddings,
-                settings.embeddings or "",
+                settings.embeddings,
             )
             doc_stems[result.document_id] = f.stem
             if progress:

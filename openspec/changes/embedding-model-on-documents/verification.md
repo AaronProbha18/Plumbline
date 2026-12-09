@@ -6,7 +6,7 @@ All run in this session, from the `plumbline-187` worktree at the head after com
 | --- | --- |
 | `cd backend && uv run ruff check .` | All checks passed |
 | `cd backend && uv run ruff format --check .` | 167 files already formatted |
-| `cd backend && uv run python -m pytest -q -rs` (Postgres up) | 894 passed, 1 skipped (`test_models.py:67`, needs Ollama env) in 227 s |
+| `cd backend && uv run python -m pytest -q -rs` (Postgres up) | 894 passed, 1 skipped (`test_models.py:67`, needs Ollama env) in 227 s; re-run after the `str | None` commit: 894 passed, 1 skipped, ruff check and format clean |
 | `cd frontend && npm run lint` | exit 0 |
 | `cd frontend && npm run build` | tsc + vite built (chunk-size notice only) |
 | `cd frontend && npm test` | 61 files, 502 tests passed |
@@ -50,7 +50,7 @@ N/A per eval-plan: no retrieval, ranking, prompt or answer change. The pass rule
 
 ## Deviations
 
-- `ingest` skips the check and stores NULL when no embedding model is configured (design: no check when none is configured; the NULL is the implementation choice).
+- `ingest(embedding_model: str | None)`: `None` (no model configured) skips the check and stores NULL (design: no check when none is configured; the NULL is the implementation choice).
 - Status route reaches the documents service through a dependency in `api/deps.py`, not directly from `features/system`, because the ADR 0005 boundary test allows a routes file to import only its own service.
 - Extra commit `6c55dec` adds `embedding_model` to the datamodel test's expected columns, missed in 1.1.
 - Startup fill logs at WARNING (INFO is dropped by the app's default logging).
