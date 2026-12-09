@@ -12,6 +12,7 @@ Run in `D:/PROJECTS/plumbline-102` on branch `refactor/102-full-layer-rules`. Po
 - `openspec validate --all` -> 26 passed, 0 failed.
 - `git diff --stat HEAD~3 -- backend/src` -> empty; `git status --porcelain` clean after the run. The evidence test never writes to `src/`.
 - Task 3.2 (docs only, after review): `python scripts/check_links.py` -> links ok (434 files); `mkdocs build --strict` -> built, no warnings as errors. The suite run above (`829 passed`) predates this markdown edit and still covers all the code; it was not re-run.
+- After #99 squash-merged, the branch was rebased onto `origin/main` (no conflicts; diff vs `main` is this change's 9 files). On the rebased tree: `ruff check .` passed, `ruff format --check .` 165 files formatted, `uv run python -m pytest -q -rs` -> 832 passed, 1 skipped (Ollama-only `test_models.py:67`), `check_links.py` links ok (439 files), `openspec validate --all` 26 passed. This run, not the earlier 829, is the one that covers the tree that merges.
 
 ## Confirms
 
