@@ -187,7 +187,7 @@ test('an unsupported upload shows the file name and the connector types inline, 
 
   await user.upload(screen.getByLabelText('Upload a PDF or Word document'), new File(['x'], 'notes.txt', { type: 'text/plain' }))
 
-  expect(await screen.findByText("notes.txt wasn't added. Plumbline reads .pdf and .docx files.")).toBeTruthy()
+  expect(await screen.findByText("notes.txt wasn't added. Plumbline reads .docx and .pdf files.")).toBeTruthy()
   expect(screen.queryByText(/unsupported file type/)).toBeNull()
 })
 

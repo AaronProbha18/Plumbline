@@ -47,8 +47,8 @@ describe('uploadDocument', () => {
     respond(415, { detail: "unsupported file type '.png'; supported: .docx, .pdf" })
     const notes = new File(['x'], 'notes.txt')
 
-    const outcome = await uploadDocument(notes, undefined, ['.pdf', '.docx'])
-    expect(outcome).toEqual({ kind: 'unsupported', message: "notes.txt wasn't added. Plumbline reads .pdf and .docx files." })
+    const outcome = await uploadDocument(notes, undefined, ['.pdf', '.docx']) // not sorted: the message sorts them
+    expect(outcome).toEqual({ kind: 'unsupported', message: "notes.txt wasn't added. Plumbline reads .docx and .pdf files." })
   })
 
   it('falls back to PDF and Word (.docx) until the connector list has loaded', async () => {

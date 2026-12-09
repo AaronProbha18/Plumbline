@@ -4,7 +4,7 @@ export type UploadOutcome = {
 }
 
 const types = (extensions?: string[]) =>
-  extensions?.length ? new Intl.ListFormat('en', { type: 'conjunction' }).format(extensions) : 'PDF and Word (.docx)'
+  extensions?.length ? new Intl.ListFormat('en', { type: 'conjunction' }).format([...extensions].sort()) : 'PDF and Word (.docx)'
 
 /** POST /documents, optionally into a collection, and turn the response into user-facing feedback (contract: task 5.4).
  * `extensions` are the accepted types from GET /connectors, named in the unsupported-file message; omit until loaded. */

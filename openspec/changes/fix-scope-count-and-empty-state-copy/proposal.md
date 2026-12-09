@@ -12,7 +12,7 @@ Five UI messages are wrong or misleading: the scope menu total leaves out unsort
 - Unanswered shows "No open questions · N dismissed" with a link to the Dismissed tab when open = 0 and dismissed > 0.
 - A failed unsupported upload shows "<file name> wasn't added. Plumbline reads <types> files." inline. The types come from the extensions in the existing `GET /connectors` list (`useConnectors`); until it loads, the fallback is "PDF and Word (.docx)". The backend detail is not shown. No toast (#212 moves it later).
 
-The accepted types are joined as ".pdf and .docx" (e.g. "notes.txt wasn't added. Plumbline reads .pdf and .docx files."). The issue's "PDF and Word (.docx)" was only an example; it is kept as the not-yet-loaded fallback.
+The accepted types are joined as ".docx and .pdf" (sorted alphabetically) (e.g. "notes.txt wasn't added. Plumbline reads .docx and .pdf files."). The issue's "PDF and Word (.docx)" was only an example; it is kept as the not-yet-loaded fallback.
 
 ## Confirmed low-risk
 
