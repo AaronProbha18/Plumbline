@@ -9,7 +9,7 @@ All run in this session, from the `plumbline-187` worktree at the head after com
 | `cd backend && uv run python -m pytest -q -rs` (Postgres up) | 894 passed, 1 skipped (`test_models.py:67`, needs Ollama env) in 227 s; re-run after the `str | None` commit: 894 passed, 1 skipped, ruff check and format clean |
 | `cd frontend && npm run lint` | exit 0 |
 | `cd frontend && npm run build` | tsc + vite built (chunk-size notice only) |
-| `cd frontend && npm test` | 62 files, 505 tests passed (after the toast commits) |
+| `cd frontend && npm test` | 63 files, 515 tests passed (after the toast and sidebar marker commits) |
 | `cd datamodel && uv run pytest -q -rs` | 47 passed, 4 skipped (Postgres tests; `DATAMODEL_TEST_DATABASE_URL` not set) |
 | `tools/validate.py --model models/plumbline` | 1 domains, 11 tables, 0 errors |
 | `tools/ddl.py --model models/plumbline` with `PLUMBLINE_EMBEDDING_DIM=8`, loaded into a fresh db with `vector` | loaded, `ON_ERROR_STOP` clean |
@@ -39,7 +39,7 @@ Not run: the `plumbline-drift` CI job itself (pending CI; the local run above us
 | Samples refused | `test_documents_api.py::test_samples_are_refused_on_a_mismatch` |
 | Other errors unchanged | `test_core_errors.py::test_errors_without_a_code_send_only_detail` (every `ERROR_STATUS` class); unchanged exact-body tests in `test_error_map.py` and `test_response_bytes.py`; `test_closed_sets.py::test_every_error_code_is_in_the_closed_set` |
 | Status reports a mismatch | `test_documents_api.py::test_embedding_status`, `::test_embedding_status_calls_no_model`; `test_response_bytes.py::test_embedding_status`; OpenAPI fixture `tests/fixtures/openapi.json` |
-| Chat banner (shown as a toast, see Deviations) | `EmbeddingMismatchToast.test.tsx` and `EmbeddingMismatchToast.dom.test.tsx`; `AppShell.test.tsx` "names both models on a mismatch and leaves the chat in place"; `embeddingStatus.dom.test.tsx` (3 tests) |
+| Chat banner (shown as a toast with a sidebar marker, see Deviations) | `EmbeddingMismatchToast.test.tsx`, `EmbeddingMismatchToast.dom.test.tsx`, `Sidebar.test.tsx` (marker), `embeddingMarker.dom.test.tsx` (marker, dismiss, reopen, no auto-hide, no focus move); `AppShell.test.tsx` "names both models on a mismatch and leaves the chat in place"; `embeddingStatus.dom.test.tsx` (3 tests) |
 | Upload screen | `upload/api.test.ts` "shows both models and the fix ... chosen by its code" and "does not go by the message text" |
 
 Gap: none uncovered by a test. Markup and colour tokens are tested; the in-browser look (contrast, wrapping, light and dark) is covered only by the manual check below.
@@ -53,12 +53,12 @@ N/A per eval-plan: no retrieval, ranking, prompt or answer change. The pass rule
 - `ingest(embedding_model: str | None)`: `None` (no model configured) skips the check and stores NULL (design: no check when none is configured; the NULL is the implementation choice).
 - Status route reaches the documents service through a dependency in `api/deps.py`, not directly from `features/system`, because the ADR 0005 boundary test allows a routes file to import only its own service.
 - Extra commit `6c55dec` adds `embedding_model` to the datamodel test's expected columns, missed in 1.1.
-- The chat-page "banner" in the spec and tasks is a dismissible toast (fixed top right, styled after the App Shell design artifact). Dismissal is held in `AppShell` per mismatch, so it survives switching chats and shows again for a different mismatch. The spec text still says banner; update it with `/opsx:update` if you want them to agree.
+- The chat-page "banner" in the spec and tasks is a dismissible toast (fixed bottom right, full width above the composer below sm, styled after the App Shell design artifact). Dismissal is held in `AppShell` per mismatch, so it survives switching chats and shows again for a different mismatch. A sidebar model-card marker, "Embeddings don't match", stays while the status is a mismatch and reopens the toast. The spec text still says banner; update it with `/opsx:update` if you want them to agree.
 - Startup fill logs at WARNING (INFO is dropped by the app's default logging).
 - Pending, not passed: `plumbline-drift` in CI.
-- Manual browser check done by the user: the toast in light and dark mode and the 409 message on the Documents page, screenshots attached to the PR. Not checked: a narrow window width. At a 1080 px-high window the toast covers part of the third starter question's arrow.
+- Manual browser check by the user covered the toast (light and dark) and the 409 message on the Documents page, before the sidebar marker and the phone layout were added. Pending: a recheck of the final toast, the marker and the phone layout (`max-sm:bottom-32` above the composer is a guess until seen). At a 1080 px-high window the toast covers part of the third starter question's arrow.
 - UNVERIFIED: that Ollama treats `x` and `x:latest` as one model; the docs word it conditionally.
 
 ## Verdict
 
-PASS (local checks, re-run after the last commit). Open before merge: `plumbline-drift` green in CI.
+PASS (local checks, re-run after the last commit). Open before merge: `plumbline-drift` green in CI and the browser recheck above.
