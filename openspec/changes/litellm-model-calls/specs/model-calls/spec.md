@@ -26,6 +26,11 @@ Model ids SHALL keep the `provider:model` form outside the adapter. The adapter 
 - **WHEN** the adapter calls LiteLLM
 - **THEN** `ollama:llama3.1:8b` (chat) becomes `ollama_chat/llama3.1:8b`, and `ollama:nomic-embed-text:latest` (embedding) becomes `ollama/nomic-embed-text:latest`, shown by a unit test
 
+#### Scenario: No provider branches
+- **GIVEN** `infra/models.py`
+- **WHEN** the no-provider-branches test runs
+- **THEN** provider names appear only in the `PROVIDERS` table, and no code compares the provider name; prefixes, provider-specific parameters, required environment variables and the default `api_base` all come from the table
+
 #### Scenario: Unknown provider
 - **GIVEN** an unmapped provider (for example `google_genai:…`)
 - **WHEN** the app or the eval runner starts

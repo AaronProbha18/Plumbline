@@ -9,7 +9,7 @@
 
 ## 3. Adapter
 
-- [ ] 3.1 `infra/models.py`: id translation (first-colon split, per-kind provider map: chat `ollama`→`ollama_chat`, embedding `ollama`→`ollama`) and startup validation ("unknown provider X; supported: ollama") wired into the app lifespan and the eval runner. Unit tests: the three translations, the tagged id, an unmapped provider failing at startup.
+- [ ] 3.1 `infra/models.py`: the `PROVIDERS` table (per provider: LiteLLM prefix for chat and embedding, provider-specific parameters such as Ollama's `num_ctx`, required env var names, default `api_base`); id translation (first-colon split, prefix from the table) and startup validation ("unknown provider X; supported: ollama" when not in the table; missing required env vars named) wired into the app lifespan and the eval runner. Unit tests: the translations, the tagged id, an unknown provider failing at startup, and a no-provider-branches check (AST: no provider-name literal outside the table, no comparison on the provider variable).
 - [ ] 3.2 Chat adapter (`invoke(str | messages)` → `.content`, `.usage`; explicit temperature and context length from 1.2) and embeddings adapter (`embed_query`, `embed_documents`); `LITELLM_LOCAL_MODEL_COST_MAP=True` for app, runner and image. Tests: explicit parameters asserted; bundled price map; retry message list; same shapes for chat, judge, sweep and status ping; no network on import.
 
 ## 4. Remove LangChain model code
