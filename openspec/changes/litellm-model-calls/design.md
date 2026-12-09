@@ -14,3 +14,19 @@ After #182 the model factories live in `infra/models.py`, wrapped lazily by `api
 ## Risks
 
 - The provider set shrinks to Ollama on paper: it was the only one documented, but anyone who followed the generic recipe for another provider is broken. Called out under Breaking changes.
+
+## Recorded LangChain request parameters (task 1.2)
+
+Source: `langchain_ollama.ChatOllama._chat_params` (installed `langchain-ollama`): `options` holds only the fields that are not `None`; every field defaults to `None`, so nothing else is sent. `chat_model` passes `temperature=0`; `judge_model` passes none.
+
+| Call | temperature | context length (`num_ctx`) |
+| --- | --- | --- |
+| chat (`chat_model`) | `0` (sent) | not sent; the server's default |
+| judge (`judge_model`) | not sent; the server's default | not sent; the server's default |
+
+Effective values:
+
+- **Context length: 4096.** Measured on Ollama 0.40.16 with `llama3.1:8b`: a chat request without `num_ctx`, then `GET /api/ps` reported `context_length: 4096`. That is the server default, not a LangChain default, so it moves with the server (`OLLAMA_CONTEXT_LENGTH`) or a model's Modelfile `num_ctx`.
+- **Judge temperature: 0.8.** UNVERIFIED on this server: the value is Ollama's documented default, and `/api/show` for `qwen2.5:7b` lists no `temperature` parameter, but the applied value is not observable from the API. Confirm against the Ollama docs or server source before relying on it.
+
+Task 3.2 pins `temperature=0` and `num_ctx=4096` for chat, and `temperature=0.8` and `num_ctx=4096` for the judge.
