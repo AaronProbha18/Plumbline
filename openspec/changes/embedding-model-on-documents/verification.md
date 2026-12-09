@@ -6,7 +6,7 @@ All run in this session, from the `plumbline-187` worktree at the head after com
 | --- | --- |
 | `cd backend && uv run ruff check .` | All checks passed |
 | `cd backend && uv run ruff format --check .` | 167 files already formatted |
-| `cd backend && uv run python -m pytest -q -rs` (Postgres up) | 894 passed, 1 skipped (`test_models.py:67`, needs Ollama env) in 227 s; re-run after the `str | None` commit: 894 passed, 1 skipped, ruff check and format clean |
+| `cd backend && uv run python -m pytest -q -rs` (Postgres up) | 894 passed, 1 skipped (`test_models.py:67`, needs Ollama env) in 227 s; re-run after merging `origin/main` (#185, which also changes the test setup): 894 passed, 1 skipped in 137 s, ruff check and format clean. Frontend not re-run after the merge: it touched no frontend file |
 | `cd frontend && npm run lint` | exit 0 |
 | `cd frontend && npm run build` | tsc + vite built (chunk-size notice only) |
 | `cd frontend && npm test` | 63 files, 515 tests passed (after the toast and sidebar marker commits) |
