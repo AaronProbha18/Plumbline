@@ -418,27 +418,27 @@ and leaves the database at base (`tests/test_migrations.py`).
 **8.3 Tests that need a real model are marked `llm`** and skip without
 Ollama. CI runs everything except these.
 
-**8.3a Running tests.** Start the db (`docker compose up -d db`), then from
+**8.4 Running tests.** Start the db (`docker compose up -d db`), then from
 `backend/` `uv sync --locked --extra ollama`. `uv run pytest -q -rs` runs
 serially; `uv run pytest -q -rs -n auto` runs in parallel, as CI does (each
 worker gets its own database). Postgres on another port (#169): export
 `DATABASE_URL=postgresql://plumbline:plumbline@127.0.0.1:<port>/plumbline`;
 `.env` alone does not move the tests.
 
-**8.4 Test the failure paths.** Every ingestion invariant above has a test
+**8.5 Test the failure paths.** Every ingestion invariant above has a test
 in which something fails. New code that can fail needs the same.
 
-**8.5 Every spec scenario maps to a test.** `rag-verify` checks this
+**8.6 Every spec scenario maps to a test.** `rag-verify` checks this
 before a change can pass.
 
-**8.6 Tests are parallel-safe.** Parameter values and test IDs are
+**8.7 Tests are parallel-safe.** Parameter values and test IDs are
 deterministic: no `uuid4()` or random values in `parametrize` (use `ids=`).
 Assert only on state the test created, never server-wide (all databases,
 whole tables, global counts; tag what you create, as `eval_db_suffix` does
 in `tests/test_runner.py`). No fixed ports or shared files outside
 `tmp_path`.
 
-**8.7 No real waits.** A timeout a test would wait out is a module constant
+**8.8 No real waits.** A timeout a test would wait out is a module constant
 (`deps.BORROW_TIMEOUT`, `jobs.STARTUP_DB_WAIT`); the test shortens it with
 `monkeypatch`, in every module that imports it by name. Don't assert on
 multi-second wall-clock time.
