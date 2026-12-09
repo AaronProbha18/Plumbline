@@ -23,6 +23,7 @@ For the frontend hook, run `npm install` in `frontend/` once.
 | `mixed-line-ending` | CRLF in the commit (report only; `.gitattributes` owns line endings) | all but the exclude list |
 | `check-yaml`, `check-json`, `check-toml`, `check-merge-conflict` | valid syntax, no conflict markers | matching files |
 | `check-added-large-files` | files over 1 MB | all |
+| `baseline-name` | summary named `<issue>-<variant>-run<N>-<pass\|fail>.summary.json` | `evals/baselines/*/*.summary.json` |
 | `commit message` | subject reads `type[(area)]: summary (#N)` | the commit message |
 
 The Ruff hooks run `uv run --project backend`, so they use the version
