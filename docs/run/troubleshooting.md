@@ -74,7 +74,7 @@ draw on poor matches. Plumbline now notices this and warns you; see
 
 ## Embedding model mismatch
 
-**What you see:** a banner above the chat saying your documents were indexed
+**What you see:** a toast on the chat page, until you dismiss it, saying your documents were indexed
 with one embedding model but another is configured, or, when you upload, a
 message that names both models and says the documents were indexed with a
 different one. Chat still works, but answers may be poor, and uploads and
@@ -96,7 +96,7 @@ they have the same size.
    If the new model has a different vector size, follow
    [Changing the embedding model](#changing-the-embedding-model) instead.
 
-The model ids are compared as exact text. If the banner names
+The model ids are compared as exact text. If the toast names
 `ollama:nomic-embed-text` and `ollama:nomic-embed-text:latest`, they are
 different to Plumbline even if Ollama treats them as one model: write the id
 the way it was written when the documents were added.

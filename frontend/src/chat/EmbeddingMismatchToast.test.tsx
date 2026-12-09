@@ -1,9 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { EmbeddingMismatchBanner } from './EmbeddingMismatchBanner'
+import { EmbeddingMismatchToast } from './EmbeddingMismatchToast'
 
 const render = (indexed: string[], configured: string) =>
-  renderToStaticMarkup(<EmbeddingMismatchBanner indexed={indexed} configured={configured} />)
+  renderToStaticMarkup(<EmbeddingMismatchToast indexed={indexed} configured={configured} onDismiss={() => {}} />)
 
 it('names the indexed and configured models and both fixes, and says chat still works', () => {
   const html = render(['ollama:a'], 'ollama:b')
@@ -19,6 +19,7 @@ it('names the indexed and configured models and both fixes, and says chat still 
   expect(html).toContain('href="/app/documents"')
   expect(html).toContain('/run/troubleshooting/#embedding-model-mismatch')
   expect(html).toContain('role="status"')
+  expect(html).toContain('aria-label="Dismiss"')
 })
 
 it('lists every indexed model of a mixed library', () => {

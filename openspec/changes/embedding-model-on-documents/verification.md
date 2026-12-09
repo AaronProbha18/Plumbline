@@ -39,7 +39,7 @@ Not run: the `plumbline-drift` CI job itself (pending CI; the local run above us
 | Samples refused | `test_documents_api.py::test_samples_are_refused_on_a_mismatch` |
 | Other errors unchanged | `test_core_errors.py::test_errors_without_a_code_send_only_detail` (every `ERROR_STATUS` class); unchanged exact-body tests in `test_error_map.py` and `test_response_bytes.py`; `test_closed_sets.py::test_every_error_code_is_in_the_closed_set` |
 | Status reports a mismatch | `test_documents_api.py::test_embedding_status`, `::test_embedding_status_calls_no_model`; `test_response_bytes.py::test_embedding_status`; OpenAPI fixture `tests/fixtures/openapi.json` |
-| Chat banner | `EmbeddingMismatchBanner.test.tsx` (3 tests); `AppShell.test.tsx` "names both models on a mismatch and leaves the chat in place"; `embeddingStatus.dom.test.tsx` (3 tests) |
+| Chat banner (shown as a toast, see Deviations) | `EmbeddingMismatchToast.test.tsx` and `EmbeddingMismatchToast.dom.test.tsx`; `AppShell.test.tsx` "names both models on a mismatch and leaves the chat in place"; `embeddingStatus.dom.test.tsx` (3 tests) |
 | Upload screen | `upload/api.test.ts` "shows both models and the fix ... chosen by its code" and "does not go by the message text" |
 
 Gap: none uncovered by a test. Markup and colour tokens are tested; the in-browser look (contrast, wrapping, light and dark) is covered only by the manual check below.
@@ -53,6 +53,7 @@ N/A per eval-plan: no retrieval, ranking, prompt or answer change. The pass rule
 - `ingest(embedding_model: str | None)`: `None` (no model configured) skips the check and stores NULL (design: no check when none is configured; the NULL is the implementation choice).
 - Status route reaches the documents service through a dependency in `api/deps.py`, not directly from `features/system`, because the ADR 0005 boundary test allows a routes file to import only its own service.
 - Extra commit `6c55dec` adds `embedding_model` to the datamodel test's expected columns, missed in 1.1.
+- The chat-page "banner" in the spec and tasks is a dismissible toast (fixed top right, styled after the App Shell design artifact). Dismissal is held in `AppShell` per mismatch, so it survives switching chats and shows again for a different mismatch. The spec text still says banner; update it with `/opsx:update` if you want them to agree.
 - Startup fill logs at WARNING (INFO is dropped by the app's default logging).
 - Pending, not passed: `plumbline-drift` in CI; the manual browser check (banner contrast, wrapping, light and dark, 409 on the upload screen), owner is the user, screenshots go in the PR.
 - UNVERIFIED: that Ollama treats `x` and `x:latest` as one model; the docs word it conditionally.

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ScopedChat } from '../chat/ScopedChat'
 import { FirstRun } from '../chat/FirstRun'
 import { DocumentsPage } from '../documents/DocumentsPage'
@@ -52,6 +53,9 @@ export function AppShell({
   onChatError,
 }: Props) {
   const count = documents.documents.length
+  // Dismissed per mismatch, held here because the chat remounts for each chat; a different mismatch shows again.
+  const mismatchKey = embeddingStatus ? `${embeddingStatus.configured}|${embeddingStatus.indexed.join(',')}` : null
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null)
   const firstRun = documents.loaded && count === 0 && !documents.message
   const opening = chat.id !== undefined && !chat.adopted // a saved chat is being opened
   // The list is the source for the title, so a rename shows here as soon as it refreshes.
@@ -87,7 +91,8 @@ export function AppShell({
                 key={chat.key}
                 title={title}
                 documentCount={count}
-                embeddingStatus={embeddingStatus}
+                embeddingStatus={mismatchKey === dismissedKey ? null : embeddingStatus}
+                onDismissEmbedding={() => setDismissedKey(mismatchKey)}
                 saved={saved.status === 'found' ? saved.conversation : undefined}
                 onConversation={onConversation}
                 onAnswer={onAnswer}

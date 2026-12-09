@@ -1,6 +1,7 @@
+import { XIcon } from 'lucide-react'
 import { isPlainClick, navigate } from '../shell/route'
 
-type Props = { indexed: string[]; configured: string }
+type Props = { indexed: string[]; configured: string; onDismiss: () => void }
 
 const DOCS = 'https://plumbline-docs.netlify.app/run/troubleshooting/#embedding-model-mismatch'
 const bare = (id: string) => id.replace(/:latest$/, '')
@@ -8,16 +9,16 @@ const CODE = 'inline-block max-w-full break-all rounded-md border border-border 
 const LINK =
   'inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring'
 
-/** Above the chat when documents were indexed with another embedding model than the configured one. */
-export function EmbeddingMismatchBanner({ indexed, configured }: Props) {
+/** A toast on the chat page when documents were indexed with another embedding model than the configured one. It stays until dismissed: the problem does not go away by itself. */
+export function EmbeddingMismatchToast({ indexed, configured, onDismiss }: Props) {
   // Plumbline compares ids as exact text, and Ollama may treat `x` and `x:latest` as one model (UNVERIFIED).
   const sameModelTwoWays = indexed.some((m) => m !== configured && bare(m) === bare(configured))
   return (
-    <div className="shrink-0 px-10 pt-6">
+    <div className="pointer-events-none fixed top-[4.5rem] right-4 z-50 w-[min(30rem,calc(100vw-2rem))]">
       <section
         role="status"
         aria-labelledby="embedding-mismatch-title"
-        className="mx-auto flex max-w-[46rem] gap-3.5 rounded-xl border border-warning-border bg-warning-muted px-[18px] py-4"
+        className="pointer-events-auto relative flex max-h-[calc(100dvh-6rem)] gap-3.5 overflow-y-auto rounded-xl border border-warning-border bg-warning-muted px-[18px] py-4 shadow-lg"
       >
         <svg
           width="20"
@@ -35,7 +36,15 @@ export function EmbeddingMismatchBanner({ indexed, configured }: Props) {
           <path d="M12 9v4" />
           <path d="M12 17h.01" />
         </svg>
-        <div className="flex min-w-0 grow flex-col gap-2.5 text-sm leading-[1.55] text-foreground">
+        <button
+          type="button"
+          aria-label="Dismiss"
+          onClick={onDismiss}
+          className="absolute top-2 right-2 flex size-8 items-center justify-center rounded-md text-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring"
+        >
+          <XIcon aria-hidden="true" className="size-4" />
+        </button>
+        <div className="flex min-w-0 grow flex-col gap-2.5 pr-6 text-sm leading-[1.55] text-foreground">
           <h2 id="embedding-mismatch-title" className="text-[15px] leading-[1.4] font-semibold text-warning">
             Answers may be off: your documents use a different embedding model
           </h2>

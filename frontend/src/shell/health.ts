@@ -69,7 +69,7 @@ export type EmbeddingStatus = {
   unrecorded: number
 }
 
-/** GET /models/embeddings/status, or null when the request fails (no banner then). Never throws. */
+/** GET /models/embeddings/status, or null when the request fails (no toast then). Never throws. */
 export async function getEmbeddingStatus(): Promise<EmbeddingStatus | null> {
   try {
     const response = await fetch('/models/embeddings/status')

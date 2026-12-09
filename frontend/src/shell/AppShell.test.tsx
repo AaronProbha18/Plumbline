@@ -50,7 +50,7 @@ const renderWith = (embeddingStatus: Parameters<typeof AppShell>[0]['embeddingSt
   )
 const THREAD = 'aria-label="Ask a question about your documents"'
 
-describe('AppShell embedding model banner', () => {
+describe('AppShell embedding model toast', () => {
   it('names both models on a mismatch and leaves the chat in place', () => {
     const html = renderWith(mismatch)
 
@@ -63,7 +63,7 @@ describe('AppShell embedding model banner', () => {
     ['ok', { status: 'ok', configured: 'ollama:a', indexed: ['ollama:a'], unrecorded: 0 }],
     ['not loaded or failed', null],
     ['not asked', undefined],
-  ] as [string, EmbeddingStatus | null | undefined][])('shows no banner when the status is %s', (_, status) => {
+  ] as [string, EmbeddingStatus | null | undefined][])('shows no toast when the status is %s', (_, status) => {
     expect(renderWith(status)).not.toContain('different embedding model')
   })
 })

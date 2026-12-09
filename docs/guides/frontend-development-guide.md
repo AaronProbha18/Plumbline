@@ -37,7 +37,7 @@ src/
           adapter.ts   assistant-ui adapter for POST /chat (createChatAdapter)
           restore.ts   saved turns -> initial thread messages
           ChatHeader.tsx  conversation title and "Searching all N documents"
-          EmbeddingMismatchBanner.tsx  the banner above the chat when `GET /models/embeddings/status` says `mismatch`; chat stays usable
+          EmbeddingMismatchToast.tsx  the toast on the chat page when `GET /models/embeddings/status` says `mismatch`; chat stays usable
           ScopedChat.tsx  header plus chat; owns the chat's scope, remounted per chat
           ScopeMenu.tsx   header menu: All documents / Selected collections with counts
           ScopeChip.tsx   composer chip naming the scope; nothing for All documents

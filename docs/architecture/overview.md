@@ -113,7 +113,7 @@ configured model. It reads the database only and calls no model:
 `{status: "ok" | "mismatch", configured, indexed, unrecorded}`. `indexed` is the sorted distinct
 recorded models and `unrecorded` the count of NULL rows; `status` uses the same rule as
 `ingest` (`ingest.pipeline.is_mismatch`). With no model configured `configured` is `null` and
-`status` is `ok`. `/health` stays a liveness check. The chat page shows a banner on `mismatch`;
+`status` is `ok`. `/health` stays a liveness check. The chat page shows a dismissible toast on `mismatch`;
 see [Troubleshooting](../run/troubleshooting.md#embedding-model-mismatch).
 
 ### Error codes
