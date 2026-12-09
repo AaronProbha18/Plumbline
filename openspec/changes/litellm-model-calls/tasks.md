@@ -14,7 +14,7 @@
 
 ## 4. Remove LangChain model code
 
-- [ ] 4.1 Remove `langchain` model initialisers and the `ollama` extra (`langchain-ollama`); keep LangGraph and `langchain-text-splitters`. Dockerfile: drop `PROVIDER`; CI: `uv sync --locked` without `--extra ollama`. `test_boundaries.py`: only `infra/models.py` imports `litellm`, none import `langchain.chat_models`, `langchain.embeddings` or `langchain_ollama` (with evidence cases).
+- [x] 4.1 Remove `langchain` model initialisers and the `ollama` extra (`langchain-ollama`); keep LangGraph and `langchain-text-splitters`. Dockerfile: drop `PROVIDER`; CI: `uv sync --locked` without `--extra ollama`. `test_boundaries.py`: only `infra/models.py` imports `litellm`, none import `langchain.chat_models`, `langchain.embeddings` or `langchain_ollama` (with evidence cases).
 
 ## 5. Docs
 

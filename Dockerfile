@@ -1,5 +1,4 @@
 # One image: built UI + API on port 8000 (design D10).
-# Model provider package: docker compose build --build-arg PROVIDER=ollama (default).
 
 FROM --platform=$BUILDPLATFORM node:24-slim AS ui
 WORKDIR /frontend
@@ -9,14 +8,13 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM python:3.13-slim
-ARG PROVIDER=ollama
 COPY --from=ghcr.io/astral-sh/uv:0.11.26 /uv /bin/uv
 ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never
 WORKDIR /app/backend
 COPY backend/pyproject.toml backend/uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project --extra "$PROVIDER"
+RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/ ./
-RUN uv sync --frozen --no-dev --extra "$PROVIDER"
+RUN uv sync --frozen --no-dev
 COPY --from=ui /frontend/dist /app/static
 COPY evals/connectors/pdf/corpus/*.pdf /app/samples/
 

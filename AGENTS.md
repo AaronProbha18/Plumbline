@@ -165,7 +165,7 @@ file, as the required `pre-commit` check. What each hook does:
 
 ```bash
 # backend (from backend/)
-uv sync --extra ollama             # install, incl. the Ollama provider
+uv sync                            # install
 uv run ruff check . && uv run ruff format --check .
 uv run pytest                      # db tests skip if Postgres is down
 
