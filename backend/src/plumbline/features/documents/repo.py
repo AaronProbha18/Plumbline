@@ -25,6 +25,21 @@ def list_documents(conn: psycopg.Connection) -> list[DocumentRow]:
     ]
 
 
+def count_unrecorded(conn: psycopg.Connection) -> int:
+    """Documents with no recorded embedding model."""
+    return conn.execute(
+        "SELECT count(*) FROM documents WHERE embedding_model IS NULL"
+    ).fetchone()[0]
+
+
+def fill_unrecorded_model(conn: psycopg.Connection, model: str) -> int:
+    """Record `model` on every document that has none. Returns how many were set."""
+    return conn.execute(
+        "UPDATE documents SET embedding_model = %s WHERE embedding_model IS NULL",
+        (model,),
+    ).rowcount
+
+
 def delete_document(conn: psycopg.Connection, public_id: str) -> bool:
     """Delete by public id; chunks go via ON DELETE CASCADE. False if absent."""
     return (

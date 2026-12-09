@@ -8,6 +8,13 @@ class HealthResponse(BaseModel):
     chat_model: str | None
 
 
+class EmbeddingStatus(BaseModel):
+    status: Literal["ok", "mismatch"]
+    configured: str | None
+    indexed: list[str]
+    unrecorded: int
+
+
 class ModelStatus(BaseModel):
     status: Literal["active", "unavailable"]
     reason: str | None

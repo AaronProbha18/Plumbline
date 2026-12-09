@@ -625,3 +625,35 @@ def test_foreign_key_indexes_exist_at_head_and_roundtrip(migrate, database_url):
 
     migrate()
     assert _fk_indexes(database_url) == expected
+
+
+def _embedding_model_columns(database_url):
+    return _query(
+        database_url,
+        "SELECT data_type, is_nullable FROM information_schema.columns"
+        " WHERE table_name = 'documents' AND column_name = 'embedding_model'",
+    )
+
+
+def test_embedding_model_is_nullable_and_existing_rows_stay_null(migrate, database_url):
+    migrate("0010")
+    assert _embedding_model_columns(database_url) == []
+    with psycopg.connect(database_url) as conn:
+        conn.execute(
+            "INSERT INTO documents (public_id, content_hash, title, filename, connector)"
+            " VALUES ('doc_old', repeat('a', 64), 't', 'f.pdf', 'pdf')"
+        )
+
+    migrate()
+
+    assert _embedding_model_columns(database_url) == [("text", "YES")]
+    assert _query(database_url, "SELECT embedding_model FROM documents") == [(None,)]
+
+
+def test_downgrade_0011_drops_embedding_model(migrate, database_url):
+    migrate()
+    command.downgrade(Config(INI), "0010")
+
+    assert _embedding_model_columns(database_url) == []
+    migrate()  # upgrades cleanly again
+    assert _embedding_model_columns(database_url) == [("text", "YES")]

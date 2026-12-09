@@ -650,3 +650,21 @@ def test_model_status(plain, spy, monkeypatch, checked, literal):
     r = check(plain, "GET", "/models/chat/status?refresh=true", chat_status)
 
     assert r.content == literal
+
+
+@needs_db
+def test_embedding_status(client, db, spy, monkeypatch):
+    status = spy(documents_service, "embedding_status")
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "fake:b")
+    for i, model in enumerate(["fake:a", None, None]):
+        _document(db, f"doc_{i}", f"T{i}")
+        db.execute(
+            "UPDATE documents SET embedding_model = %s WHERE public_id = %s",
+            (model, f"doc_{i}"),
+        )
+
+    r = check(client, "GET", "/models/embeddings/status", status)
+
+    assert r.content == (
+        b'{"status":"mismatch","configured":"fake:b","indexed":["fake:a"],"unrecorded":2}'
+    )

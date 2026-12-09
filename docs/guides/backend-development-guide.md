@@ -129,6 +129,8 @@ in `create_app()`.
 | 200 | `GET /quality` always; no usable summary is `state: "not_measured"`, never an error |
 | 200 | (also) `GET /connectors` always; a connector that failed to load or declares another contract version is not listed |
 | 404 | (also) `POST /documents/samples` when the samples directory is missing; the body is fixed text and the path is logged |
+| 409 | (also) `POST /documents` and `POST /documents/samples` when a stored document was indexed with another embedding model than `PLUMBLINE_EMBEDDINGS`; body `{"detail", "code": "embedding_model_mismatch"}`, refused before parsing, embedding or any write |
+| 200 | (also) `GET /models/embeddings/status`: `{status: "ok" \| "mismatch", configured, indexed, unrecorded}`, a database query only, no model call |
 | 415 | no connector handles the file type; the message lists the supported types |
 | 422 | the connector can't read the file (`ParseError`), or the request body is invalid (for `/feedback`: unknown rating or reason, a reason on thumbs up, a comment over 2000 characters; for `PATCH /conversations/{id}`: a title that is empty or over 200 characters after trimming, or a missing `title`) |
 | 500 | anything else; the client never sees internal details |
@@ -197,7 +199,7 @@ image sets `/app/samples`, which holds the four PDFs from
 folder). The response is `{"indexed": [...], "failed": [...]}`: each `indexed`
 item is the upload response plus `filename`, each `failed` item is
 `{"filename", "reason"}`. It is 200 even when some files fail, so callers must
-read `failed`; only `ParseError` and `UnsupportedFileType` land there, and
+read `failed`; only `ParseError` and `UnsupportedFileType` land there (an `EmbeddingModelMismatch` is not one of them: the whole call is **409**), and
 anything else is a 500 as for upload. A missing directory is a 404 with fixed
 text (the path is logged, not returned). A `failed` reason is the connector's
 fixed message, or `file could not be parsed` if it contains a path or traceback.
@@ -247,6 +249,12 @@ routes do not catch them. `api/errors.py` holds the one table from error base
 `ParseError` 422) to status code, and the eval CLI turns its errors into exit codes.
 Request errors subclass a base from `plumbline.core.errors` (`InvalidInput`,
 `Conflict`, `NotFound`, `Unsupported`; all derive from `PlumblineError`).
+
+Some errors carry a stable `code`: branch on it, not on `detail`. A subclass sets the class attribute
+`code` (a value of `core/vocab.ErrorCode`, a closed set); `api/errors.py` adds `"code"` to the body
+only for errors that have one, so every other body stays `{"detail"}`. Today only
+`EmbeddingModelMismatch(Conflict)` has one. *Enforced by* `tests/test_core_errors.py` and
+`tests/test_closed_sets.py`.
 
 **3.2 A broad `except` belongs only at a trust boundary**, where it turns
 an unknown failure into a contract outcome:

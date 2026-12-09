@@ -13,7 +13,7 @@ import type { DocumentSummary } from './api'
 import { DocumentList } from './DocumentList'
 import { type TypeFilter, description, filterBySelection, filterDocuments, uploadAndRefresh } from './pageLogic'
 
-const FAILED: UploadOutcome['kind'][] = ['unsupported', 'unreadable', 'error']
+const FAILED: UploadOutcome['kind'][] = ['unsupported', 'unreadable', 'embedding-mismatch', 'error']
 const TYPES: [TypeFilter, string][] = [
   ['all', 'All'],
   ['pdf', 'PDF'],

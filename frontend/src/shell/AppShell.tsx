@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ScopedChat } from '../chat/ScopedChat'
 import { FirstRun } from '../chat/FirstRun'
 import { DocumentsPage } from '../documents/DocumentsPage'
@@ -8,8 +9,8 @@ import type { Saved } from '../conversations/useConversation'
 import { UnansweredPage } from '../unanswered/UnansweredPage'
 import type { useQuality } from '../quality/useQuality'
 import type { Target } from './chatTarget'
-import type { ModelStatus } from './health'
-import type { Page } from './route'
+import type { EmbeddingStatus, ModelStatus } from './health'
+import { navigate, type Page } from './route'
 import { Sidebar } from './Sidebar'
 import { SidebarDrawer } from './SidebarDrawer'
 
@@ -28,6 +29,7 @@ type Props = {
   quality: ReturnType<typeof useQuality>
   chatModel?: string | null
   modelStatus?: ModelStatus
+  embeddingStatus?: EmbeddingStatus | null // null until loaded, or when the check failed
   onChatError?: () => void // a chat answer ended in an error event
 }
 
@@ -47,9 +49,19 @@ export function AppShell({
   quality,
   chatModel,
   modelStatus,
+  embeddingStatus,
   onChatError,
 }: Props) {
   const count = documents.documents.length
+  // Dismissed per mismatch, held here because the chat remounts for each chat; a different mismatch shows again.
+  const mismatchKey = embeddingStatus ? `${embeddingStatus.configured}|${embeddingStatus.indexed.join(',')}` : null
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null)
+  const mismatch = embeddingStatus?.status === 'mismatch'
+  // The sidebar marker reopens the toast, which lives on the chat page: go back to the open chat from elsewhere.
+  const showMismatch = () => {
+    setDismissedKey(null)
+    if (page !== 'chat') navigate(chat.id ? `/app/chats/${encodeURIComponent(chat.id)}` : '/')
+  }
   const firstRun = documents.loaded && count === 0 && !documents.message
   const opening = chat.id !== undefined && !chat.adopted // a saved chat is being opened
   // The list is the source for the title, so a rename shows here as soon as it refreshes.
@@ -69,11 +81,13 @@ export function AppShell({
           chats={chats}
           chatModel={chatModel}
           modelStatus={modelStatus}
+          embeddingMismatch={mismatch}
+          onShowEmbeddingMismatch={showMismatch}
         />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="border-b border-border p-1 md:hidden">
-          <SidebarDrawer page={page} documentCount={count} unansweredCount={unansweredCount} onNewChat={onNewChat} chats={chats} chatModel={chatModel} modelStatus={modelStatus} />
+          <SidebarDrawer page={page} documentCount={count} unansweredCount={unansweredCount} onNewChat={onNewChat} chats={chats} chatModel={chatModel} modelStatus={modelStatus} embeddingMismatch={mismatch} onShowEmbeddingMismatch={showMismatch} />
         </div>
         {documents.loaded && (
           <div hidden={page !== 'chat' || firstRun} className="min-h-0 flex-1">
@@ -85,6 +99,8 @@ export function AppShell({
                 key={chat.key}
                 title={title}
                 documentCount={count}
+                embeddingStatus={mismatchKey === dismissedKey ? null : embeddingStatus}
+                onDismissEmbedding={() => setDismissedKey(mismatchKey)}
                 saved={saved.status === 'found' ? saved.conversation : undefined}
                 onConversation={onConversation}
                 onAnswer={onAnswer}

@@ -13,6 +13,7 @@ from plumbline.core.protocols import JobRunner, Retriever
 from plumbline.core.settings import Settings
 from plumbline.features.collections import service as collections_service
 from plumbline.features.conversations import service as conversations_service
+from plumbline.features.documents import service as documents_service
 from plumbline.infra import model_status, models
 from plumbline.infra.pgvector import PgVectorRetriever
 
@@ -98,6 +99,13 @@ def get_chat_status(settings: Cfg, refresh: bool = False) -> dict[str, str | Non
 
 
 ChatStatus = Annotated[dict[str, str | None], Depends(get_chat_status)]
+
+
+def get_embedding_status(conn: Conn, settings: Cfg) -> dict:
+    return documents_service.embedding_status(conn, settings.embeddings)
+
+
+EmbeddingModelStatus = Annotated[dict, Depends(get_embedding_status)]
 
 
 def get_job_runner(request: Request) -> JobRunner:

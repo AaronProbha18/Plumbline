@@ -25,6 +25,12 @@ Two things to watch for:
 
 - **New settings.** A new version can add settings. Compare your `.env`
   with the new `.env.example`, and check [Configuration](configuration.md).
+- **Embedding model recorded.** The first start of this version records the
+  current `PLUMBLINE_EMBEDDINGS` on the documents you already have, because
+  Plumbline can't know which model indexed them. Start it with the model that
+  did, or the warning described in
+  [Troubleshooting](troubleshooting.md#embedding-model-mismatch) can't tell
+  that your documents need adding again.
 - **A different embedding model.** The database is built for one embedding
   model's vector size. Changing the model needs a fresh database; see
   [Troubleshooting](troubleshooting.md).

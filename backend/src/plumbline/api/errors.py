@@ -34,7 +34,10 @@ def register(app: FastAPI) -> None:
     for error, status in ERROR_STATUS.items():
         # status=status binds this pass's value; a bare closure would see the last one.
         def handle(request: Request, exc: Exception, status: int = status):
-            return JSONResponse({"detail": str(exc)}, status_code=status)
+            body = {"detail": str(exc)}
+            if code := getattr(exc, "code", None):
+                body["code"] = code
+            return JSONResponse(body, status_code=status)
 
         app.add_exception_handler(error, handle)
 

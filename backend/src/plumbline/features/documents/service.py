@@ -12,7 +12,12 @@ from plumbline.core.errors import NotFound, safe_parse_message
 from plumbline.core.protocols import JobRunner
 from plumbline.features.documents import repo
 from plumbline.ingest import ParseError
-from plumbline.ingest.pipeline import UnsupportedFileType, ingest
+from plumbline.ingest.pipeline import (
+    UnsupportedFileType,
+    indexed_models,
+    ingest,
+    is_mismatch,
+)
 
 log = logging.getLogger(__name__)
 
@@ -32,11 +37,13 @@ def upload(
     filename: str,
     connectors: dict[str, Any],
     embeddings: object,
+    embedding_model: str | None,
     runner: JobRunner,
     collection_id: str | None = None,
 ) -> dict:
     """Ingest the file and add it to the collection, if one is given. The collection
-    is checked first, so nothing is stored for an unknown one. Raises NotFound.
+    is checked first, so nothing is stored for an unknown one. Raises NotFound, or
+    EmbeddingModelMismatch (see `ingest`).
 
     A new document (`created`) queues a `starter_questions` job right after ingest,
     without waiting for it. Returns the `IngestResult` as a dict. The pipeline commits
@@ -44,7 +51,7 @@ def upload(
     """
     if collection_id and not collections_service.exists(conn, collection_id):
         raise NotFound("Collection not found")
-    result = ingest(conn, data, filename, connectors, embeddings)
+    result = ingest(conn, data, filename, connectors, embeddings, embedding_model)
     if result.created:
         _queue_starter_questions(runner)
     if collection_id:
@@ -57,19 +64,28 @@ def index_samples(
     directory: Path,
     connectors: dict[str, Any],
     embeddings: object,
+    embedding_model: str | None,
     runner: JobRunner,
 ) -> dict:
     """Ingest every file in `directory`, sorted by name. `{"indexed", "failed"}`: a
     file with an unsupported type or that cannot be parsed goes into `failed` with its
     reason. Queues one `starter_questions` job if any file created a document. Raises
-    NotFound if the directory is missing."""
+    NotFound if the directory is missing, EmbeddingModelMismatch (see `ingest`) at the
+    first file that would be indexed under another model."""
     if not directory.is_dir():
         log.warning("samples directory not found: %s", directory)
         raise NotFound("samples directory not found")
     indexed, failed = [], []
     for path in sorted(p for p in directory.iterdir() if p.is_file()):
         try:
-            result = ingest(conn, path.read_bytes(), path.name, connectors, embeddings)
+            result = ingest(
+                conn,
+                path.read_bytes(),
+                path.name,
+                connectors,
+                embeddings,
+                embedding_model,
+            )
         except (UnsupportedFileType, ParseError) as exc:
             log.warning("sample %s failed: %s", path.name, exc, exc_info=exc)
             failed.append({"filename": path.name, "reason": safe_parse_message(exc)})
@@ -78,6 +94,25 @@ def index_samples(
     if any(i["created"] for i in indexed):
         _queue_starter_questions(runner)
     return {"indexed": indexed, "failed": failed}
+
+
+def fill_unrecorded_models(conn: psycopg.Connection, model: str) -> int:
+    """Set the configured model on documents with none (made before it was recorded).
+    One idempotent UPDATE, so concurrent starts are safe. Returns how many were set."""
+    return repo.fill_unrecorded_model(conn, model)
+
+
+def embedding_status(conn: psycopg.Connection, configured: str | None) -> dict:
+    """The recorded models against the configured one, from the database only.
+    Same rule as `ingest`; with no model configured there is nothing to compare."""
+    indexed = indexed_models(conn)
+    mismatch = bool(configured) and is_mismatch(indexed, configured)
+    return {
+        "status": "mismatch" if mismatch else "ok",
+        "configured": configured,
+        "indexed": indexed,
+        "unrecorded": repo.count_unrecorded(conn),
+    }
 
 
 def list_documents(conn: psycopg.Connection) -> list[dict]:

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ChatsProps } from '../conversations/ChatList'
 import type { Saved } from '../conversations/useConversation'
 import type { Target } from './chatTarget'
+import type { EmbeddingStatus } from './health'
 import type { Page } from './route'
 import { AppShell } from './AppShell'
 
@@ -30,7 +31,42 @@ const render = (
       quality={{ quality: null, message: '' }}
     />,
   )
+const mismatch: EmbeddingStatus = { status: 'mismatch', configured: 'ollama:b', indexed: ['ollama:a'], unrecorded: 0 }
+const renderWith = (embeddingStatus: Parameters<typeof AppShell>[0]['embeddingStatus']) =>
+  renderToStaticMarkup(
+    <AppShell
+      page="chat"
+      collapsed={false}
+      onToggleCollapse={() => {}}
+      chat={{ key: 0, adopted: false }}
+      saved={{ status: 'loading' }}
+      onConversation={() => {}}
+      onNewChat={() => {}}
+      unansweredCount={0}
+      documents={documents}
+      quality={{ quality: null, message: '' }}
+      embeddingStatus={embeddingStatus}
+    />,
+  )
 const THREAD = 'aria-label="Ask a question about your documents"'
+
+describe('AppShell embedding model toast', () => {
+  it('names both models on a mismatch and leaves the chat in place', () => {
+    const html = renderWith(mismatch)
+
+    expect(html).toContain('ollama:a')
+    expect(html).toContain('ollama:b')
+    expect(html).toContain(THREAD)
+  })
+
+  it.each([
+    ['ok', { status: 'ok', configured: 'ollama:a', indexed: ['ollama:a'], unrecorded: 0 }],
+    ['not loaded or failed', null],
+    ['not asked', undefined],
+  ] as [string, EmbeddingStatus | null | undefined][])('shows no toast when the status is %s', (_, status) => {
+    expect(renderWith(status)).not.toContain('different embedding model')
+  })
+})
 
 describe('AppShell', () => {
   it('shows the chat, not the Documents page, on the chat page', () => {

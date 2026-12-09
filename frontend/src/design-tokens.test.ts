@@ -28,6 +28,7 @@ const PAIRS: [text: string, background: string][] = [
   ['--success', '--card'], // the card's Active status
   ['--destructive', '--card'], // the card's Unavailable status
   ['--destructive', '--background'], // errors, Below bar, not-current note
+  ['--warning', '--warning-muted'], // the embedding model toast's title and icon
 ]
 
 function tokenBlocks(source: string): { light: string; dark: string; rest: string } {
