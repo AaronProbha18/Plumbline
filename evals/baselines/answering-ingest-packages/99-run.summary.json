@@ -1,0 +1,552 @@
+{
+  "started_at": "2026-12-09T03:28:48.881102Z",
+  "git_commit": "ef74e99",
+  "host": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "cpus": 8,
+    "python": "3.13.14"
+  },
+  "models": {
+    "llm": "ollama:llama3.1:8b",
+    "embeddings": "ollama:nomic-embed-text",
+    "judge": "ollama:qwen2.5:7b"
+  },
+  "threshold": 0.3,
+  "top_k": 5,
+  "sample": null,
+  "result": "PASS",
+  "exit_code": 0,
+  "judge_agreement": {
+    "correctness": 1.0,
+    "faithfulness": 0.9
+  },
+  "connectors": {
+    "pdf": {
+      "result": "PASS",
+      "failed": [],
+      "metrics": {
+        "correctness": 0.967,
+        "faithfulness": 0.931,
+        "abstention": 1.0,
+        "hit_rate": 1.0,
+        "retry_rate": 0.0,
+        "retry_rescue_rate": null
+      },
+      "latency_ms": {
+        "p50": 43640.1,
+        "p95": 71860.3
+      },
+      "questions": 40,
+      "answerable_questions": 30,
+      "unanswerable_questions": 10,
+      "golden_version": "0fe95e6a5d59",
+      "per_question": [
+        {
+          "id": "q01",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q02",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q03",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q04",
+          "correct": true,
+          "faithful": false,
+          "abstained": false
+        },
+        {
+          "id": "q05",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q06",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q07",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q08",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q09",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q10",
+          "correct": true,
+          "faithful": false,
+          "abstained": false
+        },
+        {
+          "id": "q11",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q12",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q13",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q14",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q15",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q16",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q17",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q18",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q19",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q20",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q21",
+          "correct": false,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q22",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q23",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q24",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q25",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q26",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q27",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q28",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q29",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q30",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q31",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q32",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q33",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q34",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q35",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q36",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q37",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q38",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q39",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q40",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        }
+      ]
+    },
+    "docx": {
+      "result": "PASS",
+      "failed": [],
+      "metrics": {
+        "correctness": 0.9,
+        "faithfulness": 0.931,
+        "abstention": 0.9,
+        "hit_rate": 0.967,
+        "retry_rate": 0.025,
+        "retry_rescue_rate": 0.0
+      },
+      "latency_ms": {
+        "p50": 31081.4,
+        "p95": 59684.9
+      },
+      "questions": 40,
+      "answerable_questions": 30,
+      "unanswerable_questions": 10,
+      "golden_version": "978d5dd9dbf9",
+      "per_question": [
+        {
+          "id": "q01",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q02",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q03",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q04",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q05",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q06",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q07",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q08",
+          "correct": true,
+          "faithful": false,
+          "abstained": false
+        },
+        {
+          "id": "q09",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q10",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q11",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q12",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q13",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q14",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q15",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q16",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q17",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q18",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q19",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q20",
+          "correct": false,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q21",
+          "correct": false,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q22",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q23",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q24",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q25",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q26",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q27",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q28",
+          "correct": false,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q29",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q30",
+          "correct": true,
+          "faithful": true,
+          "abstained": false
+        },
+        {
+          "id": "q31",
+          "correct": null,
+          "faithful": false,
+          "abstained": false
+        },
+        {
+          "id": "q32",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q33",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q34",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q35",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q36",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q37",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q38",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q39",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        },
+        {
+          "id": "q40",
+          "correct": null,
+          "faithful": null,
+          "abstained": true
+        }
+      ]
+    }
+  },
+  "report": "99-run.json",
+  "duration_s": 4072
+}

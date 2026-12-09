@@ -19,4 +19,4 @@ Every task's commit leaves the full backend suite green, including `test_boundar
 
 ## 5. Eval
 
-- [ ] 5.1 On the reference M1 with the baseline models and threshold 0.3: one full `plumbline-eval`. Record both parity results and the per-metric comparison in `verification.md`. Test: the pass rule in `eval-plan.md`.
+- [x] 5.1 On the reference M1 with the baseline models and threshold 0.3: one full `plumbline-eval`. Record both parity results and the per-metric comparison in `verification.md`. Test: the pass rule in `eval-plan.md`.
