@@ -14,4 +14,6 @@ indexes:
 open_questions:
   - id: OQ-CONVERSATIONS-001
     owner: Business Tech Review
+    status: closed
     text: Titles come from the first question, so they share OQ-ANSWERS-001 (personal details typed into free text; retention). No separate decision here.
+    answer: "Closed by the decision on OQ-ANSWERS-001: data is kept until the user deletes it; see that question."
