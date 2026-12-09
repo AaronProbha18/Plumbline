@@ -33,6 +33,7 @@ extend-select = ["I"]
 testpaths = ["tests"]
 markers = [
     "db: needs Postgres (skipped when unreachable)",
+    "fresh_schema: drives Alembic itself; migrate() starts from base and ends at base",
     "llm: needs a real model via Ollama (skipped when unreachable)",
 ]
 
