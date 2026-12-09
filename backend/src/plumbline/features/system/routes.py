@@ -1,7 +1,6 @@
 from fastapi import APIRouter
 
-from plumbline import model_status
-from plumbline.api.deps import Cfg
+from plumbline.api.deps import Cfg, ChatStatus
 from plumbline.features.system.schemas import HealthResponse, ModelStatus
 
 router = APIRouter()
@@ -17,5 +16,5 @@ def health(settings: Cfg) -> dict[str, str | None]:
     response_model=ModelStatus,
     response_model_exclude_unset=True,
 )
-def chat_model_status(settings: Cfg, refresh: bool = False) -> dict[str, str | None]:
-    return model_status.chat_status(settings, refresh)
+def chat_model_status(status: ChatStatus) -> dict[str, str | None]:
+    return status

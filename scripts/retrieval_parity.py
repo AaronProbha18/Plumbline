@@ -26,12 +26,12 @@ from pathlib import Path
 
 import psycopg
 
-from plumbline import models
 from plumbline.answering.retrieval import DEFAULT_TOP_K
 from plumbline.core.retrieval import Scope
 from plumbline.core.settings import Settings
 from plumbline.evals.golden import load_golden
 from plumbline.evals.runner import EVALS_DIR
+from plumbline.infra import models
 from plumbline.infra.pgvector import PgVectorRetriever
 
 TOLERANCE = 1e-6

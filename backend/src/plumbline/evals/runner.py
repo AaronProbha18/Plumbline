@@ -23,7 +23,6 @@ from alembic import command
 from alembic.config import Config
 from psycopg import sql
 
-from plumbline import models
 from plumbline.answering.graph import DEFAULT_THRESHOLD, build_graph
 from plumbline.answering.retrieval import DEFAULT_TOP_K
 from plumbline.connectors.registry import load_connectors
@@ -32,6 +31,7 @@ from plumbline.core.settings import InvalidSettingError, Settings
 from plumbline.evals.golden import load_golden, load_labelled
 from plumbline.evals.judge import JudgeNotValidated, validate_judge
 from plumbline.evals.scoring import aggregate, gate, score_question
+from plumbline.infra import models
 from plumbline.infra.pgvector import PgVectorRetriever
 from plumbline.ingest.pipeline import ingest
 
