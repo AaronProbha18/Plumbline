@@ -170,7 +170,9 @@ def _insert(pool, public_id, state, runner_id):
 
 
 @pytest.mark.parametrize("state", ["queued", "running"])
-@pytest.mark.parametrize("runner_id", [None, str(uuid.uuid4())])
+@pytest.mark.parametrize(
+    "runner_id", [None, str(uuid.uuid4())], ids=["no-owner", "other-owner"]
+)
 def test_submit_fails_an_active_row_of_another_process(
     make_runner, pool, state, runner_id
 ):
