@@ -22,6 +22,8 @@ COPY evals/connectors/pdf/corpus/*.pdf /app/samples/
 
 RUN useradd --create-home app
 USER app
+# LiteLLM uses its bundled price map, never fetches one.
+ENV LITELLM_LOCAL_MODEL_COST_MAP=True
 ENV PATH="/app/backend/.venv/bin:$PATH" PLUMBLINE_UI_DIR=/app/static PLUMBLINE_SAMPLES_DIR=/app/samples
 EXPOSE 8000
 CMD ["sh", "-c", "alembic upgrade head && fastapi run src/plumbline/api/app.py --host 0.0.0.0 --port 8000"]

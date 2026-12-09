@@ -3,9 +3,6 @@
 from dataclasses import dataclass, field
 from typing import Any
 
-from langchain.chat_models import init_chat_model
-from langchain.embeddings import init_embeddings
-
 from plumbline.core.settings import InvalidSettingError, Settings
 
 
@@ -71,27 +68,107 @@ def _require(name: str, value: str | None) -> str:
     return value
 
 
-def _options(settings: Settings) -> dict:
+# Request parameters pinned to what LangChain effectively sent (design.md, task 1.2),
+# set on every call so a library upgrade cannot change them.
+CHAT_TEMPERATURE = 0  # no chat-side run-to-run variation
+# UNVERIFIED: the server default LangChain left in place for the judge; see design.md.
+JUDGE_TEMPERATURE = 0.8
+
+# The graph's retry uses LangChain's role names.
+_ROLES = {"human": "user", "ai": "assistant"}
+
+
+@dataclass(frozen=True)
+class Usage:
+    prompt_tokens: int
+    completion_tokens: int
+
+
+@dataclass(frozen=True)
+class Reply:
+    content: str
+    usage: Usage
+
+
+def _litellm():
+    # Imported on first call, not at module load: LiteLLM reads the price-map variable
+    # that core.settings sets, and importing it must not touch the network.
+    import litellm
+
+    return litellm
+
+
+def _api_base(entry: Provider, settings: Settings) -> str:
     # e.g. http://host.docker.internal:11434 when Ollama runs outside the container.
-    base_url = settings.model_base_url
-    return {"base_url": base_url} if base_url else {}
+    return settings.model_base_url or entry.default_api_base
 
 
-def chat_model(settings: Settings):
-    # Temperature 0: no chat-side run-to-run variation.
-    return init_chat_model(
-        _require("PLUMBLINE_LLM", settings.llm), temperature=0, **_options(settings)
+class ChatModel:
+    """`invoke(str | [(role, text), ...])` -> `Reply`, through LiteLLM."""
+
+    def __init__(
+        self, setting: str, model_id: str, temperature: float, settings: Settings
+    ):
+        entry, _ = _provider(setting, model_id)
+        self._model = litellm_model(setting, model_id, "chat")
+        self._params = {
+            "temperature": temperature,
+            "api_base": _api_base(entry, settings),
+            **entry.chat_params,
+        }
+
+    def invoke(self, prompt: str | list[tuple[str, str]]) -> Reply:
+        if isinstance(prompt, str):
+            prompt = [("user", prompt)]
+        messages = [{"role": _ROLES.get(r, r), "content": t} for r, t in prompt]
+        response = _litellm().completion(
+            model=self._model, messages=messages, **self._params
+        )
+        usage = response.usage
+        return Reply(
+            response.choices[0].message.content or "",
+            Usage(usage.prompt_tokens, usage.completion_tokens),
+        )
+
+
+class Embeddings:
+    def __init__(self, setting: str, model_id: str, settings: Settings):
+        entry, _ = _provider(setting, model_id)
+        self._model = litellm_model(setting, model_id, "embedding")
+        self._api_base = _api_base(entry, settings)
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        response = _litellm().embedding(
+            model=self._model, input=texts, api_base=self._api_base
+        )
+        return [d["embedding"] for d in response.data]
+
+    def embed_query(self, text: str) -> list[float]:
+        return self.embed_documents([text])[0]
+
+
+def chat_model(settings: Settings) -> ChatModel:
+    return ChatModel(
+        "PLUMBLINE_LLM",
+        _require("PLUMBLINE_LLM", settings.llm),
+        CHAT_TEMPERATURE,
+        settings,
     )
 
 
-def embeddings(settings: Settings):
-    return init_embeddings(
-        _require("PLUMBLINE_EMBEDDINGS", settings.embeddings), **_options(settings)
+def embeddings(settings: Settings) -> Embeddings:
+    return Embeddings(
+        "PLUMBLINE_EMBEDDINGS",
+        _require("PLUMBLINE_EMBEDDINGS", settings.embeddings),
+        settings,
     )
 
 
-def judge_model(settings: Settings):
+def judge_model(settings: Settings) -> ChatModel:
     """Eval judge. Deliberately separate from PLUMBLINE_LLM so it never drifts with it."""
-    return init_chat_model(
-        _require("PLUMBLINE_JUDGE_LLM", settings.judge_llm), **_options(settings)
+    return ChatModel(
+        "PLUMBLINE_JUDGE_LLM",
+        _require("PLUMBLINE_JUDGE_LLM", settings.judge_llm),
+        JUDGE_TEMPERATURE,
+        settings,
     )

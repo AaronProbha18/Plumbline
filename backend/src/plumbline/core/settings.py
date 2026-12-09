@@ -7,6 +7,11 @@ from pathlib import Path
 
 NEW_PREFIX = "PLUMBLINE_"
 
+# LiteLLM reads this when it is imported, so it is set here, before any import of it:
+# every entry point imports this module first. It keeps LiteLLM on its bundled price
+# map instead of fetching one over the network.
+os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+
 # Matches the docker-compose `db` service defaults; local development only.
 DEFAULT_DATABASE_URL = "postgresql://plumbline:plumbline@127.0.0.1:5432/plumbline"
 # Core imports nothing from plumbline, so this repeats graph.DEFAULT_THRESHOLD;

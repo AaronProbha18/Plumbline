@@ -1,49 +1,18 @@
 import ast
 import os
+import subprocess
+import sys
 import urllib.request
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
-from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
 from plumbline.api.app import create_app
 from plumbline.core.settings import InvalidSettingError, Settings
 from plumbline.evals import runner
 from plumbline.infra import models
-
-
-class _StubEmbeddings:
-    def embed_query(self, text):
-        return [0.0] * 4
-
-
-def test_chat_model_uses_env_string(monkeypatch):
-    monkeypatch.delenv("PLUMBLINE_MODEL_BASE_URL", raising=False)
-    seen = []
-    monkeypatch.setenv("PLUMBLINE_LLM", "fake:x")
-    monkeypatch.setattr(
-        models,
-        "init_chat_model",
-        lambda s, **kw: seen.append(s) or FakeListChatModel(responses=["hi"]),
-    )
-
-    assert models.chat_model(Settings.from_env()).invoke("hello").content == "hi"
-    assert seen == ["fake:x"]
-
-
-def test_embeddings_uses_env_string(monkeypatch):
-    monkeypatch.delenv("PLUMBLINE_MODEL_BASE_URL", raising=False)
-    seen = []
-    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "fake:y")
-    monkeypatch.setattr(
-        models,
-        "init_embeddings",
-        lambda s: seen.append(s) or _StubEmbeddings(),
-    )
-
-    assert len(models.embeddings(Settings.from_env()).embed_query("hello")) == 4
-    assert seen == ["fake:y"]
 
 
 @pytest.mark.parametrize(
@@ -79,40 +48,6 @@ def test_ollama_roundtrip():
         models.chat_model(Settings.from_env()).invoke("Reply with one word: ok").content
     )
     assert len(models.embeddings(Settings.from_env()).embed_query("hello")) > 0
-
-
-def test_base_url_is_forwarded_when_set(monkeypatch):
-    seen = {}
-    monkeypatch.setenv("PLUMBLINE_LLM", "ollama:m")
-    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "ollama:e")
-    monkeypatch.setenv("PLUMBLINE_MODEL_BASE_URL", "http://host.docker.internal:11434")
-    monkeypatch.setattr(models, "init_chat_model", lambda s, **kw: seen.update(chat=kw))
-    monkeypatch.setattr(models, "init_embeddings", lambda s, **kw: seen.update(emb=kw))
-
-    models.chat_model(Settings.from_env())
-    models.embeddings(Settings.from_env())
-
-    expected = {"base_url": "http://host.docker.internal:11434"}
-    assert seen == {"chat": {**expected, "temperature": 0}, "emb": expected}
-
-
-def test_chat_model_temperature_is_zero_and_judge_has_no_override(monkeypatch):
-    monkeypatch.setenv("PLUMBLINE_LLM", "ollama:m")
-    monkeypatch.setenv("PLUMBLINE_JUDGE_LLM", "ollama:j")
-    monkeypatch.delenv("PLUMBLINE_MODEL_BASE_URL", raising=False)
-    seen = {}
-    real = models.init_chat_model
-    monkeypatch.setattr(
-        models,
-        "init_chat_model",
-        lambda s, **kw: seen.update({s: kw}) or real(s, **kw),
-    )
-
-    chat = models.chat_model(Settings.from_env())
-    models.judge_model(Settings.from_env())
-
-    assert chat.temperature == 0  # real ChatOllama: confirms the pass-through
-    assert seen["ollama:j"] == {}
 
 
 @pytest.mark.parametrize(
@@ -239,3 +174,130 @@ def test_models_py_has_no_provider_branches():
 )
 def test_the_provider_branch_check_catches_ordinary_branches(snippet, expected):
     assert sorted(_provider_branches(snippet)) == sorted(expected)
+
+
+class _FakeLiteLLM:
+    """Stands in for `litellm.completion` / `litellm.embedding`; records the kwargs."""
+
+    def __init__(self, monkeypatch):
+        import litellm
+
+        self.calls = []
+        monkeypatch.setattr(litellm, "completion", self.completion)
+        monkeypatch.setattr(litellm, "embedding", self.embedding)
+
+    def completion(self, **kw):
+        self.calls.append(kw)
+        message = SimpleNamespace(content="hi")
+        usage = SimpleNamespace(prompt_tokens=5, completion_tokens=2)
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=usage)
+
+    def embedding(self, **kw):
+        self.calls.append(kw)
+        return SimpleNamespace(data=[{"embedding": [0.1, 0.2]} for _ in kw["input"]])
+
+
+@pytest.fixture
+def litellm_calls(monkeypatch):
+    for var in ("PLUMBLINE_MODEL_BASE_URL",):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("PLUMBLINE_LLM", "ollama:llama3.1:8b")
+    monkeypatch.setenv("PLUMBLINE_JUDGE_LLM", "ollama:qwen2.5:7b")
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "ollama:nomic-embed-text:latest")
+    return _FakeLiteLLM(monkeypatch)
+
+
+def test_chat_call_pins_temperature_and_context_length(litellm_calls):
+    reply = models.chat_model(Settings.from_env()).invoke("hello")
+
+    assert litellm_calls.calls == [
+        {
+            "model": "ollama_chat/llama3.1:8b",
+            "messages": [{"role": "user", "content": "hello"}],
+            "temperature": 0,
+            "api_base": "http://localhost:11434",
+            "num_ctx": 4096,
+        }
+    ]
+    assert reply == models.Reply("hi", models.Usage(5, 2))
+
+
+def test_judge_call_pins_its_own_temperature(litellm_calls):
+    models.judge_model(Settings.from_env()).invoke("grade")
+
+    call = litellm_calls.calls[0]
+    assert call["model"] == "ollama_chat/qwen2.5:7b"
+    assert (call["temperature"], call["num_ctx"]) == (0.8, 4096)
+
+
+def test_retry_message_list_maps_roles(litellm_calls):
+    models.chat_model(Settings.from_env()).invoke(
+        [("human", "q"), ("ai", "a"), ("human", "fix")]
+    )
+
+    assert litellm_calls.calls[0]["messages"] == [
+        {"role": "user", "content": "q"},
+        {"role": "assistant", "content": "a"},
+        {"role": "user", "content": "fix"},
+    ]
+
+
+@pytest.mark.parametrize("factory", [models.chat_model, models.judge_model])
+@pytest.mark.parametrize("prompt", ["ping", [("human", "ping")]])
+def test_chat_judge_sweep_and_ping_get_the_same_shape(litellm_calls, factory, prompt):
+    reply = factory(Settings.from_env()).invoke(prompt)
+
+    assert (
+        reply.content,
+        reply.usage.prompt_tokens,
+        reply.usage.completion_tokens,
+    ) == (
+        "hi",
+        5,
+        2,
+    )
+
+
+def test_embeddings_call_and_base_url_override(litellm_calls, monkeypatch):
+    monkeypatch.setenv("PLUMBLINE_MODEL_BASE_URL", "http://host.docker.internal:11434")
+    emb = models.embeddings(Settings.from_env())
+
+    assert emb.embed_documents(["a", "b"]) == [[0.1, 0.2], [0.1, 0.2]]
+    assert emb.embed_query("q") == [0.1, 0.2]
+    assert litellm_calls.calls[0] == {
+        "model": "ollama/nomic-embed-text:latest",
+        "input": ["a", "b"],
+        "api_base": "http://host.docker.internal:11434",
+    }
+    assert litellm_calls.calls[1]["input"] == ["q"]
+
+
+def _run_python(code: str) -> subprocess.CompletedProcess:
+    env = {k: v for k, v in os.environ.items() if k != "LITELLM_LOCAL_MODEL_COST_MAP"}
+    return subprocess.run(
+        [sys.executable, "-c", code],
+        check=False,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_importing_the_app_makes_no_network_request_and_selects_the_bundled_price_map():
+    result = _run_python(
+        """
+import socket, os
+
+def deny(*a, **k):
+    raise AssertionError("network")
+
+socket.socket.connect = deny
+socket.create_connection = deny
+import plumbline.api.app, plumbline.evals.runner
+import litellm  # even imported after core.settings, it stays offline
+print(os.environ["LITELLM_LOCAL_MODEL_COST_MAP"])
+"""
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "True"
