@@ -77,7 +77,7 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
   // Collapsed: icons centred and spaced apart.
   const row = collapsed ? `${item} justify-center` : item
   const stack = collapsed ? 'flex flex-col gap-2' : undefined
-  const group = `px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground ${collapsed ? 'sr-only' : ''}`
+  const group = `px-2.5 pb-1.5 text-caption font-semibold uppercase tracking-wider text-muted-foreground ${collapsed ? 'sr-only' : ''}`
   // A link to an app page. A function, not a component, so the anchor stays in Sidebar's own element tree.
   const pageLink = (href: string, current: boolean, Icon: typeof FileTextIcon, text: string, tip = text) => (
     <Tip label={tip} show={collapsed}>
@@ -174,7 +174,7 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
         <div className="mt-auto flex flex-col gap-2.5">
           {chatModel && !collapsed && (
             <p className="flex flex-col gap-1.5 rounded-[10px] border border-border bg-card px-3 py-2.5 text-sm font-semibold">
-              <span className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="flex items-center justify-between text-caption font-semibold uppercase tracking-wider text-muted-foreground">
                 Model
                 <span
                   role="status"

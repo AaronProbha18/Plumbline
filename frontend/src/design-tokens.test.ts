@@ -170,6 +170,15 @@ describe('design tokens', () => {
     expect(hits).toEqual([])
   })
 
+  it('uses no pixel-sized text class anywhere in src: sizes come from the --text-* scale', () => {
+    const dir = fileURLToPath(new URL('.', import.meta.url))
+    const files = (readdirSync(dir, { recursive: true }) as string[]).filter(
+      (f) => /\.(tsx?|css)$/.test(f) && !/\.test\.tsx?$/.test(f),
+    )
+    const hits = files.filter((f) => /\btext-\[\d+px\]/.test(readFileSync(dir + f, 'utf-8')))
+    expect(hits).toEqual([])
+  })
+
   it('computes contrast like the WCAG formula', () => {
     expect(luminance([1, 1, 1])).toBeCloseTo(1, 5)
     expect(contrast([0, 0, 0], [1, 1, 1])).toBeCloseTo(21, 5)

@@ -80,7 +80,7 @@ describe('AppShell', () => {
   it('keeps the chat mounted but hidden on the Documents page', () => {
     const html = render('documents')
 
-    expect(html).toContain('<h1 class="text-[22px] font-semibold tracking-tight">Documents</h1>')
+    expect(html).toContain('<h1 class="text-title font-semibold tracking-tight">Documents</h1>')
     const hidden = html.indexOf('<div hidden=""')
     expect(hidden).toBeGreaterThanOrEqual(0)
     expect(html.indexOf(THREAD)).toBeGreaterThan(hidden)

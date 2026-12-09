@@ -10,7 +10,7 @@
 
 ## 3. Type scale
 
-- [ ] 3.1 Add the 30/24/18/15/14/13/12 scale as `--text-*` theme tokens and replace every `text-[11px]`/`[13px]`/`[15px]`/`[22px]`/`[28px]` in the files listed in the proposal (11px maps to the 12 step). Add a guard to `design-tokens.test.ts` that no `text-[<n>px]` remains in `src`. The no-colour-literal test still passes.
+- [x] 3.1 Add the 30/24/18/15/14/13/12 scale as `--text-*` theme tokens and replace every `text-[11px]`/`[13px]`/`[15px]`/`[22px]`/`[28px]` in the files listed in the proposal (11px maps to the 12 step). Add a guard to `design-tokens.test.ts` that no `text-[<n>px]` remains in `src`. The no-colour-literal test still passes.
 
 ## 4. Docs
 
