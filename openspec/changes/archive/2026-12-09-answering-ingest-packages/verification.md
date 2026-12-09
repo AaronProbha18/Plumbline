@@ -76,7 +76,7 @@ Evidence kinds: test = pytest; parity run = `scripts/retrieval_parity.py`; M1 su
 
 ### Gaps and notes
 
-1. The re-check-all job handler and the single re-check route: no test asserts each builds a `PgVectorRetriever` (the route tests override `get_retriever`, and the handler test passes `retriever=None`). By construction both go through `make_retriever`, which returns `PgVectorRetriever`; verified by reading, not by a test.
+1. The re-check-all job handler and the single re-check route: no test asserts each builds a `PgVectorRetriever` (the route tests override `get_retriever`, and the handler test passes `retriever=None`). By construction both go through `make_retriever`, which returns `PgVectorRetriever`; verified by reading, not by a test. Closed after verification by `test_unanswered_api.py::test_recheck_route_builds_its_retriever_through_make_retriever` and `::test_recheck_all_handler_builds_its_retriever_through_make_retriever` (each spies on `make_retriever`, checks the connection and the `Scope()`; both fail when a call site bypasses it). Full suite then: 797 passed, 1 skipped.
 2. The starter-question sweep handler is wired by `test_starter_questions_service.py`, with the real retriever exercised in `test_starter_questions_samples.py` through `make_retriever`.
 3. "SQL unchanged" beyond parity: the SQL text was kept verbatim (reviewed in the diff), with no byte-level assertion.
 4. `features/documents/service.py` importing `ParseError` from `ingest`: enforced only indirectly by the boundary test.
