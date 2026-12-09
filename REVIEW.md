@@ -49,6 +49,8 @@ Rules: [backend guide](docs/guides/backend-development-guide.md).
       applied one (§7). The matching `datamodel/models/plumbline/` YAML
       changed in the same diff, and the `plumbline-drift` CI job passes.
 - [ ] New code that can fail has a test for the failure path (§8.4).
+- [ ] New tests are parallel-safe: deterministic parameters and IDs, no
+      server-wide assertions, no real multi-second waits (see the testing guide).
 
 ## `frontend/`
 
