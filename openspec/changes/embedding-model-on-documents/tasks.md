@@ -4,7 +4,7 @@
 
 ## 2. Recording and refusal
 
-- [ ] 2.1 `core/errors.py`: optional `code` on `PlumblineError`; `EmbeddingModelMismatch(Conflict)` with `code = "embedding_model_mismatch"`, the value in `core/vocab.py`'s closed set. `api/errors.py` adds `code` only when present. Tests: the 409 body; every existing error body byte-identical (response-bytes tests unchanged).
+- [x] 2.1 `core/errors.py`: optional `code` on `PlumblineError`; `EmbeddingModelMismatch(Conflict)` with `code = "embedding_model_mismatch"`, the value in `core/vocab.py`'s closed set. `api/errors.py` adds `code` only when present. Tests: the 409 body; every existing error body byte-identical (response-bytes tests unchanged).
 - [ ] 2.2 `ingest` takes `embedding_model`, writes it, and checks the mismatch rule (recorded non-NULL models vs configured; empty is fine) before parsing; callers pass `settings.embeddings` (uploads, samples, eval runner). Tests: recorded model; upload refused with both models and both fixes in the detail and nothing stored; samples refused; mixed library refused; empty library accepted; NULL rows ignored; exact-id case.
 
 ## 3. Startup fill and status
