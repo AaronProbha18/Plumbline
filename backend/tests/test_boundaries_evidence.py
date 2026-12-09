@@ -16,6 +16,7 @@ _NOT_FOUND = (
 )
 _STALE = {"features/collections/service.py": {("plumbline.graph", "#1")}}
 _NO_ISSUE = {"features/collections/service.py": {("plumbline.answering", "")}}
+_STALE_ROUTE = {"features/system/routes.py": {("plumbline.model_status", "#1")}}
 
 # (id, file edited, (old, new) with old None = append, patches on test_boundaries,
 #  boundary test, message substring)
@@ -134,19 +135,11 @@ CASES = [
     ),
     (
         "route-entry-stale",
-        "features/system/routes.py",
-        ("from plumbline import model_status\n", ""),
-        {},
+        None,
+        None,
+        {"LEGACY_ROUTE_IMPORTS": _STALE_ROUTE},
         "test_legacy_route_imports_have_no_stale_entry",
         "no longer imports ['plumbline.model_status']",
-    ),
-    (
-        "route-entry-removed",
-        None,
-        None,
-        {"LEGACY_ROUTE_IMPORTS": {}},
-        "test_routes_import_only_what_adr_0005_allows",
-        "imports ['plumbline.model_status']",
     ),
     (
         "route-entry-without-issue",
@@ -229,8 +222,16 @@ CASES = [
         "stray.py",
         (None, "x = 1\n"),
         {},
-        "test_package_root_holds_only_allowlisted_modules",
+        "test_package_root_holds_only_init_py",
         "['stray.py']",
+    ),
+    (
+        "stray-root-package",
+        "utils/__init__.py",
+        (None, "x = 1\n"),
+        {},
+        "test_package_root_directories_are_the_adr_0005_set",
+        "unexpected ['utils']",
     ),
 ]
 
@@ -264,6 +265,7 @@ def _edited(pkg_copy, monkeypatch, rel, edit, patches):
                 assert old in before, f"edit target not found in {rel}"
                 after = before.replace(old, new, 1)
             assert after != before, "the edit changed nothing"
+            path.parent.mkdir(exist_ok=True)
             path.write_text(after, encoding="utf-8")
         yield
     finally:
@@ -272,6 +274,8 @@ def _edited(pkg_copy, monkeypatch, rel, edit, patches):
                 shutil.copyfile(real / rel, path)
             else:
                 path.unlink(missing_ok=True)
+                if not (real / rel).parent.exists():
+                    path.parent.rmdir()  # a stray package directory the edit created
 
 
 @pytest.mark.parametrize(

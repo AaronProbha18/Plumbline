@@ -13,7 +13,7 @@ from plumbline.core.protocols import JobRunner, Retriever
 from plumbline.core.settings import Settings
 from plumbline.features.collections import service as collections_service
 from plumbline.features.conversations import service as conversations_service
-from plumbline.infra import models
+from plumbline.infra import model_status, models
 from plumbline.infra.pgvector import PgVectorRetriever
 
 
@@ -86,6 +86,15 @@ def make_retriever(conn: psycopg.Connection, embeddings: object) -> Retriever:
 
 def get_retriever(conn: Conn, embeddings: Annotated[object, Depends(get_embeddings)]):
     return make_retriever(conn, embeddings)
+
+
+def get_chat_status(settings: Cfg, refresh: bool = False) -> dict[str, str | None]:
+    # Called through the module at request time, never `from ... import chat_status`:
+    # tests patch and spy on `model_status.chat_status`, and a bound name would miss them.
+    return model_status.chat_status(settings, refresh)
+
+
+ChatStatus = Annotated[dict[str, str | None], Depends(get_chat_status)]
 
 
 def get_job_runner(request: Request) -> JobRunner:

@@ -22,7 +22,6 @@ from fake_embeddings import FakeEmbeddings
 from fastapi.testclient import TestClient
 from pydantic_core import to_json
 
-from plumbline import model_status
 from plumbline.api.app import app
 from plumbline.api.deps import (
     get_conn,
@@ -41,6 +40,7 @@ from plumbline.features.jobs import service as jobs_service
 from plumbline.features.quality import service as quality_service
 from plumbline.features.starter_questions import service as starter_questions_service
 from plumbline.features.unanswered import service as unanswered_service
+from plumbline.infra import model_status
 
 needs_db = pytest.mark.db
 
