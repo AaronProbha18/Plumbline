@@ -62,6 +62,12 @@ human-reviewed (`reviewed: true`), the run stops with no gate result.
 Committed evidence for a recorded baseline lives in `baselines/<change>/`
 (summaries and smoke output only); `reports/` is scratch and gitignored.
 
+Name each summary `<issue>-<variant>-run<N>-<pass|fail>.summary.json`:
+the issue or PR number (no padding), the variant (always include the
+machine, for example `m1` or `windows-cpu`), the run number, and the
+summary's `result` lowercased. A pre-commit hook checks the pattern and a
+backend test checks the verdict.
+
 The report (`reports/latest.json`, gitignored) records the model ids, the
 threshold, the golden-set version, every metric, latency, and each
 question's result, including `support_rank` and `support_score` (the
