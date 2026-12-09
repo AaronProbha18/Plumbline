@@ -7,13 +7,21 @@ from fastapi.testclient import TestClient
 from psycopg_pool import ConnectionPool, PoolTimeout
 from test_pool import _closed_port_url
 
+from plumbline.api import app as app_module
 from plumbline.api.app import create_app
 from plumbline.api.deps import get_job_runner
 from plumbline.features.starter_questions import service as sq_service
-from plumbline.infra.jobs import STARTUP_DB_WAIT, InProcessJobRunner
+from plumbline.infra import jobs
+from plumbline.infra.jobs import InProcessJobRunner
+
+SHORT_WAIT = 0.2
 
 
 def _app(monkeypatch, url):
+    # Patched in both modules that read it (app.py imports it by name) so a down
+    # Postgres does not cost the production 1 s per startup check.
+    monkeypatch.setattr(jobs, "STARTUP_DB_WAIT", SHORT_WAIT)
+    monkeypatch.setattr(app_module, "STARTUP_DB_WAIT", SHORT_WAIT)
     monkeypatch.setenv("DATABASE_URL", url)
     return create_app()
 
@@ -175,8 +183,8 @@ def test_startup_survives_a_timed_out_check_connection(
     with TestClient(app):
         elapsed = time.monotonic() - start
 
-    assert waits[:2] == [STARTUP_DB_WAIT, STARTUP_DB_WAIT]
-    assert elapsed < 2 * STARTUP_DB_WAIT + 1
+    assert waits[:2] == [SHORT_WAIT, SHORT_WAIT]
+    assert elapsed < 2 * SHORT_WAIT + 1
     assert any("starter questions sweep" in r.getMessage() for r in app_logs)
 
 
