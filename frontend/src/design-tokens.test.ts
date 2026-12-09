@@ -84,6 +84,29 @@ export function luminance(rgb: Rgb): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
+/** `color` at `alpha` painted over `backdrop`. Browsers blend in gamma-encoded sRGB, so this does too. */
+function over(color: Rgb, alpha: number, backdrop: Rgb): Rgb {
+  return color.map((c, i) => c * alpha + backdrop[i] * (1 - alpha)) as Rgb
+}
+
+/**
+ * Text drawn on a translucent `bg-destructive/<alpha>` surface, per scheme. Each sits over the page or a card.
+ * button.tsx destructive: opaque --destructive-muted (a PAIRS entry) with hover /20; the thread error: /10 (light), dark: /5;
+ * the Unanswered Dismiss button's hover: /5 under its foreground text.
+ */
+const DESTRUCTIVE_SURFACES = {
+  light: [
+    ['--destructive', 0.1],
+    ['--destructive', 0.2],
+    ['--foreground', 0.05],
+  ],
+  dark: [
+    ['--destructive', 0.2],
+    ['--destructive', 0.05],
+    ['--foreground', 0.05],
+  ],
+} as const
+
 export function contrast(a: Rgb, b: Rgb): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
   return (hi + 0.05) / (lo + 0.05)
@@ -159,6 +182,26 @@ describe('design tokens', () => {
       (line) => !(Number(line.split(': ')[1]) >= 3),
     )
     expect(below).toEqual([])
+  })
+
+  it.each([
+    ['light', light],
+    ['dark', dark],
+  ] as const)('meets 4.5:1 for text on every translucent danger surface in %s mode', (scheme, block) => {
+    const t = tokens(block)
+    const below = DESTRUCTIVE_SURFACES[scheme].flatMap(([text, alpha]) =>
+      ['--background', '--card'].map((bg) => ({ line: `${text} on destructive/${alpha * 100} over ${bg}`, ratio: contrast(t[text], over(t['--destructive'], alpha, t[bg])) })),
+    )
+    expect(below.filter((b) => b.ratio < 4.5).map((b) => `${b.line}: ${b.ratio.toFixed(2)}`)).toEqual([])
+  })
+
+  it('lists every bg-destructive/<n> surface in src, so none goes unmeasured', () => {
+    const dir = fileURLToPath(new URL('.', import.meta.url))
+    const files = (readdirSync(dir, { recursive: true }) as string[]).filter(
+      (f) => /\.(tsx?|css)$/.test(f) && !/\.test\.tsx?$/.test(f),
+    )
+    const used = new Set(files.flatMap((f) => [...readFileSync(dir + f, 'utf-8').matchAll(/(?<![\w-])((?:dark:)?(?:hover:)?)bg-destructive\/(\d+)/g)].map((m) => `${m[1]}${m[2]}`)))
+    expect([...used].sort()).toEqual(['10', 'dark:5', 'hover:20', 'hover:5'].sort())
   })
 
   it('uses no translucent focus ring anywhere in src', () => {
