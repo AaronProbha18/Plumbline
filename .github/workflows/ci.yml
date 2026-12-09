@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
-      - run: python3 ../scripts/check_lock_denylist.py uv.lock # compromised litellm releases
+      - run: python3 ../scripts/check_lock_denylist.py uv.lock # full litellm or compromised litellm-core releases
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .

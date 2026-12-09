@@ -351,9 +351,9 @@ week (the lock records the span). To take a newer release sooner, say why in
 the PR and pass `--exclude-newer <timestamp>` to `uv lock --upgrade-package
 <name>`, then check the lock diff still records the 7-day span (UNVERIFIED:
 confirm this on the uv version in use). To bump a package normally, run
-`uv lock --upgrade-package <name>` and review the diff. CI also fails if `litellm` or
+`uv lock --upgrade-package <name>` and review the diff. CI also fails if the full `litellm` package (any version) or
 `litellm-core` 1.82.7, 1.82.8 or 1.107.0 resolves in `uv.lock`
-(`scripts/check_lock_denylist.py`); add a version to its `BAD` table to block
+(`scripts/check_lock_denylist.py`); add a version to its `BAD_CORE` set to block
 another compromised release.
 
 ## 7. Database and migrations
