@@ -88,3 +88,28 @@ def test_question_counts_are_in_the_entry_and_nothing_else_new(get):
 def test_old_summary_has_no_counts(get):
     body, _ = get("both_pass")
     assert "answerable_questions" not in body["connectors"]["pdf"]
+
+
+def test_malformed_summary_is_not_measured_and_leaks_nothing(tmp_path, monkeypatch):
+    summary = json.loads((FIX / "both_pass.json").read_text())
+    summary["connectors"]["pdf"]["metrics"]["correctness"] = "0.9"
+    path = tmp_path / "bad_summary.json"
+    path.write_text(json.dumps(summary))
+    monkeypatch.setenv("PLUMBLINE_EVAL_SUMMARY", str(path))
+
+    r = TestClient(app).get("/quality")
+
+    assert r.status_code == 200
+    assert r.json() == {
+        "state": "not_measured",
+        "eval_command": "uv run plumbline-eval",
+    }
+    for leak in (
+        "Traceback",
+        "bad metrics",
+        "ValueError",
+        "KeyError",
+        "bad_summary",
+        str(tmp_path),
+    ):
+        assert leak not in r.text
