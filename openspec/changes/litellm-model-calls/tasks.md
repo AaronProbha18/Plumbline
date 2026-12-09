@@ -1,6 +1,6 @@
 ## 1. Gate and baseline (before any replacement)
 
-- [ ] 1.1 Embedding parity: embed every sample-corpus chunk through the current LangChain path and through `litellm.embedding` (`ollama/nomic-embed-text`); compute per-chunk cosine; record min/mean in `verification.md`. Any value < 0.9999: **stop** and report for the re-index decision.
+- [x] 1.1 Embedding parity: embed every sample-corpus chunk through the current LangChain path and through `litellm.embedding` (`ollama/nomic-embed-text`); compute per-chunk cosine; record min/mean in `verification.md`. Any value < 0.9999: **stop** and report for the re-index decision.
 - [ ] 1.2 Record what LangChain sends to Ollama today for chat and judge calls (temperature, context length; from the request body or library defaults, with the source cited) in `design.md`.
 
 ## 2. Dependency and supply chain
