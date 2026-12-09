@@ -102,7 +102,7 @@ test('the panel buttons are reachable by keyboard', async () => {
   await user.keyboard('{Enter}')
 
   expect(hr.getAttribute('aria-current')).toBe('true')
-  expect(screen.getByText('No documents match.')).toBeTruthy()
+  expect(screen.getByText('No documents in HR Policies yet. Add them from All documents with the collection button.')).toBeTruthy()
 })
 
 test('the type filter shows counts, marks the pressed button and filters the list', async () => {

@@ -79,6 +79,7 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
 
   const inSelection = filterBySelection(documents, selected)
   const shown = filterDocuments(inSelection, query, type)
+  const emptyCollection = collections.find((c) => c.id === selected && inSelection.length === 0 && !query.trim())
   const failed = !busy && outcome !== null && FAILED.includes(outcome.kind)
 
   return (
@@ -162,7 +163,11 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
             </div>
           </div>
 
-          {documents.length > 0 && shown.length === 0 ? (
+          {emptyCollection ? (
+            <p className="text-sm text-muted-foreground">
+              No documents in {emptyCollection.name} yet. Add them from All documents with the collection button.
+            </p>
+          ) : documents.length > 0 && shown.length === 0 ? (
             <p className="text-sm text-muted-foreground">No documents match.</p>
           ) : (
             <DocumentList
