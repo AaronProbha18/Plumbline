@@ -1,6 +1,6 @@
 ## 1. Data
 
-- [ ] 1.1 Revision `0011` (down-revision `0010` if #189 has merged, else `0009`; renumber if needed): `ALTER TABLE documents ADD COLUMN embedding_model text` (NULL), downgrade drops it, no app config read. `documents` YAML gains the column with a description. Tests: column present and NULL for existing rows after upgrade; round trip; drift check.
+- [x] 1.1 Revision `0011` (down-revision `0010` if #189 has merged, else `0009`; renumber if needed): `ALTER TABLE documents ADD COLUMN embedding_model text` (NULL), downgrade drops it, no app config read. `documents` YAML gains the column with a description. Tests: column present and NULL for existing rows after upgrade; round trip; drift check.
 
 ## 2. Recording and refusal
 
