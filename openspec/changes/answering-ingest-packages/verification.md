@@ -53,13 +53,13 @@ All run in this session at commit ef74e99, from the repo root or `backend/` as n
 | `mkdocs build --strict` | built, no warnings |
 | `python scripts/check_links.py` | `links ok (432 files)` |
 | retrieval parity (above) | `identical: 800 rows`, exit 0; empty-dump compare refused, exit 1 |
-| `uvx pre-commit run --files <this commit's files>` | see the commit |
+| `uvx pre-commit run --files <this commit's files>` | passed (all hooks) |
 
 Not run: frontend lint, build and test (no frontend change), the datamodel drift check (no Alembic revision).
 
 ## Scenario Coverage
 
-Evidence kinds: test = pytest; parity run = `scripts/retrieval_parity.py`; M1 summary = the user's eval run. The last two are non-pytest evidence, a decision of the reviewer-of-record, labelled here as such.
+Evidence kinds: test = pytest; parity run = `scripts/retrieval_parity.py`; M1 summary = the user's eval run. The last two are non-pytest evidence; this file labels them as such.
 
 | Spec scenario | Evidence |
 | --- | --- |
@@ -119,4 +119,4 @@ Caveats: model digests are not in the summary, so "same model versions as #26" i
 
 PASS.
 
-Judgement on the gaps: no check failed, every eval metric is within its tolerance, and every scenario has evidence of the kind labelled above. Gaps 1 to 4 are scenarios or sub-claims covered by construction, parity and review rather than by a dedicated test; I judge them acceptable because the paths they concern run in the passing full suite, the parity and eval evidence, and the boundary test. A reviewer who wants a strict reading of "no test, no pass" for gaps 1 and 4 should add the small tests listed there.
+Judgement on the gaps: no check failed, every eval metric is within its tolerance, and every scenario has evidence, one partial (gaps 1 and 2) and two non-pytest. Gaps 1 to 4 are scenarios or sub-claims covered by construction, parity and review rather than by a dedicated test; I judge them acceptable because the paths they concern run in the passing full suite, the parity and eval evidence, and the boundary test. A reviewer who wants a strict reading of "no test, no pass" for gaps 1 and 4 should add the small tests listed there.
