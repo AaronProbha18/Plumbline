@@ -5,7 +5,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.fresh_schema]
 
 INI = Path(__file__).parents[1] / "alembic.ini"
 

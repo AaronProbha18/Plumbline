@@ -398,8 +398,13 @@ an index:
 
 **8.1 Fakes, not mocks.** Small hand-written stand-ins that behave like
 the real thing: `tests/fake_embeddings.py` (`FakeEmbeddings`,
-`FailingEmbeddings`, `FixedEmbeddings`), `tests/fake_connectors.py`, and
-recording or scripted LLMs that keep the prompts they receive.
+`FailingEmbeddings`, `FixedEmbeddings`), `tests/fake_jobs.py`
+(`FakeJobRunner`), `tests/fake_connectors.py`, `tests/fake_retriever.py`
+(`FakeRetriever`; use the real `PgVectorRetriever` on real tables when the
+test is about SQL, scoping or ranking), and recording or scripted LLMs that
+keep the prompts they receive. Layering rules are tested in
+`tests/test_boundaries.py` and `tests/test_boundaries_evidence.py`
+([ADR 0005](../adr/0005-backend-feature-packages.md)).
 
 **8.1a `/chat` tests inject a fake recorder** through the `get_recorder`
 dependency (`FakeRecorder` in `tests/test_chat_api.py`), so they need no
@@ -410,17 +415,41 @@ tables in `tests/test_conversations_record_turn.py`; `tests/test_feedback.py` ch
 
 **8.2 Database tests are marked `db`** and use the `database_url` and
 `migrate` fixtures from `tests/conftest.py`. Each run gets its own
-throwaway database. Without Postgres they **skip** with a hint; they never
-touch your dev data.
+throwaway database. Without Postgres they **skip** with a hint (a skip is
+not a pass); they never touch your dev data. `migrate()` gives an empty
+database at head: it migrates once per database and runs `TRUNCATE ...
+RESTART IDENTITY CASCADE` between tests, so never rely on data another test
+left. Mark a module `fresh_schema` only if it drives Alembic itself
+(downgrades, a revision other than head): `migrate()` then starts from base
+and leaves the database at base (`tests/test_migrations.py`).
 
 **8.3 Tests that need a real model are marked `llm`** and skip without
 Ollama. CI runs everything except these.
 
-**8.4 Test the failure paths.** Every ingestion invariant above has a test
+**8.4 Running tests.** Start the db (`docker compose up -d db`), then from
+`backend/` `uv sync --locked --extra ollama`. `uv run pytest -q -rs` runs
+serially; `uv run pytest -q -rs -n auto` runs in parallel, as CI does (each
+worker gets its own database). Postgres on another port (#169): export
+`DATABASE_URL=postgresql://plumbline:plumbline@127.0.0.1:<port>/plumbline`;
+`.env` alone does not move the tests.
+
+**8.5 Test the failure paths.** Every ingestion invariant above has a test
 in which something fails. New code that can fail needs the same.
 
-**8.5 Every spec scenario maps to a test.** `rag-verify` checks this
+**8.6 Every spec scenario maps to a test.** `rag-verify` checks this
 before a change can pass.
+
+**8.7 Tests are parallel-safe.** Parameter values and test IDs are
+deterministic: no `uuid4()` or random values in `parametrize` (use `ids=`).
+Assert only on state the test created, never server-wide (all databases,
+whole tables, global counts; tag what you create, as `eval_db_suffix` does
+in `tests/test_runner.py`). No fixed ports or shared files outside
+`tmp_path`.
+
+**8.8 No real waits.** A timeout a test would wait out is a module constant
+(`deps.BORROW_TIMEOUT`, `jobs.STARTUP_DB_WAIT`); the test shortens it with
+`monkeypatch`, in every module that imports it by name. Don't assert on
+multi-second wall-clock time.
 
 ## 9. Style
 
