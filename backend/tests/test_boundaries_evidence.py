@@ -86,6 +86,8 @@ CASES = [
         "imports ['plumbline.connectors']",
     ),
     (
+        # plumbline.models is illustrative: the test only parses the import, so the
+        # module need not exist. Do not retarget it.
         "service-unlisted-flat-module",
         "features/collections/service.py",
         (None, "\nimport plumbline.models\n"),
