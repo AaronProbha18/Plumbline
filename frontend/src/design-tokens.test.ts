@@ -41,11 +41,8 @@ const NON_TEXT: [part: string, background: string][] = [
 
 function tokenBlocks(source: string): { light: string; dark: string; rest: string } {
   const light = /^:root\s*{([^}]*)}/m.exec(source)
-  // The attribute block wins; the media block is read until the switch replaces it.
-  const dark =
-    /:root\[data-theme="dark"\]\s*{([^}]*)}/.exec(source) ??
-    /@media \(prefers-color-scheme: dark\)\s*{\s*:root\s*{([^}]*)}\s*}/.exec(source)
-  if (!light || !dark) throw new Error('index.css must define :root tokens and a dark-mode block')
+  const dark = /:root\[data-theme="dark"\]\s*{([^}]*)}/.exec(source)
+  if (!light || !dark) throw new Error('index.css must define :root tokens and a :root[data-theme="dark"] block')
   return { light: light[1], dark: dark[1], rest: source.replace(light[0], '').replace(dark[0], '') }
 }
 
@@ -81,11 +78,6 @@ function tokens(block: string): Record<string, Rgb> {
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
 const toGamma = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)
 
-/** `color` at `alpha` painted over `backdrop`, blended in linear light like the spike that measured 4.39:1 and 3.16:1. */
-function over(color: Rgb, alpha: number, backdrop: Rgb): Rgb {
-  return color.map((c, i) => toGamma(toLinear(c) * alpha + toLinear(backdrop[i]) * (1 - alpha))) as Rgb
-}
-
 /** WCAG relative luminance. */
 export function luminance(rgb: Rgb): number {
   const [r, g, b] = rgb.map(toLinear)
@@ -99,12 +91,6 @@ export function contrast(a: Rgb, b: Rgb): number {
 
 describe('design tokens', () => {
   const { light, dark, rest } = tokenBlocks(css)
-  // Until the board palette adds --destructive-muted, measure what the destructive button paints today:
-  // destructive/10 (light) and destructive/20 (dark) over the page.
-  const withDestructiveMuted = (block: string, alpha: number): Record<string, Rgb> => {
-    const t = tokens(block)
-    return { ...t, '--destructive-muted': over(t['--destructive'], alpha, t['--background']) }
-  }
 
   it('has no colour literals outside the two token blocks', () => {
     const stray = rest.split('\n').filter((line) => COLOUR.test(line.replace(/\/\*.*?\*\//g, '')))
@@ -124,9 +110,10 @@ describe('design tokens', () => {
   })
 
   it.each([
-    ['light', withDestructiveMuted(light, 0.1)],
-    ['dark', withDestructiveMuted(dark, 0.2)],
-  ])('meets WCAG AA (4.5:1) for every text/background pair in %s mode', (_, t) => {
+    ['light', light],
+    ['dark', dark],
+  ])('meets WCAG AA (4.5:1) for every text/background pair in %s mode', (_, block) => {
+    const t = tokens(block)
     for (const [fg, bg] of PAIRS) {
       expect(t[fg], `${fg} missing`).toBeDefined()
       expect(t[bg], `${bg} missing`).toBeDefined()
