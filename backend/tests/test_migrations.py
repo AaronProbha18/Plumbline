@@ -585,3 +585,35 @@ def test_run_row_failed_attempts_checks(migrate, database_url, values, ok):
         else:
             with pytest.raises(psycopg.errors.CheckViolation):
                 conn.execute(update, (doc_id,))
+
+
+_FK_INDEXES = {
+    "starter_questions_chunk": ("starter_questions", "chunk_id"),
+    "unanswered_questions_resolved_document": (
+        "unanswered_questions",
+        "resolved_document_id",
+    ),
+}
+
+
+def _fk_indexdefs(database_url):
+    return dict(
+        _query(
+            database_url,
+            "SELECT indexname, indexdef FROM pg_indexes WHERE indexname = ANY(%s)",
+            list(_FK_INDEXES),
+        )
+    )
+
+
+def test_foreign_key_indexes_exist_at_head_and_roundtrip(migrate, database_url):
+    migrate()
+    defs = _fk_indexdefs(database_url)
+    for name, (table, column) in _FK_INDEXES.items():
+        assert defs[name].endswith(f"ON public.{table} USING btree ({column})")
+
+    command.downgrade(Config(INI), "0009")
+    assert _fk_indexdefs(database_url) == {}
+
+    migrate()
+    assert _fk_indexdefs(database_url) == defs
