@@ -10,4 +10,4 @@ Every commit keeps the full backend suite green, including `test_openapi_contrac
 
 ## 3. Docs and verify
 
-- [ ] 3.1 Update `docs/architecture/overview.md` (model-status row, migration note), backend guide §6 and §7.4, and add the dated ADR 0005 amendment line. `mkdocs build --strict`, `check_links.py`, typos; full suite, ruff, pre-commit; `verification.md`.
+- [x] 3.1 Update `docs/architecture/overview.md` (model-status row, migration note), backend guide §6 and §7.4, and add the dated ADR 0005 amendment line. `mkdocs build --strict`, `check_links.py`, typos; full suite, ruff, pre-commit; `verification.md`.

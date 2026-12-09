@@ -322,7 +322,7 @@ shown.
 
 **6.1 Models come from `provider:model` strings** in `PLUMBLINE_LLM`,
 `PLUMBLINE_EMBEDDINGS` and `PLUMBLINE_JUDGE_LLM`, created by
-LangChain's `init_chat_model` / `init_embeddings` in `models.py`. Never
+LangChain's `init_chat_model` / `init_embeddings` in `infra/models.py`. Never
 import a provider class directly.
 
 **6.2 A new provider is a `pyproject.toml` extra**, like `ollama`, so the
@@ -336,7 +336,7 @@ silently change the judge that grades it.
 `base_url`:
 
 ```python
-# ✅ models.py
+# ✅ infra/models.py
     base_url = Settings.from_env().model_base_url
     return {"base_url": base_url} if base_url else {}
 ```
@@ -355,7 +355,7 @@ one.
 means a new migration and re-ingestion (ADR 0002).
 
 **7.4 One default database location:** `core/settings.py`
-(`db.database_url()` returns it). Don't hard-code a URL anywhere else.
+(`Settings.from_env().database_url` returns it). Don't hard-code a URL anywhere else.
 
 **7.5 A new revision also updates `datamodel/models/plumbline/`** in the
 same PR. The `plumbline-drift` CI job applies Alembic head and the generated

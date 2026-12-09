@@ -5,6 +5,7 @@
 Accepted.
 Amended: #95: record_answer opens no transaction.
 Amended: 2026-12: `api/deps.py` added as a composition root; it builds the per-request retriever (#99).
+Amended: 2026-12: `models.py` and `model_status.py` moved into `infra/`, and `db.py` was removed, so the package root holds only the layers, `evals/` and `connectors/`; `api/deps.py` gains `get_chat_status` because routes may not import `infra` (#182).
 Architecture and technical sign-off: business tech review.
 Issue #87.
 
