@@ -79,6 +79,8 @@ with one embedding model but another is configured, or, when you upload, a
 message that names both models and says the documents were indexed with a
 different one. Chat still works, but answers may be poor, and uploads and
 the sample documents are refused until this is fixed.
+Re-uploading a file that is already indexed still succeeds: nothing
+new is stored, so there is nothing to mismatch.
 
 **Why:** `PLUMBLINE_EMBEDDINGS` no longer matches the model that indexed
 your documents. Vectors from different models can't be compared, even when
