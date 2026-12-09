@@ -15,6 +15,9 @@ class Provider:
     default_api_base: str
     chat_params: dict[str, Any] = field(default_factory=dict)  # extra chat parameters
     required_env: tuple[str, ...] = ()  # variable names only
+    status_probe: str | None = (
+        None  # how infra/model_status.py checks it; None: a prompt
+    )
 
 
 # The supported set. A provider enters with a documented LiteLLM prefix and a unit test.
@@ -24,6 +27,7 @@ PROVIDERS = {
         embedding_prefix="ollama",
         default_api_base="http://localhost:11434",
         chat_params={"num_ctx": 4096},
+        status_probe="list_models",
     ),
 }
 

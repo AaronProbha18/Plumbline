@@ -49,7 +49,7 @@ Rules: [backend guide](docs/guides/backend-development-guide.md).
       applied one (§7). The matching `datamodel/models/plumbline/` YAML
       changed in the same diff, and the `plumbline-drift` CI job passes.
 - [ ] New code that can fail has a test for the failure path (§8.4).
-- [ ] `infra/models.py` reads provider behaviour from `PROVIDERS` only; any
+- [ ] Code in `infra/` reads provider behaviour from `PROVIDERS` only; any
       provider-specific branch, however written, is a blocking finding
       (`test_models.py` catches the ordinary case; review the roundabout ones).
 

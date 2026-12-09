@@ -18,16 +18,17 @@ UNREACHABLE = "Model server not reachable"
 NOT_INSTALLED = "Model not installed"
 FAILED = "Model check failed"
 
-# Ollama's default; PLUMBLINE_MODEL_BASE_URL overrides it.
-_OLLAMA_URL = "http://localhost:11434"
 _FALLBACK_TIMEOUT = 10
 _TTL = 30
 _lock = threading.Lock()
 _cached: tuple[float, tuple[str, str | None]] | None = None
 
 
-def _ollama(name: str, settings: Settings) -> tuple[str, str | None]:
-    base = settings.model_base_url or _OLLAMA_URL
+def _list_models(
+    name: str, entry: models.Provider, settings: Settings
+) -> tuple[str, str | None]:
+    # The provider's default address; PLUMBLINE_MODEL_BASE_URL overrides it.
+    base = settings.model_base_url or entry.default_api_base
     try:
         response = httpx.get(f"{base.rstrip('/')}/api/tags", timeout=2)
         response.raise_for_status()
@@ -37,6 +38,10 @@ def _ollama(name: str, settings: Settings) -> tuple[str, str | None]:
     # Ollama treats an untagged name as `<name>:latest`.
     wanted = name if ":" in name else f"{name}:latest"
     return ("active", None) if wanted in installed else ("unavailable", NOT_INSTALLED)
+
+
+# Status probes by the table's `status_probe` name; a provider without one gets a prompt.
+_PROBES = {"list_models": _list_models}
 
 
 def _generate(settings: Settings) -> tuple[str, str | None]:
@@ -58,9 +63,11 @@ def check_chat_model(settings: Settings) -> tuple[str, str | None]:
     llm = settings.llm
     if not llm:
         return "unavailable", NOT_CONFIGURED
-    provider, _, name = llm.partition(":")
+    provider_name, _, name = llm.partition(":")
+    entry = models.PROVIDERS.get(provider_name)
+    probe = _PROBES.get(entry.status_probe) if entry else None
     try:
-        return _ollama(name, settings) if provider == "ollama" else _generate(settings)
+        return probe(name, entry, settings) if probe else _generate(settings)
     # Deliberate: any failure becomes the fixed reason; details go to the log only.
     except Exception:
         log.exception("chat model check failed")

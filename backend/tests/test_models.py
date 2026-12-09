@@ -148,16 +148,19 @@ def _provider_branches(source: str) -> list[str]:
         ):
             found.append(f"literal {n.value!r}")
         if isinstance(n, ast.Compare) and any(
-            getattr(x, "id", "") == "provider_name" for x in (n.left, *n.comparators)
+            getattr(x, "id", "") in {"provider", "provider_name"}
+            for x in (n.left, *n.comparators)
         ):
             found.append("comparison on provider_name")
     return found
 
 
-def test_models_py_has_no_provider_branches():
-    source = Path(models.__file__).read_text(encoding="utf-8")
+def test_infra_has_no_provider_branches():
+    files = list(Path(models.__file__).parent.glob("*.py"))
+    assert len(files) > 1
 
-    assert _provider_branches(source) == []
+    for path in files:
+        assert _provider_branches(path.read_text(encoding="utf-8")) == [], path.name
 
 
 @pytest.mark.parametrize(
@@ -168,6 +171,14 @@ def test_models_py_has_no_provider_branches():
             ["literal 'ollama'", "comparison on provider_name"],
         ),
         ('x = {"ollama": 1}', ["literal 'ollama'"]),
+        (  # the form model_status.py used before it read the table
+            'provider, _, name = llm.partition(":")\nreturn a if provider == "ollama" else b',
+            ["literal 'ollama'", "comparison on provider_name"],
+        ),
+        (  # a roundabout comparison on the variable alone
+            "if provider in OTHER:\n    pass",
+            ["comparison on provider_name"],
+        ),
         ("if provider_name in ('a', 'b'):\n    pass", ["comparison on provider_name"]),
         ('def f():\n    """About ollama."""\n', []),
     ],
