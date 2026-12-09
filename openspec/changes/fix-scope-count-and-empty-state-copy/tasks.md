@@ -4,7 +4,7 @@
 
 ## 2. Welcome text
 
-- [ ] 2.1 Pass `hasDocuments` from `ChatPane` into `Thread`'s welcome; show the citation sentence with documents and the upload hint without; tests for both
+- [x] 2.1 Pass `hasDocuments` from `ChatPane` into `Thread`'s welcome; show the citation sentence with documents and the upload hint without; tests for both
 
 ## 3. Documents empty states
 

@@ -12,10 +12,10 @@ import { Thread } from './thread.aui'
 const button = (name: string) =>
   new RegExp(`<button[^>]*>(?:(?!</button>).)*${name}(?:(?!</button>).)*</button>|<button[^>]*aria-label="${name}"`)
 
-function Live() {
+function Live({ hasDocuments }: { hasDocuments?: boolean }) {
   return (
     <AssistantRuntimeProvider runtime={useLocalRuntime(createChatAdapter())}>
-      <Thread />
+      <Thread hasDocuments={hasDocuments} />
     </AssistantRuntimeProvider>
   )
 }
@@ -96,5 +96,21 @@ describe('thread controls have accessible names', () => {
 
     expect(running).not.toContain('Good answer')
     expect(unrecorded).not.toContain('Good answer')
+  })
+})
+
+describe('welcome text', () => {
+  it('says how answers cite when a document exists, without the upload hint', () => {
+    const html = renderToStaticMarkup(<Live hasDocuments />)
+
+    expect(html).toContain('Answers cite the passage they came from, or say the answer isn&#x27;t in your documents.')
+    expect(html).not.toContain('Upload a PDF or Word file')
+  })
+
+  it('keeps the upload hint when there are no documents', () => {
+    const html = renderToStaticMarkup(<Live />)
+
+    expect(html).toContain('Upload a PDF or Word file above')
+    expect(html).not.toContain('Answers cite the passage')
   })
 })
