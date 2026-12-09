@@ -31,6 +31,7 @@ def upload_document(
     conn: Conn,
     connectors: Annotated[dict[str, Any], Depends(get_connectors)],
     embeddings: Annotated[object, Depends(get_embeddings)],
+    settings: Cfg,
     runner: Runner,
     collection_id: Annotated[str | None, Form()] = None,
 ) -> dict:
@@ -40,6 +41,7 @@ def upload_document(
         file.filename or "",
         connectors,
         embeddings,
+        settings.embeddings or "",
         runner,
         collection_id,
     )
@@ -61,7 +63,12 @@ def index_samples(
     runner: Runner,
 ) -> dict:
     return service.index_samples(
-        conn, settings.samples_dir, connectors, embeddings, runner
+        conn,
+        settings.samples_dir,
+        connectors,
+        embeddings,
+        settings.embeddings or "",
+        runner,
     )
 
 

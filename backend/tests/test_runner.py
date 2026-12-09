@@ -120,6 +120,23 @@ def test_passing_run_writes_report_and_exits_0(evals_dir, tmp_path):
     assert len(pdf["golden_version"]) == 12
 
 
+def test_the_runner_records_the_configured_embedding_model(
+    evals_dir, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "fake:model-a")
+    models, real = [], runner.ingest
+
+    def spy(conn, data, filename, connectors, embeddings, embedding_model):
+        models.append(embedding_model)
+        return real(conn, data, filename, connectors, embeddings, embedding_model)
+
+    monkeypatch.setattr(runner, "ingest", spy)
+
+    _run(evals_dir, tmp_path, sample=1)
+
+    assert models and set(models) == {"fake:model-a"}
+
+
 def test_failing_connector_exits_1(evals_dir, tmp_path):
     code, report = _run(evals_dir, tmp_path, llm=FakeLLM(abstains=False))
 

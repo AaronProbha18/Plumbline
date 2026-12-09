@@ -355,3 +355,64 @@ def test_upload_returns_with_the_job_queued_not_finished(
                 return
         time.sleep(0.02)
     raise AssertionError("job never finished")
+
+
+def _stored(database_url):
+    with psycopg.connect(database_url) as conn:
+        return conn.execute(
+            "SELECT filename, embedding_model FROM documents"
+        ).fetchall()
+
+
+def test_upload_records_the_configured_model(client, monkeypatch, database_url):
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "fake:model-a")
+
+    _upload(client, "a.pdf", PDF)
+
+    assert _stored(database_url) == [("a.pdf", "fake:model-a")]
+
+
+def test_upload_is_refused_on_a_mismatch_and_stores_nothing(
+    client, monkeypatch, database_url, runner
+):
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "fake:model-a")
+    _upload(client, "a.pdf", PDF)
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "fake:model-b")
+    runner.submitted.clear()
+
+    r = _upload(client, "b.docx", DOCX)
+
+    assert r.status_code == 409
+    body = r.json()
+    assert list(body) == ["detail", "code"]
+    assert body["code"] == "embedding_model_mismatch"
+    assert "fake:model-a" in body["detail"] and "fake:model-b" in body["detail"]
+    assert "PLUMBLINE_EMBEDDINGS" in body["detail"]
+    assert "delete the documents and upload them again" in body["detail"]
+    assert _stored(database_url) == [("a.pdf", "fake:model-a")]
+    assert runner.submitted == []
+
+
+def test_samples_are_refused_on_a_mismatch(client, tmp_path, monkeypatch, database_url):
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "fake:model-a")
+    _upload(client, "a.pdf", PDF)
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "fake:model-b")
+    _samples(tmp_path, monkeypatch)
+
+    r = client.post("/documents/samples")
+
+    assert r.status_code == 409
+    assert r.json()["code"] == "embedding_model_mismatch"
+    assert _stored(database_url) == [("a.pdf", "fake:model-a")]
+
+
+def test_a_mismatch_does_not_block_listing_or_deleting(client, monkeypatch):
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "fake:model-a")
+    doc = _upload(client, "a.pdf", PDF).json()["document_id"]
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "fake:model-b")
+
+    assert client.get("/documents").status_code == 200
+    assert client.delete(f"/documents/{doc}").status_code == 204
+    assert (
+        _upload(client, "b.docx", DOCX).status_code == 201
+    )  # the library is empty again

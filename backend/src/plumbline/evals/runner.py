@@ -101,7 +101,14 @@ def _eval_connector(
         doc_stems = {}
         step = progress and progress.add_task(f"{name}: ingest", total=len(files))
         for f in files:
-            result = ingest(conn, f.read_bytes(), f.name, {name: connector}, embeddings)
+            result = ingest(
+                conn,
+                f.read_bytes(),
+                f.name,
+                {name: connector},
+                embeddings,
+                settings.embeddings or "",
+            )
             doc_stems[result.document_id] = f.stem
             if progress:
                 progress.advance(step)

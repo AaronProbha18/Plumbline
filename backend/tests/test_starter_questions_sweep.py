@@ -176,6 +176,7 @@ def test_a_failed_submit_leaves_the_document_for_the_next_sweep(conn):
         "leave.txt",
         {"good": GoodConnector()},
         OneVector(),
+        "m",
         runner,
     )
 
