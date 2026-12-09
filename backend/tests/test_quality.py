@@ -121,3 +121,52 @@ def test_invalid_count_leaves_both_out_and_stays_measured(tmp_path, bad):
     assert q["state"] == "measured"
     assert set(q["connectors"]["pdf"]) == {"result", "failed", "metrics"}
     assert q["connectors"]["docx"]["answerable_questions"] == 28
+
+
+def _broken(tmp_path, edit):
+    s = json.loads((FIX / "both_pass.json").read_text(encoding="utf-8"))
+    edit(s)
+    p = tmp_path / "s.json"
+    p.write_text(json.dumps(s), encoding="utf-8")
+    return p
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda s: s["connectors"]["pdf"].update(result="MAYBE"),
+        lambda s: s["connectors"]["pdf"].update(failed="faithfulness"),
+        lambda s: s["connectors"]["pdf"]["metrics"].update(correctness="0.9"),
+        lambda s: s["connectors"]["pdf"]["metrics"].update(abstention=True),
+        lambda s: s["connectors"]["pdf"]["metrics"].pop("faithfulness"),
+        lambda s: s["models"].update(llm=None),
+        lambda s: s.update(threshold="0.3"),
+        lambda s: s.update(connectors={}),
+        lambda s: s.update(started_at=1764061200),
+        lambda s: s.pop("started_at"),
+    ],
+    ids=[
+        "connector-result-unknown",
+        "connector-failed-not-a-list",
+        "metric-string",
+        "metric-bool",
+        "metric-missing",
+        "model-not-a-string",
+        "threshold-not-a-number",
+        "no-connectors",
+        "started-at-not-a-string",
+        "started-at-missing",
+    ],
+)
+def test_malformed_summary_is_not_measured(tmp_path, edit):
+    assert load_quality(_broken(tmp_path, edit), RUNNING) == {
+        "state": "not_measured",
+        "eval_command": "uv run plumbline-eval",
+    }
+
+
+def test_invalid_json_is_not_measured(tmp_path):
+    p = tmp_path / "s.json"
+    p.write_text("{not json", encoding="utf-8")
+
+    assert load_quality(p, RUNNING)["state"] == "not_measured"

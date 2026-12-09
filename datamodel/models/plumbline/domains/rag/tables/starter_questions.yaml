@@ -2,7 +2,7 @@ table: starter_questions
 domain: rag
 status: published
 system_columns: [created_at]
-description: A question written from a document's own passage, offered as a starter in chat. Kept only after a retrieval check found its source passage.
+description: A question written from a document's own passage, offered as a starter in chat. Kept only after a retrieval check found its source passage. document_id is denormalised from chunk_id (both are written from one chunks row by one code path). A composite foreign key to enforce that they agree was rejected because it needs a unique index on chunks (id, document_id), maintained on every ingest, to guard a pair that cannot drift.
 columns:
   - {name: document_id, type: bigint, references: documents.id, on_delete: cascade, description: "The document the question was written from; deleting it removes its questions."}
   - {name: chunk_id, type: bigint, references: chunks.id, on_delete: cascade, description: "The passage the question was written from; deleting it removes the question. Never leaves the backend."}
@@ -11,3 +11,4 @@ checks:
   - {name: starter_questions_question_check, expr: "char_length(question) BETWEEN 1 AND 300"}
 indexes:
   - {columns: [document_id]}
+  - {columns: [chunk_id]}

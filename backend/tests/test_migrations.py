@@ -585,3 +585,43 @@ def test_run_row_failed_attempts_checks(migrate, database_url, values, ok):
         else:
             with pytest.raises(psycopg.errors.CheckViolation):
                 conn.execute(update, (doc_id,))
+
+
+_FK_INDEXES = {
+    "starter_questions_chunk": ("starter_questions", "chunk_id"),
+    "unanswered_questions_resolved_document": (
+        "unanswered_questions",
+        "resolved_document_id",
+    ),
+}
+
+
+def _fk_indexes(database_url):
+    """{index name: (table, columns)} from the catalog, no schema or text formatting."""
+    rows = _query(
+        database_url,
+        """
+        SELECT i.relname, t.relname, array_agg(a.attname ORDER BY k.ord)
+        FROM pg_index x
+        JOIN pg_class i ON i.oid = x.indexrelid
+        JOIN pg_class t ON t.oid = x.indrelid
+        CROSS JOIN LATERAL unnest(x.indkey) WITH ORDINALITY AS k(attnum, ord)
+        JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum
+        WHERE i.relname = ANY(%s)
+        GROUP BY i.relname, t.relname
+        """,
+        list(_FK_INDEXES),
+    )
+    return {name: (table, cols) for name, table, cols in rows}
+
+
+def test_foreign_key_indexes_exist_at_head_and_roundtrip(migrate, database_url):
+    migrate()
+    expected = {n: (t, [c]) for n, (t, c) in _FK_INDEXES.items()}
+    assert _fk_indexes(database_url) == expected
+
+    command.downgrade(Config(INI), "0009")
+    assert _fk_indexes(database_url) == {}
+
+    migrate()
+    assert _fk_indexes(database_url) == expected

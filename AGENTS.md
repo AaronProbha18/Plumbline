@@ -49,7 +49,8 @@ frontend/                  Vite + React + assistant-ui + Tailwind v4
   src/components/          vendored assistant-ui kit + shadcn ui (trimmed, ADR 0003)
 evals/                     eval DATA only: corpus-src/, connectors/<name>/{corpus,golden.yaml},
                            judge/labelled.yaml, reports/ (gitignored scratch),
-                           baselines/<change>/ (committed eval summaries)
+                           baselines/<change>/ (committed eval summaries, named
+                           <issue>-<variant>-run<N>-<pass|fail>.summary.json)
 datamodel/                 YAML data model toolkit, own uv project; models/plumbline mirrors the Alembic schema (ADR 0004)
 scripts/smoke.sh           full-stack smoke test
 docs/adr/                  architecture decision records - why things are the way they are
