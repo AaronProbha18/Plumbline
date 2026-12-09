@@ -1,11 +1,11 @@
 ## Checks Run
 
-Run in this session from `D:\PROJECTS\plumbline-207` at HEAD `a38763b`.
+Run in this session from `D:\PROJECTS\plumbline-207` at HEAD `3990a66`.
 
 - `openspec validate fix-scope-count-and-empty-state-copy` -> valid.
 - `npm run lint` (frontend) -> exit 0, no warnings. Two `no-unsafe-optional-chaining` warnings in the `stubApi` 415 branch of `documents.dom.test.tsx` were cleared in `3c64b2d`.
 - `npm run build` (frontend, `tsc -b && vite build`) -> built.
-- `npm test` (frontend) -> 63 files, 525 tests passed.
+- `npm test` (frontend) -> 63 files, 523 tests passed.
 - `uvx pre-commit run --from-ref origin/main --to-ref HEAD` -> all applicable hooks passed (oxlint, typos, secrets, whitespace, line endings); Python hooks skipped, no Python files.
 - Docs grep: `grep -rn` for the old and new strings in `docs/` and `README.md` -> no matches, so no user-doc update is needed.
 - No `db-change` or `answer-quality-change` label: no drift check, no eval.
@@ -20,7 +20,7 @@ Test evidence run by the implementing agent (reported, not re-run by me):
 ## Confirms
 
 - 1.1: the scope menu total comes from `documentCount` (4 documents, 3 in collections, menu shows 4).
-- 2.1: the welcome text shows the citation sentence with documents and the upload hint without.
+- 2.1: the chat welcome always shows the citation sentence; the upload hint and the `hasDocuments` prop on `Thread` were removed. With zero documents and a clean load, FirstRun replaces the chat. When the document list fails to load, the count is unknown and the welcome reads like "has documents"; `AppShell.test.tsx` asserts it.
 - 3.1, 3.2: an empty collection and a no-result search show separate messages; "Clear search" empties the search.
 - 4.1: open = 0 with dismissed > 0 shows "No open questions · N dismissed"; the link and the "Dismissed N" tab read the same `counts.dismissed` (asserted).
 - 2.1: the "no documents" upload hint is reachable only when the document list fails to load (`AppShell.tsx:68`, `:84-98`; a clean load with zero documents shows FirstRun). Covered by a test in `AppShell.test.tsx`.
