@@ -66,6 +66,13 @@ repos:
         entry: node frontend/node_modules/oxlint/bin/oxlint
         language: system
         files: ^frontend/.*\.(js|jsx|ts|tsx|mjs|cjs)$
+      # Baseline summaries are named <issue>-<variant>-run<N>-<pass|fail>.summary.json.
+      # Fires only on a summary whose name breaks that pattern.
+      - id: baseline-name
+        name: baseline summary name
+        entry: baseline summary must be named <issue>-<variant>-run<N>-<pass|fail>.summary.json
+        language: fail
+        files: ^evals/baselines/[^/]+/(?!\d+-[a-z0-9-]+-run\d+-(pass|fail)\.summary\.json$)[^/]+\.summary\.json$
       # Subject must read `type[(area)]: summary (#N)`.
       - id: commit-msg
         name: commit message
