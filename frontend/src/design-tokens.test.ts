@@ -28,6 +28,9 @@ const PAIRS: [text: string, background: string][] = [
   ['--success', '--card'], // the card's Active status
   ['--destructive', '--card'], // the card's Unavailable status
   ['--destructive', '--background'], // errors, Below bar, not-current note
+  ['--warning', '--warning-muted'], // the embedding model banner's title and icon
+  ['--foreground', '--warning-muted'], // its body text and the model ids
+  ['--muted-foreground', '--warning-muted'], // its Indexed with / Configured now labels and tag hint
 ]
 
 function tokenBlocks(source: string): { light: string; dark: string; rest: string } {
