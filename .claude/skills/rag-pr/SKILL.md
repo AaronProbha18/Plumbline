@@ -75,4 +75,5 @@ bash scripts/board.sh <N> "<column>"'
 - Order: fetch and compare, push, check the upstream, PR, issue, board. Nothing changes on GitHub until the push is confirmed. Chains without a push (labels and board only) start at the PR or issue step.
 - Never pipe a command whose exit status matters into `tail`, `head` or `grep`: the filter's status replaces it. Trim output in a separate step if needed.
 - A step that may already be done (a label set, a PR open) checks first instead of failing, so a re-run doesn't stop halfway.
+- Dry runs push only to a throwaway remote (a local `git init --bare` repo), never to a live branch.
 - PowerShell: check `$LASTEXITCODE` after each native command. `&&` is missing in Windows PowerShell 5.1, and `$ErrorActionPreference = 'Stop'` ignores native commands unless `$PSNativeCommandUseErrorActionPreference = $true`.
