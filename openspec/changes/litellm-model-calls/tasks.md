@@ -5,7 +5,7 @@
 
 ## 2. Dependency and supply chain
 
-- [ ] 2.1 Add `litellm-core==1.112.0` (hashes in `uv.lock`; confirm full `litellm` is absent); `[tool.uv] exclude-newer = "7 days"`; CI step failing if `litellm`/`litellm-core` 1.82.7, 1.82.8 or 1.107.0 resolves in `uv.lock`, naming it (shown failing on a doctored copy). Backend guide: the cooldown and how to bump.
+- [x] 2.1 Add `litellm-core==1.112.0` (hashes in `uv.lock`; confirm full `litellm` is absent); `[tool.uv] exclude-newer = "7 days"`; CI step failing if `litellm`/`litellm-core` 1.82.7, 1.82.8 or 1.107.0 resolves in `uv.lock`, naming it (shown failing on a doctored copy). Backend guide: the cooldown and how to bump.
 
 ## 3. Adapter
 

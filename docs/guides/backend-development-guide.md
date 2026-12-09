@@ -341,6 +341,17 @@ silently change the judge that grades it.
     return {"base_url": base_url} if base_url else {}
 ```
 
+**6.5 New releases wait 7 days.** `[tool.uv] exclude-newer = "7 days"` in
+`backend/pyproject.toml` keeps `uv lock` from picking a release younger than a
+week (the lock records the span). To take a newer release sooner, say why in
+the PR and pass `--exclude-newer <timestamp>` to `uv lock --upgrade-package
+<name>`, then check the lock diff still records the 7-day span (UNVERIFIED:
+confirm this on the uv version in use). To bump a package normally, run
+`uv lock --upgrade-package <name>` and review the diff. CI also fails if `litellm` or
+`litellm-core` 1.82.7, 1.82.8 or 1.107.0 resolves in `uv.lock`
+(`scripts/check_lock_denylist.py`); add a version to its `BAD` table to block
+another compromised release.
+
 ## 7. Database and migrations
 
 **7.1 Schema changes are new Alembic revisions** in `migrations/versions/`,
