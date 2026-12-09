@@ -14,7 +14,7 @@
 
 ## 4. Frontend
 
-- [ ] 4.1 Chat page banner on `mismatch` (models and both fixes; chat usable). Upload screen: a 409 with `code: embedding_model_mismatch` shows both models and what to do, keyed on `code`. Tests for both.
+- [x] 4.1 Chat page banner on `mismatch` (models and both fixes; chat usable). Upload screen: a 409 with `code: embedding_model_mismatch` shows both models and what to do, keyed on `code`. Tests for both.
 
 ## 5. Docs and verify
 

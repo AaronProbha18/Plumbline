@@ -1,5 +1,5 @@
 export type UploadOutcome = {
-  kind: 'indexed' | 'already-indexed' | 'unsupported' | 'unreadable' | 'error'
+  kind: 'indexed' | 'already-indexed' | 'unsupported' | 'unreadable' | 'embedding-mismatch' | 'error'
   message: string
 }
 
@@ -24,6 +24,10 @@ export async function uploadDocument(file: File, collectionId?: string): Promise
       return { kind: 'unsupported', message: body.detail }
     case 422:
       return { kind: 'unreadable', message: `Couldn't read this file: ${body.detail}` }
+    case 409:
+      // Keyed on the error's code, never its text. The detail names both models and the two fixes.
+      if (body.code === 'embedding_model_mismatch') return { kind: 'embedding-mismatch', message: body.detail }
+      return { kind: 'error', message: 'Upload failed. Try again.' }
     default:
       return { kind: 'error', message: 'Upload failed. Try again.' }
   }

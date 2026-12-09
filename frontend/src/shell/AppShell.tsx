@@ -8,7 +8,7 @@ import type { Saved } from '../conversations/useConversation'
 import { UnansweredPage } from '../unanswered/UnansweredPage'
 import type { useQuality } from '../quality/useQuality'
 import type { Target } from './chatTarget'
-import type { ModelStatus } from './health'
+import type { EmbeddingStatus, ModelStatus } from './health'
 import type { Page } from './route'
 import { Sidebar } from './Sidebar'
 import { SidebarDrawer } from './SidebarDrawer'
@@ -28,6 +28,7 @@ type Props = {
   quality: ReturnType<typeof useQuality>
   chatModel?: string | null
   modelStatus?: ModelStatus
+  embeddingStatus?: EmbeddingStatus | null // null until loaded, or when the check failed
   onChatError?: () => void // a chat answer ended in an error event
 }
 
@@ -47,6 +48,7 @@ export function AppShell({
   quality,
   chatModel,
   modelStatus,
+  embeddingStatus,
   onChatError,
 }: Props) {
   const count = documents.documents.length
@@ -85,6 +87,7 @@ export function AppShell({
                 key={chat.key}
                 title={title}
                 documentCount={count}
+                embeddingStatus={embeddingStatus}
                 saved={saved.status === 'found' ? saved.conversation : undefined}
                 onConversation={onConversation}
                 onAnswer={onAnswer}

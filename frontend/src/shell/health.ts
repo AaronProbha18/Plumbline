@@ -61,3 +61,33 @@ export function useModelStatus() {
   const recheck = useCallback(() => check(true), [check])
   return { status, recheck }
 }
+
+export type EmbeddingStatus = {
+  status: 'ok' | 'mismatch'
+  configured: string | null
+  indexed: string[]
+  unrecorded: number
+}
+
+/** GET /models/embeddings/status, or null when the request fails (no banner then). Never throws. */
+export async function getEmbeddingStatus(): Promise<EmbeddingStatus | null> {
+  try {
+    const response = await fetch('/models/embeddings/status')
+    return response.ok ? await response.json() : null
+  } catch {
+    return null
+  }
+}
+
+/** The embedding model check: fetched on mount and again whenever `refreshKey` changes. */
+export function useEmbeddingStatus(refreshKey: number): EmbeddingStatus | null {
+  const [status, setStatus] = useState<EmbeddingStatus | null>(null)
+  useEffect(() => {
+    let stale = false
+    getEmbeddingStatus().then((s) => !stale && setStatus(s))
+    return () => {
+      stale = true
+    }
+  }, [refreshKey])
+  return status
+}

@@ -57,6 +57,21 @@ describe('uploadDocument', () => {
     expect((await uploadDocument(file)).kind).toBe('unreadable')
   })
 
+  it('shows both models and the fix for an embedding model mismatch, chosen by its code', async () => {
+    const detail = 'Documents are indexed with a, but PLUMBLINE_EMBEDDINGS is b. Switch it back, or delete the documents.'
+    respond(409, { detail, code: 'embedding_model_mismatch' })
+
+    expect(await uploadDocument(file)).toEqual({ kind: 'embedding-mismatch', message: detail })
+  })
+
+  it('does not go by the message text: a 409 without the code is a plain failure', async () => {
+    respond(409, { detail: 'Documents are indexed with a, but PLUMBLINE_EMBEDDINGS is b.' })
+    expect(await uploadDocument(file)).toEqual({ kind: 'error', message: 'Upload failed. Try again.' })
+
+    respond(409, { detail: 'x', code: 'something_else' })
+    expect((await uploadDocument(file)).kind).toBe('error')
+  })
+
   it('hides internals on server errors', async () => {
     respond(500, { detail: 'psycopg OperationalError at db:5432' })
 
