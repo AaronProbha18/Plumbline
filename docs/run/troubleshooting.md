@@ -74,11 +74,14 @@ draw on poor matches. Plumbline now notices this and warns you; see
 
 ## Embedding model mismatch
 
-**What you see:** a toast on the chat page, until you dismiss it, saying your documents were indexed
-with one embedding model but another is configured, or, when you upload, a
-message that names both models and says the documents were indexed with a
-different one. Chat still works, but answers may be poor, and uploads and
-the sample documents are refused until this is fixed.
+**What you see:** a toast on the chat page. It says your documents were
+indexed with one embedding model but another is configured. It stays until
+you dismiss it with ×, and comes back on the next page load. The sidebar's
+model card also shows an "Embeddings don't match" button that stays until the
+problem is fixed; click it to bring the toast back. When you upload, a message
+names both models and says the documents were indexed with a different one.
+Chat still works, but answers may be poor, and uploads and the sample
+documents are refused until this is fixed.
 Re-uploading a file that is already indexed still succeeds: nothing
 new is stored, so there is nothing to mismatch.
 

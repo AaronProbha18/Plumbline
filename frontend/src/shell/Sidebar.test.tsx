@@ -181,3 +181,26 @@ describe('Sidebar chat model footer', () => {
     expect(render('chat', true, undefined, 'fake:chat')).not.toContain('fake:chat')
   })
 })
+
+describe('Sidebar embedding model marker', () => {
+  const withMarker = (collapsed: boolean, chatModel: string | null) =>
+    renderToStaticMarkup(
+      <Sidebar page="chat" documentCount={3} unansweredCount={4} collapsed={collapsed} onNewChat={() => {}} chatModel={chatModel} embeddingMismatch />,
+    )
+
+  it('shows the Embeddings mismatch marker in the model card, as a button', () => {
+    const html = withMarker(false, 'ollama:m')
+
+    expect(html).toContain('aria-label="Embedding model mismatch: show details"')
+    expect(html).toContain('Embeddings don&#x27;t match')
+  })
+
+  it('still shows, by name, when the sidebar is collapsed or no model is shown', () => {
+    expect(withMarker(true, 'ollama:m')).toContain('Embedding model mismatch: show details')
+    expect(withMarker(false, null)).toContain('Embedding model mismatch: show details')
+  })
+
+  it('is absent without a mismatch', () => {
+    expect(render('chat', false, undefined, 'ollama:m')).not.toContain('Embedding model mismatch')
+  })
+})

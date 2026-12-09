@@ -31,3 +31,11 @@ it('escapes model ids', () => {
   expect(html).not.toContain('<script>')
   expect(html).toContain('&lt;script&gt;')
 })
+
+it('is full width above the composer on phones and a 400px panel from sm up', () => {
+  const html = render(['ollama:a'], 'ollama:b')
+
+  expect(html).toContain('max-sm:inset-x-3')
+  expect(html).toContain('max-sm:w-auto')
+  expect(html).toContain('w-[400px]')
+})

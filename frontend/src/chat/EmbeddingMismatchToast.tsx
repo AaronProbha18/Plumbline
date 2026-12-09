@@ -23,7 +23,7 @@ export function EmbeddingMismatchToast({ indexed, configured, onDismiss }: Props
     <div
       role="status"
       aria-labelledby="embedding-mismatch-title"
-      className="fixed right-6 bottom-6 z-50 flex max-h-[calc(100dvh-3rem)] w-[400px] max-w-[calc(100vw-3rem)] gap-3 overflow-y-auto rounded-[14px] border border-warning-border bg-card py-3.5 pr-3.5 pl-4 shadow-lg"
+      className="fixed right-6 bottom-6 z-50 flex max-h-[calc(100dvh-3rem)] w-[400px] max-w-[calc(100vw-3rem)] gap-3 max-sm:inset-x-3 max-sm:bottom-32 max-sm:w-auto max-sm:max-w-none overflow-y-auto rounded-[14px] border border-warning-border bg-card py-3.5 pr-3.5 pl-4 shadow-lg"
     >
       <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-warning-muted text-warning">
         <TriangleAlertIcon aria-hidden="true" className="size-4" />
