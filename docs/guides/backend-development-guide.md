@@ -93,7 +93,7 @@ runs one job at a time on a worker thread with its own pool connection, one
 active job per kind (a partial unique index on `jobs`), and a handler
 `(conn, payload, progress) -> result` registered in `create_app()`. A failed
 job's `error` is fixed text; the exception goes to the log. A feature never
-imports `infra` (`tests/test_boundaries.py`). Startup fails every active job,
+imports `infra`, except its `cli.py`, a composition root (`tests/test_boundaries.py`). Startup fails every active job,
 and `submit` fails an active row left by another process (`jobs.runner_id`),
 so jobs assume a single API process. A handler must call `progress()`
 regularly: shutdown stops a job only at its next `progress()` call, so a
