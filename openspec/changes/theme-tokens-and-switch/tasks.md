@@ -14,7 +14,7 @@
 
 ## 4. Docs
 
-- [ ] 4.1 `docs/adr/0006-theme-switch.md` records the decisions made in triage: `data-theme` on `<html>`, with the inline script choosing light or dark for "system"; hex tokens as given by the board; system as the default; the choice stored per browser in `localStorage`. It replaces "dark mode follows the OS". `docs/guides/frontend-development-guide.md` section 6: hex tokens, the theme switch and `@custom-variant dark`, the 3:1 non-text group, the type scale. `python scripts/check_links.py`.
+- [x] 4.1 `docs/adr/0006-theme-switch.md` records the decisions made in triage: `data-theme` on `<html>`, with the inline script choosing light or dark for "system"; hex tokens as given by the board; system as the default; the choice stored per browser in `localStorage`. It replaces "dark mode follows the OS". `docs/guides/frontend-development-guide.md` section 6: hex tokens, the theme switch and `@custom-variant dark`, the 3:1 non-text group, the type scale. `python scripts/check_links.py`.
 
 ## 5. Verify
 
