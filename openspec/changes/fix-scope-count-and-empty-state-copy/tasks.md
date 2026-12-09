@@ -17,4 +17,4 @@
 
 ## 5. Upload error
 
-- [ ] 5.1 Build "<file> wasn't added. Plumbline reads <types> files." from `useConnectors` extensions, fallback "PDF and Word (.docx)" until loaded; show it inline for kind `unsupported`, not the backend detail; tests for loaded and not-loaded
+- [x] 5.1 Build "<file> wasn't added. Plumbline reads <types> files." from `useConnectors` extensions, fallback "PDF and Word (.docx)" until loaded; show it inline for kind `unsupported`, not the backend detail; tests for loaded and not-loaded

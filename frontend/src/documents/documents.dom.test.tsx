@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '@/App'
@@ -9,12 +9,16 @@ const json = (body: unknown, status = 200) =>
 const doc = (id: string, title: string) => ({ document_id: id, title, connector: 'pdf', created_at: '2026-01-01T00:00:00Z', collections: [] as { id: string; name: string }[] })
 
 // A stateful stub of the documents API; an unknown request throws so a missed endpoint fails the test.
-function stubApi(documents: ReturnType<typeof doc>[], collections: { id: string; name: string; document_count: number }[] = []) {
+function stubApi(documents: ReturnType<typeof doc>[], collections: { id: string; name: string; document_count: number }[] = [], connectors: unknown[] | null = null) {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }) // jsdom has none
-  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const path = new URL(url, 'http://x').pathname
     if (method === 'GET' && path === '/documents') return json(documents)
+    if (method === 'GET' && path === '/connectors') return connectors ? json(connectors) : json({}, 500)
+    if (method === 'POST' && path === '/documents' && (init?.body as FormData).get('file') instanceof File && ((init?.body as FormData).get('file') as File).name.endsWith('.txt')) {
+      return json({ detail: "unsupported file type '.txt'; supported: .docx, .pdf" }, 415)
+    }
     if (method === 'POST' && path === '/documents') {
       documents.unshift(doc('doc_new', 'Uploaded Guide'))
       return json({ title: 'Uploaded Guide', chunks: 3 }, 201)
@@ -28,7 +32,7 @@ function stubApi(documents: ReturnType<typeof doc>[], collections: { id: string;
     if (method === 'GET' && path === '/unanswered') return json({ items: [], counts: { open: 0, dismissed: 0 } })
     if (method === 'GET' && path === '/quality') return json({ state: 'not_measured', eval_command: 'x' })
     throw new Error(`unstubbed request: ${method} ${url}`)
-  })
+  }))
 }
 
 beforeEach(() => window.history.replaceState(null, '', '/app/documents'))
@@ -171,4 +175,29 @@ test('a search inside an empty collection says no documents match, not that the 
 
   expect(screen.getByText('No documents match.')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Clear search' })).toBeTruthy()
+})
+
+test('an unsupported upload shows the file name and the connector types inline, not the backend detail', async () => {
+  stubApi([doc('doc_1', 'Sample Policy')], [], [{ name: 'pdf', extensions: ['.pdf'] }, { name: 'docx', extensions: ['.docx'] }])
+  const user = userEvent.setup({ applyAccept: false })
+  render(<App />)
+  await screen.findByText('Sample Policy')
+  await waitFor(() => expect(fetch).toHaveBeenCalledWith('/connectors'))
+  await new Promise((r) => setTimeout(r, 0)) // let the list land in state
+
+  await user.upload(screen.getByLabelText('Upload a PDF or Word document'), new File(['x'], 'notes.txt', { type: 'text/plain' }))
+
+  expect(await screen.findByText("notes.txt wasn't added. Plumbline reads .pdf and .docx files.")).toBeTruthy()
+  expect(screen.queryByText(/unsupported file type/)).toBeNull()
+})
+
+test('an unsupported upload falls back to PDF and Word (.docx) while the connector list is not loaded', async () => {
+  stubApi([doc('doc_1', 'Sample Policy')])
+  const user = userEvent.setup({ applyAccept: false })
+  render(<App />)
+  await screen.findByText('Sample Policy')
+
+  await user.upload(screen.getByLabelText('Upload a PDF or Word document'), new File(['x'], 'notes.txt', { type: 'text/plain' }))
+
+  expect(await screen.findByText("notes.txt wasn't added. Plumbline reads PDF and Word (.docx) files.")).toBeTruthy()
 })
