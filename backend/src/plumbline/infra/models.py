@@ -1,9 +1,68 @@
 """Chat and embedding models chosen by `provider:model` strings in the environment."""
 
+from dataclasses import dataclass, field
+from typing import Any
+
 from langchain.chat_models import init_chat_model
 from langchain.embeddings import init_embeddings
 
-from plumbline.core.settings import Settings
+from plumbline.core.settings import InvalidSettingError, Settings
+
+
+@dataclass(frozen=True)
+class Provider:
+    """Everything provider-specific. The rest of this module never names a provider."""
+
+    chat_prefix: str  # LiteLLM prefix for chat calls
+    embedding_prefix: str  # LiteLLM prefix for embedding calls
+    default_api_base: str
+    chat_params: dict[str, Any] = field(default_factory=dict)  # extra chat parameters
+    required_env: tuple[str, ...] = ()  # variable names only
+
+
+# The supported set. A provider enters with a documented LiteLLM prefix and a unit test.
+PROVIDERS = {
+    "ollama": Provider(
+        chat_prefix="ollama_chat",  # /api/chat, as LangChain's ChatOllama calls
+        embedding_prefix="ollama",
+        default_api_base="http://localhost:11434",
+        chat_params={"num_ctx": 4096},
+    ),
+}
+
+
+def _provider(setting: str, model_id: str) -> tuple[Provider, str]:
+    """The table entry and the model name for a `provider:model` id (first colon)."""
+    provider_name, _, model = model_id.partition(":")
+    entry = PROVIDERS.get(provider_name)
+    if entry is None:
+        raise InvalidSettingError(
+            f"{setting}: unknown provider {provider_name}; "
+            f"supported: {', '.join(PROVIDERS)}"
+        )
+    return entry, model
+
+
+def litellm_model(setting: str, model_id: str, kind: str) -> str:
+    """`provider:model` to LiteLLM's `prefix/model`; kind is `chat` or `embedding`."""
+    entry, model = _provider(setting, model_id)
+    prefix = entry.chat_prefix if kind == "chat" else entry.embedding_prefix
+    return f"{prefix}/{model}"
+
+
+def validate(settings: Settings) -> None:
+    """Startup check of every configured model id: provider in the table, env vars set."""
+    for setting, model_id in (
+        ("PLUMBLINE_LLM", settings.llm),
+        ("PLUMBLINE_EMBEDDINGS", settings.embeddings),
+        ("PLUMBLINE_JUDGE_LLM", settings.judge_llm),
+    ):
+        if not model_id:
+            continue
+        entry, _ = _provider(setting, model_id)
+        missing = [v for v in entry.required_env if not settings.environ.get(v)]
+        if missing:
+            raise InvalidSettingError(f"{setting}: set {', '.join(missing)}")
 
 
 def _require(name: str, value: str | None) -> str:

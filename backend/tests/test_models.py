@@ -1,10 +1,15 @@
+import ast
 import os
 import urllib.request
+from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
-from plumbline.core.settings import Settings
+from plumbline.api.app import create_app
+from plumbline.core.settings import InvalidSettingError, Settings
+from plumbline.evals import runner
 from plumbline.infra import models
 
 
@@ -108,3 +113,129 @@ def test_chat_model_temperature_is_zero_and_judge_has_no_override(monkeypatch):
 
     assert chat.temperature == 0  # real ChatOllama: confirms the pass-through
     assert seen["ollama:j"] == {}
+
+
+@pytest.mark.parametrize(
+    ("model_id", "kind", "expected"),
+    [
+        ("ollama:llama3.1:8b", "chat", "ollama_chat/llama3.1:8b"),
+        (
+            "ollama:nomic-embed-text:latest",
+            "embedding",
+            "ollama/nomic-embed-text:latest",
+        ),
+    ],
+)
+def test_ids_translate_on_the_first_colon(model_id, kind, expected):
+    assert models.litellm_model("PLUMBLINE_LLM", model_id, kind) == expected
+
+
+def test_tagged_id_keeps_its_tag():
+    assert models._provider("X", "ollama:qwen3:4b") == (
+        models.PROVIDERS["ollama"],
+        "qwen3:4b",
+    )
+
+
+def test_unknown_provider_fails_naming_the_supported_set(monkeypatch):
+    monkeypatch.setenv("PLUMBLINE_LLM", "google_genai:gemini")
+
+    with pytest.raises(
+        InvalidSettingError,
+        match="PLUMBLINE_LLM: unknown provider google_genai; supported: ollama",
+    ):
+        models.validate(Settings.from_env())
+
+
+def test_unconfigured_models_are_not_validated(monkeypatch):
+    for var in ("PLUMBLINE_LLM", "PLUMBLINE_EMBEDDINGS", "PLUMBLINE_JUDGE_LLM"):
+        monkeypatch.delenv(var, raising=False)
+
+    models.validate(Settings.from_env())
+
+
+def test_missing_required_env_vars_are_named(monkeypatch):
+    needy = models.Provider("c", "e", "http://x", required_env=("KEY_A", "KEY_B"))
+    monkeypatch.setitem(models.PROVIDERS, "needy", needy)
+    monkeypatch.setenv("PLUMBLINE_LLM", "needy:m")
+    monkeypatch.setenv("KEY_A", "set")
+    monkeypatch.delenv("KEY_B", raising=False)
+
+    with pytest.raises(InvalidSettingError, match="PLUMBLINE_LLM: set KEY_B"):
+        models.validate(Settings.from_env())
+
+
+def test_app_startup_rejects_an_unknown_provider(monkeypatch):
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "google_genai:e")
+
+    with (
+        pytest.raises(InvalidSettingError, match="unknown provider google_genai"),
+        TestClient(create_app()),
+    ):
+        pass
+
+
+def test_eval_runner_rejects_an_unknown_provider(monkeypatch, capsys):
+    monkeypatch.setenv("PLUMBLINE_LLM", "ollama:m")
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "ollama:e")
+    monkeypatch.setenv("PLUMBLINE_JUDGE_LLM", "google_genai:j")
+
+    assert runner.main([]) == 2
+    assert "unknown provider google_genai; supported: ollama" in capsys.readouterr().err
+
+
+def _provider_branches(source: str) -> list[str]:
+    """Provider names outside the PROVIDERS literal, and comparisons on the provider name."""
+    tree = ast.parse(source)
+    names = set(models.PROVIDERS)
+    table = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Assign)
+        and any(getattr(t, "id", "") == "PROVIDERS" for t in n.targets)
+    ]
+    inside = {id(c) for t in table for c in ast.walk(t)}
+    docstrings = {
+        id(n.body[0].value)
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef))
+        and n.body
+        and isinstance(n.body[0], ast.Expr)
+    }
+    found = []
+    for n in ast.walk(tree):
+        if (
+            isinstance(n, ast.Constant)
+            and isinstance(n.value, str)
+            and id(n) not in inside
+            and id(n) not in docstrings
+            and any(name in n.value for name in names)
+        ):
+            found.append(f"literal {n.value!r}")
+        if isinstance(n, ast.Compare) and any(
+            getattr(x, "id", "") == "provider_name" for x in (n.left, *n.comparators)
+        ):
+            found.append("comparison on provider_name")
+    return found
+
+
+def test_models_py_has_no_provider_branches():
+    source = Path(models.__file__).read_text(encoding="utf-8")
+
+    assert _provider_branches(source) == []
+
+
+@pytest.mark.parametrize(
+    ("snippet", "expected"),
+    [
+        (
+            'if provider_name == "ollama":\n    pass',
+            ["literal 'ollama'", "comparison on provider_name"],
+        ),
+        ('x = {"ollama": 1}', ["literal 'ollama'"]),
+        ("if provider_name in ('a', 'b'):\n    pass", ["comparison on provider_name"]),
+        ('def f():\n    """About ollama."""\n', []),
+    ],
+)
+def test_the_provider_branch_check_catches_ordinary_branches(snippet, expected):
+    assert sorted(_provider_branches(snippet)) == sorted(expected)

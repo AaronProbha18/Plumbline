@@ -50,6 +50,8 @@ class Settings:
     ui_dir: Path | None
     db_pool_min: int = DEFAULT_DB_POOL_MIN
     db_pool_max: int = DEFAULT_DB_POOL_MAX
+    # The variables the model providers need (names come from infra/models.PROVIDERS).
+    environ: Mapping[str, str] = field(default_factory=dict, repr=False, compare=False)
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] = os.environ) -> "Settings":
@@ -87,4 +89,5 @@ class Settings:
             ui_dir=Path(ui_dir) if ui_dir else None,
             db_pool_min=pool_min,
             db_pool_max=pool_max,
+            environ=environ,
         )

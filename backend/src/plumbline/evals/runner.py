@@ -292,6 +292,11 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 2
+    try:
+        models.validate(settings)
+    except InvalidSettingError as exc:
+        print(f"NO GATE RESULT: {exc}", file=sys.stderr)
+        return 2
     parser = argparse.ArgumentParser(prog="plumbline-eval", description=__doc__)
     parser.add_argument(
         "--connectors", help="comma-separated names (default: all with a golden set)"
