@@ -166,6 +166,7 @@ describe('UnansweredView', () => {
     const onDismissed = vi.fn()
     const tree = UnansweredView({ items: [], counts: { open: 0, dismissed: 3 }, message: '', days: 30, onDays: () => {}, ...noop, onDismissed, dismissed: false })
     expect(renderToStaticMarkup(tree)).toContain('No open questions · ')
+    expect(find(tree, (el) => el.type === 'button' && el.props.children === 'Dismissed 3')).not.toBeNull() // the tab reads the same count
     const link = find(tree, (el) => el.props.children === '3 dismissed')!
     link.props.onClick()
     expect(onDismissed).toHaveBeenLastCalledWith(true)
