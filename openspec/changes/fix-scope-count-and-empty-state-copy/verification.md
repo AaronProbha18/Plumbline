@@ -1,11 +1,11 @@
 ## Checks Run
 
-Run in this session from `D:\PROJECTS\plumbline-207` at HEAD `3c64b2d`.
+Run in this session from `D:\PROJECTS\plumbline-207` at HEAD `a38763b`.
 
 - `openspec validate fix-scope-count-and-empty-state-copy` -> valid.
 - `npm run lint` (frontend) -> exit 0, no warnings. Two `no-unsafe-optional-chaining` warnings in the `stubApi` 415 branch of `documents.dom.test.tsx` were cleared in `3c64b2d`.
 - `npm run build` (frontend, `tsc -b && vite build`) -> built.
-- `npm test` (frontend) -> 63 files, 524 tests passed.
+- `npm test` (frontend) -> 63 files, 525 tests passed.
 - `uvx pre-commit run --from-ref origin/main --to-ref HEAD` -> all applicable hooks passed (oxlint, typos, secrets, whitespace, line endings); Python hooks skipped, no Python files.
 - Docs grep: `grep -rn` for the old and new strings in `docs/` and `README.md` -> no matches, so no user-doc update is needed.
 - No `db-change` or `answer-quality-change` label: no drift check, no eval.
@@ -23,6 +23,8 @@ Test evidence run by the implementing agent (reported, not re-run by me):
 - 2.1: the welcome text shows the citation sentence with documents and the upload hint without.
 - 3.1, 3.2: an empty collection and a no-result search show separate messages; "Clear search" empties the search.
 - 4.1: open = 0 with dismissed > 0 shows "No open questions · N dismissed"; the link and the "Dismissed N" tab read the same `counts.dismissed` (asserted).
+- 2.1: the "no documents" upload hint is reachable only when the document list fails to load (`AppShell.tsx:68`, `:84-98`; a clean load with zero documents shows FirstRun). Covered by a test in `AppShell.test.tsx`.
+- FirstRun (`chat/FirstRun.tsx`) now says "passage" to match the welcome text; decided with the owner, added to #207 and listed under "Also changed" in the PR.
 - 5.1: an unsupported upload shows the file name and the connector extensions sorted alphabetically (".docx and .pdf"), with the "PDF and Word (.docx)" fallback; the backend detail is not shown. Tests feed unsorted input.
 - Test rework: no old assertion was dropped without a replacement.
   - 3.1: the old "No documents match." check in "the panel buttons are reachable by keyboard" became the empty-collection message. "No documents match." now lives in two new tests (search with no results, search inside an empty collection).
