@@ -212,9 +212,18 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
         </p>
         {items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {dismissed
-              ? 'No dismissed questions.'
-              : "Nothing here yet. Questions Plumbline can't answer, and answers marked wrong, will appear here."}
+            {dismissed ? (
+              'No dismissed questions.'
+            ) : counts.dismissed > 0 ? (
+              <>
+                No open questions ·{' '}
+                <Button type="button" variant="link" className={`h-auto p-0 ${FOCUS}`} onClick={() => onDismissed(true)}>
+                  {`${counts.dismissed} dismissed`}
+                </Button>
+              </>
+            ) : (
+              "Nothing here yet. Questions Plumbline can't answer, and answers marked wrong, will appear here."
+            )}
           </p>
         ) : (
           <ul className="divide-y divide-border rounded-xl border border-border">

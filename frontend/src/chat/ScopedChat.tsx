@@ -26,7 +26,7 @@ export function ScopedChat({ title, documentCount, embeddingStatus, onDismissEmb
   return (
     <div className="flex h-full flex-col">
       <ChatHeader title={title} documentCount={documentCount} scope={scope}>
-        <ScopeMenu collections={collections} scope={scope} onChange={setScope} />
+        <ScopeMenu collections={collections} totalDocuments={documentCount} scope={scope} onChange={setScope} />
       </ChatHeader>
       {embeddingStatus?.status === 'mismatch' && embeddingStatus.configured && (
         <EmbeddingMismatchToast

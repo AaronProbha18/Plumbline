@@ -19,7 +19,7 @@ export function FirstRunView({ error, busy, onUpload, onTry }: ViewProps) {
         <img src="/favicon.svg" alt="" className="size-14 shrink-0" />
         <h1 className="text-[28px] font-semibold tracking-[-0.02em]">Ask questions about your documents</h1>
         <p className="text-base leading-[1.6] text-muted-foreground">
-          Every answer cites the page it came from, or says the answer isn&apos;t in your documents.
+          Every answer cites the passage it came from, or says the answer isn&apos;t in your documents.
         </p>
         <div className="flex flex-wrap justify-center gap-3">
           <a

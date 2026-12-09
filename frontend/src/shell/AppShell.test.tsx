@@ -134,6 +134,7 @@ describe('AppShell', () => {
       const html = render('chat', { ...empty, message: "Couldn't load documents. Try again." })
       expect(html).not.toContain(HEADLINE)
       expect(html).toContain(THREAD)
+      expect(html).toContain('Answers cite the passage they came from') // unknown count reads like "has documents"
     })
 
     it('does not show first-run on the Documents page', () => {

@@ -123,7 +123,7 @@ const ThreadWelcome: FC = () => {
         Ask about your documents
       </p>
       <p className="text-muted-foreground mt-1 text-sm">
-        Upload a PDF or Word file above, then ask a question. Answers cite their sources.
+        Answers cite the passage they came from, or say the answer isn&apos;t in your documents.
       </p>
     </div>
   );
