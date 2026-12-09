@@ -106,5 +106,4 @@ describe('welcome text', () => {
     expect(html).toContain('Answers cite the passage they came from, or say the answer isn&#x27;t in your documents.')
     expect(html).not.toContain('Upload a PDF or Word file')
   })
-
 })
