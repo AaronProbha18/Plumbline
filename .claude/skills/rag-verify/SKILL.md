@@ -22,6 +22,9 @@ Produce evidence, not opinions. Never edit code.
    never as passed.
 4. If `eval-plan.md` applies, run its "How to Run" command and compare
    each metric with the baseline and pass rule.
+   Name a new baseline summary
+   `<issue>-<variant>-run<N>-<pass|fail>.summary.json` (variant includes the
+   machine; verdict is the summary's `result`, lowercased).
 5. Map every `#### Scenario:` in the change's specs to the test that
    covers it. An uncovered scenario is a gap - list it.
 6. Write `verification.md` from the template: every command with its
