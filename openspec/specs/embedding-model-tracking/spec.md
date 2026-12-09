@@ -1,4 +1,10 @@
-## ADDED Requirements
+# embedding-model-tracking Specification
+
+## Purpose
+
+Recording which embedding model made each document's vectors, and reporting a mismatch with the configured model: uploads are refused with a coded 409, the chat page shows a dismissible toast with a sidebar marker, and a status endpoint reports the state. Introduced by the `embedding-model-on-documents` change (issue #187).
+
+## Requirements
 
 ### Requirement: Documents record their embedding model
 Each document SHALL record the embedding model id that produced its chunks' vectors, written by `ingest` from the configured `PLUMBLINE_EMBEDDINGS`.
@@ -76,12 +82,27 @@ When a mismatch exists, indexing a new document (upload or samples) SHALL be ref
 - **THEN** it returns `status` `mismatch`, `configured` B, `indexed` [A] and `unrecorded` 2
 
 ### Requirement: The app tells the person
-The chat page SHALL show a banner on a mismatch, and the upload screen SHALL show the 409 clearly; both name the models and the two fixes, and chat stays usable.
+The chat page SHALL show a toast on a mismatch, a marker in the sidebar's model card SHALL stay while the mismatch lasts, and the upload screen SHALL show the 409 clearly; each names the models, the fixes are one click away, and chat stays usable.
 
-#### Scenario: Chat banner
+#### Scenario: Chat toast
 - **GIVEN** a mismatch
 - **WHEN** the chat page loads
-- **THEN** a banner says the documents were indexed with A but B is configured, that answers may be poor until the person switches back or deletes and re-uploads the documents, and chat still works
+- **THEN** a toast says the documents use a different embedding model, names the indexed and the configured model, links to the docs, and offers Details with the two fixes (switch the setting back, or delete and re-upload the documents), and chat still works
+
+#### Scenario: Toast persistence
+- **GIVEN** the toast is showing
+- **WHEN** time passes
+- **THEN** it does not hide on its own, and dismissing it hides it only until the next page load
+
+#### Scenario: Sidebar marker
+- **GIVEN** a mismatch
+- **WHEN** the toast is dismissed
+- **THEN** the sidebar's model card still shows "Embeddings don't match", and clicking it shows the toast again
+
+#### Scenario: Announcement
+- **GIVEN** the toast appears
+- **WHEN** the page renders it
+- **THEN** it has `role` `status` and takes no focus, and below the `sm` breakpoint it is full width above the composer
 
 #### Scenario: Upload screen
 - **GIVEN** a mismatch
