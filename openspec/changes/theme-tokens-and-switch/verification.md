@@ -2,7 +2,7 @@
 
 ## Task 1.1: failing contrast checks before tokens
 
-`npm test -- design-tokens` in `frontend/`, run on today's tokens (shadcn neutrals, `prefers-color-scheme` dark block). `destructive/10` (light) and `destructive/20` (dark) are composited over `--background` in linear light as the muted value. 4 of 12 tests fail, the other 8 pass:
+`npm test -- design-tokens` in `frontend/`, run on today's tokens (shadcn neutrals, `prefers-color-scheme` dark block). `destructive/10` (light) and `destructive/20` (dark) are composited over `--background` in linear light as the muted value (see the correction below: browsers blend in gamma space). 4 of 12 tests fail, the other 8 pass:
 
 ```text
  ❯ src/design-tokens.test.ts (12 tests | 4 failed)
@@ -18,3 +18,33 @@ dark non-text:  "--input on --background: missing", "--input on --card: missing"
 ```
 
 The three measured failures reproduce: field edge on page 1.26:1 (light), destructive text on `destructive/10` 4.39:1 (light), destructive text on `destructive/20` 3.16:1 (dark). Dark `--input` is `oklch(1 0 0 / 15%)`, which the parser skips, so it reads "missing" rather than a ratio. `--ring` on `--background` passes 3:1 in both schemes.
+
+### Correction: browsers blend in gamma-encoded sRGB
+
+The commit's test blended in linear light because that reproduced the spike's 4.39:1 and 3.16:1. Browsers composite translucent colours in gamma-encoded sRGB, so those two figures are not what a person sees. Recomputed with a gamma blend (today's `oklch()` tokens, over `--background`):
+
+| Pair | Linear light (test at that commit, spike) | Gamma blend (browser) | Verdict |
+| --- | --- | --- | --- |
+| light, `--destructive` on `destructive/10` | 4.39:1 | 3.99:1 | fails 4.5:1 |
+| dark, `--destructive` on `destructive/20` | 3.16:1 | 5.30:1 | passes 4.5:1 |
+
+So the light failure is real and worse than the spike said, and the dark failure was an artefact of the blend. Opaque figures are unaffected: field edge on page and on surface stays 1.26:1 (light). The helper in `design-tokens.test.ts` that blended in linear light was removed by 2.1, and the blend added later for translucent danger surfaces is gamma.
+
+### Translucent danger surfaces after the palette (gamma blend)
+
+Text on each `bg-destructive/<n>` surface in `src`, over the page and over a card:
+
+| Surface | Text | Over page | Over card |
+| --- | --- | --- | --- |
+| light, thread error `/10` | `--destructive` | 5.39:1 | 5.57:1 |
+| light, destructive button hover `/20` | `--destructive` | 4.54:1 | 4.68:1 |
+| light, Unanswered Dismiss hover `/5` | `--foreground` | 15.35:1 | 15.87:1 |
+| dark, thread error `dark:/5` | `--destructive` | 7.37:1 | 6.80:1 |
+| dark, destructive button hover `/20` | `--destructive` | 5.61:1 | 5.12:1 |
+| dark, Unanswered Dismiss hover `/5` | `--foreground` | 15.52:1 | 14.31:1 |
+
+The destructive button's resting surface was `/10` (light) and `dark:/20`, and its dark hover was `dark:/30`, which measured 4.48:1 over the page and 4.12:1 over a card and failed. The button now uses the opaque `bg-destructive-muted` (5.75:1 light, 6.54:1 dark, a PAIRS entry) with `hover:bg-destructive/20` in both schemes, which removes the three `dark:` background variants.
+
+### Note on commit ced5a01
+
+Commit ced5a01 fails 2 tests (two `design-tokens.test.ts` checks read the new `text-` size names as colours). 90f66d4 fixes it. History is left as is because the PR is squash-merged.
