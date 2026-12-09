@@ -1,0 +1,14 @@
+# Keeps image references current: Dockerfile, docker-compose.yml and compose.install.yml.
+# UNVERIFIED: that Dependabot's docker ecosystem picks up compose.install.yml by name;
+# check the first Dependabot run, and rename the file to compose.yaml-style if it does not.
+version: 2
+updates:
+  # Also bumps the base images in the root Dockerfile: intended.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly

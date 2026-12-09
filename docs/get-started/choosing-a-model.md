@@ -9,12 +9,32 @@ and how good they are. This page says what has been tried.
 | Machine | Chat model | Used for |
 | --- | --- | --- |
 | Apple M1 with 16 GB of memory, Ollama running natively | `llama3.1:8b` | The [Install](install.md) steps |
-| Windows laptop with 16 GB of memory and an Intel i5 processor, CPU only (no graphics card used) | `qwen2.5:1.5b` | Used for development; not evaluated |
+| Windows laptop with 16 GB of memory and an Intel i5 processor, CPU only (no graphics card used) | `qwen2.5:1.5b` | The one-command install. See the timings below. |
+| Same Windows laptop | `llama3.1:8b` | Timed once. See the timings below. |
 
-That is the whole list. Plumbline has not been measured on other machines
-or other models, and this page gives no memory guidance beyond these two
-rows. A wider benchmark is not available yet; this page will be updated
-when it is.
+### Timings on the Windows laptop
+
+Intel Core i5-1335U, 15.6 GB of memory, Windows 11, Docker Desktop with an
+8 GB memory limit, bundled Ollama, no graphics card used. Each time is one
+request for one question over the four sample documents, from sending the
+question to the end of the answer. Plumbline sends the answer after it is
+complete, so the first word and the last word arrive together. These are
+single runs, not averages.
+
+| Chat model | First answer after install | Next answers |
+| --- | --- | --- |
+| `qwen2.5:1.5b` | about 63 seconds | 4 to 6 seconds |
+| `llama3.1:8b` | about 585 seconds (10 minutes) | about 243 seconds (4 minutes) |
+
+Pulling `llama3.1:8b` took about 9 minutes on this connection. While answering, Ollama used 5.8 GB of the 7.6 GB it could see.
+
+This is why the installer picks `llama3.1:8b` only on a machine with a
+usable graphics card (or an Apple Silicon Mac running Ollama natively) and
+16 GB or more, and `qwen2.5:1.5b` on any other machine.
+
+The M1 has not been timed yet. Plumbline has not been measured on other
+machines or other models, and this page gives no memory guidance beyond
+these rows.
 
 ## What to expect
 

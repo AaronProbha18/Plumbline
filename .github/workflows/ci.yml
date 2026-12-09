@@ -109,3 +109,85 @@ jobs:
       - run: pip install -r docs-requirements.txt
       - run: mkdocs build --strict
       - uses: crate-ci/typos@v1
+
+  # The install jobs are slow and only the install files can break them, so they
+  # run only when those files change. Not a required check: it can be skipped.
+  install-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          base="${BASE_REF:+origin/$BASE_REF}"
+          base="${base:-HEAD~1}"
+          if git diff --name-only "$base"...HEAD | grep -Eq '^(install\.sh|install\.ps1|install-defaults\.json|compose\.install\.yml|scripts/test_install_parity\.py|\.github/workflows/ci\.yml)$'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  install-parity:
+    needs: install-changes
+    if: needs.install-changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: shellcheck install.sh # preinstalled on ubuntu-latest
+      - run: python3 scripts/test_install_parity.py
+
+  install-e2e:
+    needs: install-changes
+    if: needs.install-changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # Bundled Ollama, no GPU. qwen2.5:0.5b is the smallest chat model (~400 MB) so the job stays fast.
+      - run: sh install.sh --ollama bundled --gpu none --model ollama:qwen2.5:0.5b --no-open
+      - name: Config is owner-only
+        run: test "$(stat -c %a ~/.plumbline/.env)" = 600
+      - name: Samples index
+        run: |
+          curl -fsS -X POST http://localhost:8000/documents/samples |
+            python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["indexed"] and not r["failed"], r'
+      - name: Answer stream completes
+        run: |
+          curl -fsSN -X POST http://localhost:8000/chat -H 'Content-Type: application/json' \
+            -d '{"messages":[{"role":"user","content":"What is the general return window?"}]}' | tee chat.txt
+          grep -q '^event: done' chat.txt
+          if grep -q '^event: error' chat.txt; then exit 1; fi
+      - if: failure()
+        run: docker compose -f ~/.plumbline/compose.yml --profile bundled logs --tail 100
+
+  # Task 1.1 (ii): native Linux, host Ollama on its default 127.0.0.1 bind. A container
+  # reaching it through host-gateway should be refused, so the installer must fall back to
+  # the bundled Ollama and say why. Uses auto-detect (no --ollama), so the container probe
+  # runs; --dry-run changes nothing. If this fails because the container CAN reach Ollama,
+  # the design assumption is wrong and the design and script change.
+  install-host-ollama:
+    needs: install-changes
+    if: needs.install-changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Ollama with the official script, default bind
+        # Not pinned: the script is Ollama's own install method (OLLAMA_VERSION can pin it later).
+        run: |
+          command -v ollama || echo "no preinstalled ollama"
+          curl -fsSL https://ollama.com/install.sh | sh
+          # The script starts a systemd service when it can; otherwise serve by hand.
+          # Never set OLLAMA_HOST: the default bind is what is being tested.
+          curl -fsS --retry 5 --retry-connrefused --retry-delay 2 http://127.0.0.1:11434/api/tags ||
+            { nohup ollama serve > ollama.log 2>&1 & }
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:11434/api/tags
+          ss -ltn | grep -E '(127\.0\.0\.1|\[::1\]):11434' # loopback only
+      - name: Installer falls back to the bundled Ollama
+        run: |
+          sh install.sh --dry-run --os linux --gpu none --ram-gb 16 | tee out.txt
+          grep -Fx 'Ollama: bundled (host Ollama is not reachable from a container (it listens on 127.0.0.1 only))' out.txt

@@ -1,0 +1,14 @@
+{
+  "gpu_model": "ollama:llama3.1:8b",
+  "cpu_model": "ollama:qwen2.5:1.5b",
+  "embedding_model": "ollama:nomic-embed-text",
+  "embedding_dim": 768,
+  "min_ram_gb_for_gpu_model": 16,
+  "env_template": [
+    "PLUMBLINE_LLM={llm}",
+    "PLUMBLINE_EMBEDDINGS={embeddings}",
+    "PLUMBLINE_EMBEDDING_DIM={embedding_dim}",
+    "PLUMBLINE_MODEL_BASE_URL={model_base_url}",
+    "POSTGRES_PASSWORD={db_password}"
+  ]
+}
