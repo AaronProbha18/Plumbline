@@ -1,0 +1,6 @@
+extend = "../backend/pyproject.toml"
+
+[lint.isort]
+# Without this, ruff roots `src` at scripts/ and sorts `plumbline` as third-party,
+# which disagrees with how scripts that import the backend package are written.
+known-first-party = ["plumbline", "evals"]

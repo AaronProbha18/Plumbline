@@ -11,7 +11,7 @@ ROOT = Path(__file__).parents[2]
 def test_defaults():
     s = Settings.from_env({})
 
-    assert s.database_url == "postgresql://plumbline:plumbline@localhost:5432/plumbline"
+    assert s.database_url == "postgresql://plumbline:plumbline@127.0.0.1:5432/plumbline"
     assert (s.llm, s.embeddings, s.judge_llm, s.model_base_url) == (None,) * 4
     assert s.abstain_threshold == 0.3
     assert s.eval_summary == ROOT / "evals/reports/latest.summary.json"
