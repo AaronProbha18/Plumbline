@@ -61,7 +61,9 @@ it back to the issue. Never edit code.
    shows every artifact up to `tasks` done, and `openspec validate <name>`
    passes. Each task fits one plan/execute loop; split any that don't.
 
-6. **Hand off** (show each to the user; act on approval):
+6. **Hand off** (show each to the user; act on approval). Run the approved
+   steps as one publishing chain from `rag-pr`'s "Publishing chains"
+   section, in its order: commit, push, PR, then comment, labels, board.
    - Comment on the issue: the change path, the schema, the task count,
      and anything the issue's scope gained or lost during triage.
    - Labels (all defined in `.github/labels.yml`):
