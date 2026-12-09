@@ -16,7 +16,8 @@ function stubApi(documents: ReturnType<typeof doc>[], collections: { id: string;
     const path = new URL(url, 'http://x').pathname
     if (method === 'GET' && path === '/documents') return json(documents)
     if (method === 'GET' && path === '/connectors') return connectors ? json(connectors) : json({}, 500)
-    if (method === 'POST' && path === '/documents' && (init?.body as FormData).get('file') instanceof File && ((init?.body as FormData).get('file') as File).name.endsWith('.txt')) {
+    const uploaded = init?.body instanceof FormData ? init.body.get('file') : null
+    if (path === '/documents' && uploaded instanceof File && uploaded.name.endsWith('.txt')) {
       return json({ detail: "unsupported file type '.txt'; supported: .docx, .pdf" }, 415)
     }
     if (method === 'POST' && path === '/documents') {
