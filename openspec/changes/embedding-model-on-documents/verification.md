@@ -9,14 +9,14 @@ All run in this session, from the `plumbline-187` worktree at the head after com
 | `cd backend && uv run python -m pytest -q -rs` (Postgres up) | 894 passed, 1 skipped (`test_models.py:67`, needs Ollama env) in 227 s; re-run after the `str | None` commit: 894 passed, 1 skipped, ruff check and format clean |
 | `cd frontend && npm run lint` | exit 0 |
 | `cd frontend && npm run build` | tsc + vite built (chunk-size notice only) |
-| `cd frontend && npm test` | 61 files, 502 tests passed |
+| `cd frontend && npm test` | 62 files, 505 tests passed (after the toast commits) |
 | `cd datamodel && uv run pytest -q -rs` | 47 passed, 4 skipped (Postgres tests; `DATAMODEL_TEST_DATABASE_URL` not set) |
 | `tools/validate.py --model models/plumbline` | 1 domains, 11 tables, 0 errors |
 | `tools/ddl.py --model models/plumbline` with `PLUMBLINE_EMBEDDING_DIM=8`, loaded into a fresh db with `vector` | loaded, `ON_ERROR_STOP` clean |
 | `alembic upgrade head` (dim 8) into a second fresh db, then `tools/drift.py <alembic-db> <yaml-db>` (psql routed through `docker exec`, no host `psql`) | `no drift`, exit 0 |
 | Same drift run after `ALTER TABLE documents DROP COLUMN embedding_model` on the YAML db (negative control) | `table documents: column embedding_model only in alembic`, exit 1 |
 | `mkdocs build --strict` | built, exit 0 |
-| `python scripts/check_links.py` | links ok (453 files) |
+| `python scripts/check_links.py` | links ok (454 files) |
 | `uvx pre-commit run --all-files` | all hooks passed (incl. typos), exit 0 |
 | `openspec validate embedding-model-on-documents` | valid |
 | `openspec validate --all` | 26 passed, 0 failed |
@@ -55,9 +55,10 @@ N/A per eval-plan: no retrieval, ranking, prompt or answer change. The pass rule
 - Extra commit `6c55dec` adds `embedding_model` to the datamodel test's expected columns, missed in 1.1.
 - The chat-page "banner" in the spec and tasks is a dismissible toast (fixed top right, styled after the App Shell design artifact). Dismissal is held in `AppShell` per mismatch, so it survives switching chats and shows again for a different mismatch. The spec text still says banner; update it with `/opsx:update` if you want them to agree.
 - Startup fill logs at WARNING (INFO is dropped by the app's default logging).
-- Pending, not passed: `plumbline-drift` in CI; the manual browser check (banner contrast, wrapping, light and dark, 409 on the upload screen), owner is the user, screenshots go in the PR.
+- Pending, not passed: `plumbline-drift` in CI.
+- Manual browser check done by the user: the toast in light and dark mode and the 409 message on the Documents page, screenshots attached to the PR. Not checked: a narrow window width. At a 1080 px-high window the toast covers part of the third starter question's arrow.
 - UNVERIFIED: that Ollama treats `x` and `x:latest` as one model; the docs word it conditionally.
 
 ## Verdict
 
-PASS (local checks). Open before merge: `plumbline-drift` green in CI and the manual browser check.
+PASS (local checks, re-run after the last commit). Open before merge: `plumbline-drift` green in CI.
