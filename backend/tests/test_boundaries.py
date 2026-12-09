@@ -32,7 +32,7 @@ def test_builtin_connectors_use_only_the_public_contract():
         assert internal <= {"plumbline.connectors.contract"}, path.name
 
 
-def test_only_core_settings_reads_the_environment():
+def test_only_core_settings_and_composition_roots_read_the_environment():
     readers = {
         p.relative_to(PKG).as_posix()
         for p in PKG.rglob("*.py")
@@ -40,7 +40,26 @@ def test_only_core_settings_reads_the_environment():
         or "os.getenv" in p.read_text(encoding="utf-8")
     }
 
-    assert readers == {"core/settings.py"}, readers
+    # Named exception: infra/models.py sets LiteLLM's price-map default, one line
+    # (checked below). Composition roots may pass os.environ down as an argument.
+    assert readers <= {"core/settings.py", "infra/models.py"} | COMPOSITION_ROOTS, (
+        readers
+    )
+    assert "core/settings.py" in readers
+
+
+def test_infra_models_touches_the_environment_only_to_set_the_price_map():
+    lines = [
+        line
+        for line in (PKG / "infra" / "models.py")
+        .read_text(encoding="utf-8")
+        .splitlines()
+        if "os.environ" in line or "os.getenv" in line
+    ]
+
+    assert [line.strip() for line in lines] == [
+        'os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")'
+    ]
 
 
 def test_core_imports_no_io_or_other_plumbline_package():

@@ -452,7 +452,10 @@ fails CI.
   (`plumbline.connectors.contract`), the same surface a third-party
   connector gets. If a built-in needs more, the contract is missing
   something.
-- **`core/settings.py` is the only reader of the environment.** It builds
+- **`core/settings.py` reads the environment; nothing else does, with two named
+  exceptions.** The composition roots (`api/app.py`, `evals/runner.py`) pass
+  `os.environ` to `models.validate`, and one line in `infra/models.py` sets
+  LiteLLM's price-map default. It builds
   one frozen `Settings` (`Settings.from_env()`); the API gets it per request
   through `api/deps.get_settings`, `create_app()` builds it once at startup,
   and `evals/runner.py` builds it once and passes it down. The one exception

@@ -1,5 +1,7 @@
 """Chat and embedding models chosen by `provider:model` strings in the environment."""
 
+import os
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -51,8 +53,11 @@ def litellm_model(setting: str, model_id: str, kind: str) -> str:
     return f"{prefix}/{model}"
 
 
-def validate(settings: Settings) -> None:
-    """Startup check of every configured model id: provider in the table, env vars set."""
+def validate(settings: Settings, environ: Mapping[str, str]) -> None:
+    """Startup check of every configured model id: provider in the table, env vars set.
+
+    The caller (a composition root) passes the environment; this module never reads it.
+    """
     for setting, model_id in (
         ("PLUMBLINE_LLM", settings.llm),
         ("PLUMBLINE_EMBEDDINGS", settings.embeddings),
@@ -61,7 +66,7 @@ def validate(settings: Settings) -> None:
         if not model_id:
             continue
         entry, _ = _provider(setting, model_id)
-        missing = [v for v in entry.required_env if not settings.environ.get(v)]
+        missing = [v for v in entry.required_env if not environ.get(v)]
         if missing:
             raise InvalidSettingError(f"{setting}: set {', '.join(missing)}")
 
@@ -95,8 +100,10 @@ class Reply:
 
 
 def _litellm():
-    # Imported on first call, not at module load: LiteLLM reads the price-map variable
-    # that core.settings sets, and importing it must not touch the network.
+    # Imported on first call, not at module load, so importing the app stays offline.
+    # LiteLLM reads this when imported: keep it on its bundled price map, no fetch.
+    # The one environment access in infra (tests/test_boundaries.py allows this line).
+    os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
     import litellm
 
     return litellm

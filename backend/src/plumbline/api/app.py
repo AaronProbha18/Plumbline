@@ -1,4 +1,5 @@
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -68,7 +69,9 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        models.validate(settings)  # an unsupported provider stops startup here
+        models.validate(
+            settings, os.environ
+        )  # an unsupported provider stops startup here
         pool = make_pool(settings)
         pool.open(wait=False)  # the app still starts while Postgres is down
         app.state.pool = pool

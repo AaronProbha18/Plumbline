@@ -293,7 +293,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 2
     try:
-        models.validate(settings)
+        models.validate(settings, os.environ)
     except InvalidSettingError as exc:
         print(f"NO GATE RESULT: {exc}", file=sys.stderr)
         return 2

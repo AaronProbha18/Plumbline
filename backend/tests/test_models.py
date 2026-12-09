@@ -79,14 +79,14 @@ def test_unknown_provider_fails_naming_the_supported_set(monkeypatch):
         InvalidSettingError,
         match="PLUMBLINE_LLM: unknown provider google_genai; supported: ollama",
     ):
-        models.validate(Settings.from_env())
+        models.validate(Settings.from_env(), os.environ)
 
 
 def test_unconfigured_models_are_not_validated(monkeypatch):
     for var in ("PLUMBLINE_LLM", "PLUMBLINE_EMBEDDINGS", "PLUMBLINE_JUDGE_LLM"):
         monkeypatch.delenv(var, raising=False)
 
-    models.validate(Settings.from_env())
+    models.validate(Settings.from_env(), os.environ)
 
 
 def test_missing_required_env_vars_are_named(monkeypatch):
@@ -97,7 +97,7 @@ def test_missing_required_env_vars_are_named(monkeypatch):
     monkeypatch.delenv("KEY_B", raising=False)
 
     with pytest.raises(InvalidSettingError, match="PLUMBLINE_LLM: set KEY_B"):
-        models.validate(Settings.from_env())
+        models.validate(Settings.from_env(), os.environ)
 
 
 def test_app_startup_rejects_an_unknown_provider(monkeypatch):
@@ -305,7 +305,9 @@ def deny(*a, **k):
 socket.socket.connect = deny
 socket.create_connection = deny
 import plumbline.api.app, plumbline.evals.runner
-import litellm  # even imported after core.settings, it stays offline
+from plumbline.infra import models
+
+models._litellm()  # the lazy import the adapter does on its first call
 print(os.environ["LITELLM_LOCAL_MODEL_COST_MAP"])
 """
     )
