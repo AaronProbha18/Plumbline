@@ -11,7 +11,7 @@ page at a time: the chat, a Documents page, a Connectors page and an Unanswered 
 
 ```mermaid
 flowchart LR
-  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}; GET /quality; GET /models/chat/status; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck; POST /unanswered/recheck-all; GET /starter-questions; GET /jobs/{job_id}| API[FastAPI create_app in api/app.py]
+  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}; GET /quality; GET /models/chat/status; GET /models/embeddings/status; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck; POST /unanswered/recheck-all; GET /starter-questions; GET /jobs/{job_id}| API[FastAPI create_app in api/app.py]
   API --> DOCS[features/documents: service -> repo] --> DB
   DOCS --> ING[ingest.pipeline.ingest]
   API --> G[answering.graph.build_graph]
@@ -70,12 +70,21 @@ goes:
    existing document (**200**, `created: false`), with no other work.
 3. Pick the connector by file extension. If none matches:
    `UnsupportedFileType` → **415**, listing supported types.
+   **Embedding model check.** `ingest` takes the configured `PLUMBLINE_EMBEDDINGS` id
+   (`embedding_model`; empty means none is configured, so nothing is checked and the
+   document records NULL). Before parsing or embedding, if any recorded
+   `documents.embedding_model` differs from it, `EmbeddingModelMismatch` → **409**, body
+   `{"detail", "code": "embedding_model_mismatch"}` (see "Error codes" below). The rule:
+   `SELECT DISTINCT embedding_model ... WHERE embedding_model IS NOT NULL`, compared as
+   exact strings (`nomic-embed-text` and `nomic-embed-text:latest` differ); NULL rows are
+   unknown and left out; an empty library is never a mismatch. A byte-identical re-upload
+   returns the existing document before this check, since it writes nothing.
 4. `connector.parse` → sections with locators. If the file is unreadable:
    `ParseError` → **422**.
 5. `ingest.chunking.chunk` splits each section on its own, so every chunk keeps
    its section's locator.
 6. **Embed before writing anything**, so a provider failure stores nothing.
-7. Insert the document and all chunks in **one transaction** → **201**.
+7. Insert the document, with its `embedding_model`, and all chunks in **one transaction** → **201**.
 8. A new document (`created: true`) queues the `starter_questions` job
    (`JobRunner.submit`, below) right after the commit and does not wait for it.
    A duplicate upload queues nothing. If the submit itself fails, it is logged and
@@ -96,6 +105,23 @@ in `PLUMBLINE_SAMPLES_DIR` (`/app/samples` in the image), in name order, so
 the steps above apply to each file. Unreadable or unsupported files go into
 `failed`; the rest go into `indexed`. A missing directory returns **404**. After
 the last file, one `starter_questions` job is queued if any file created a document.
+
+### Embedding model status: `GET /models/embeddings/status`
+
+`api/deps.get_embedding_status` calls `features/documents/service.embedding_status` with the
+configured model. It reads the database only and calls no model:
+`{status: "ok" | "mismatch", configured, indexed, unrecorded}`. `indexed` is the sorted distinct
+recorded models and `unrecorded` the count of NULL rows; `status` uses the same rule as
+`ingest` (`ingest.pipeline.is_mismatch`). With no model configured `configured` is `null` and
+`status` is `ok`. `/health` stays a liveness check. The chat page shows a banner on `mismatch`;
+see [Troubleshooting](../run/troubleshooting.md#embedding-model-mismatch).
+
+### Error codes
+
+Some errors carry a stable `code` next to `detail`: branch on it, not on `detail`. A
+`PlumblineError` subclass may set `code` (a value of `core/vocab.ErrorCode`, today only
+`embedding_model_mismatch`); `api/errors.py` adds it to the body only when present, so every
+other error body is exactly `{"detail"}`.
 
 ### Delete: `DELETE /documents/{document_id}`
 
@@ -318,6 +344,14 @@ A conversation is a title plus the `answers` rows that point at it, in
    fully processed library adds no `jobs` row. If recovery failed (Postgres is down) the check is
    skipped. A failure of the check or the submit (a pool timeout included) is logged with its
    stack trace and the app starts anyway; startup never waits for the job itself.
+   **Also at startup**, right after `recover_interrupted()` succeeds and only when
+   `PLUMBLINE_EMBEDDINGS` is set, the lifespan runs one idempotent
+   `UPDATE documents SET embedding_model = <configured> WHERE embedding_model IS NULL`
+   (`features/documents/service.fill_unrecorded_models`, same `STARTUP_DB_WAIT`) and logs the
+   count at WARNING when it is above 0. Documents indexed before the model was recorded are
+   taken to be in the configured model. If the database is down or the connection times out,
+   it is logged and skipped: the rows stay NULL, are counted as `unrecorded`, and the next
+   start fills them.
 2. **The sweep.** It picks the newest document that is not processed (no row in
    `starter_question_runs`, or a row whose `processed_at` is NULL), processes it, and
    asks again, so a document uploaded while it runs is picked up before it finishes. It
@@ -483,7 +517,7 @@ fails CI.
 | --- | --- | --- |
 | `DATABASE_URL` | local compose database | a wrong URL fails at the first connection; the app still starts, and a request waits up to 5 s for a connection, then returns 500 |
 | `PLUMBLINE_DB_POOL_MIN`, `PLUMBLINE_DB_POOL_MAX` | `1`, `5` | not an integer, below 1, or min above max: `PLUMBLINE_DB_POOL_MIN must not exceed PLUMBLINE_DB_POOL_MAX` (or the matching message), at startup. The pool is per process: N workers use up to N x `PLUMBLINE_DB_POOL_MAX` connections |
-| `PLUMBLINE_LLM`, `PLUMBLINE_EMBEDDINGS` | unset | API: starts, `/health` shows `chat_model: null`; first use of the model raises `PLUMBLINE_<X> is not set`. Eval runner: required at start (exit 2) |
+| `PLUMBLINE_LLM`, `PLUMBLINE_EMBEDDINGS` | unset | API: starts, `/health` shows `chat_model: null`; first use of the model raises `PLUMBLINE_<X> is not set`. With no `PLUMBLINE_EMBEDDINGS` the startup fill and the mismatch check are skipped. Eval runner: required at start (exit 2) |
 | `PLUMBLINE_JUDGE_LLM` | unset | same: required by the eval runner, raised on first use elsewhere |
 | `PLUMBLINE_MODEL_BASE_URL` | unset | none at startup; a bad endpoint fails when a model is used |
 | `PLUMBLINE_ABSTAIN_THRESHOLD` | `0.3` | not a number: `PLUMBLINE_ABSTAIN_THRESHOLD must be a number`, at startup (API) or runner start |
@@ -494,7 +528,7 @@ fails CI.
 
 | Table | Holds | Notes |
 | --- | --- | --- |
-| `documents` | one row per unique file | `content_hash` (SHA-256) is unique: the idempotency key. `public_id` is `doc_<ULID>`, the only id clients ever see. |
+| `documents` | one row per unique file | `content_hash` (SHA-256) is unique: the idempotency key. `public_id` is `doc_<ULID>`, the only id clients ever see. `embedding_model` (nullable text) is the `PLUMBLINE_EMBEDDINGS` id that made the chunk vectors; NULL means unknown, and the app fills it at startup. |
 | `chunks` | text + locator + `embedding vector(N)` | `ON DELETE CASCADE` from `documents`; unique `(document_id, ordinal)` |
 | `answers` | one row per answer or abstention `/chat` returned | `public_id` is `ans_<ULID>`. Holds the question, answer text, `abstained`, model ids and abstain threshold, and `citations` as JSONB (`document_id`, `title`, `filename`, `locator`) **copied** so a later document delete doesn't lose it. `scope` is JSONB `[{id, name}]` copied at answer time, null for All documents. `conversation_id` points at `conversations` with `ON DELETE SET NULL` (null for answers recorded before conversations existed, or after their chat was deleted). |
 | `conversations` | one row per saved chat | `scope` is the chat's current scope, same shape as `answers.scope`. `public_id` is `conv_<ULID>`. `title` is 1 to 200 characters (`CHECK`); `updated_at` is set when an answer is added or the chat is renamed. Created with the first answer, so there are no empty ones. |
@@ -520,7 +554,7 @@ The exported candidates file holds the same text.
 - Internal integer ids never leave the backend.
 - `N` comes from `PLUMBLINE_EMBEDDING_DIM` **when the migration runs**,
   and is then fixed. Changing the embedding model means a new migration and
-  re-ingesting every document ([ADR 0002](../adr/0002-postgres-pgvector-default-store.md)).
+  re-ingesting every document, which the app now warns about when `documents.embedding_model` differs from the setting ([ADR 0002](../adr/0002-postgres-pgvector-default-store.md)).
 - Schema changes are **new** Alembic revisions with hand-written SQL in
   `backend/migrations/versions/`. Never edit a revision that has been
   applied anywhere.

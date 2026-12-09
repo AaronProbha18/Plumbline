@@ -30,13 +30,14 @@ src/
           collapsed.ts sidebar collapse, kept in localStorage
           chatTarget.ts   what the chat pane shows: syncTarget, newChat, adopt
           Sidebar.tsx  navigation: New chat, the Chats section, Documents, Unanswered (count), Connectors and quality, the Model card, docs link
-          health.ts    the chat model id from `/health` and `useModelStatus` (`GET /models/chat/status`: on load, every 60 s, `recheck` with `refresh=true`)
+          health.ts    the chat model id from `/health` and `useModelStatus` (`GET /models/chat/status`: on load, every 60 s, `recheck` with `refresh=true`) and `useEmbeddingStatus` (`GET /models/embeddings/status`: on load and when the document count changes; null on failure, so no banner)
           SidebarDrawer.tsx  menu button + the sidebar as a drawer below md
           AppShell.tsx layout and page switch
   chat/   sse.ts       SSE parser
           adapter.ts   assistant-ui adapter for POST /chat (createChatAdapter)
           restore.ts   saved turns -> initial thread messages
           ChatHeader.tsx  conversation title and "Searching all N documents"
+          EmbeddingMismatchBanner.tsx  the banner above the chat when `GET /models/embeddings/status` says `mismatch`; chat stays usable
           ScopedChat.tsx  header plus chat; owns the chat's scope, remounted per chat
           ScopeMenu.tsx   header menu: All documents / Selected collections with counts
           ScopeChip.tsx   composer chip naming the scope; nothing for All documents
@@ -228,7 +229,9 @@ const backend = process.env.VITE_BACKEND ?? 'http://localhost:8000'
 
 **3.2 Map every status to a user-facing outcome.** Show the backend's
 message only where it is meant for users (415 lists the supported types).
-Never show 5xx details:
+A 409 whose body has `code: embedding_model_mismatch` (an upload refused because the documents were
+indexed with another embedding model) shows the backend's `detail`, which names both models and the two
+fixes. Match on `code`, never on the message text. Never show 5xx details:
 
 ```ts
 // ✅ upload/api.ts

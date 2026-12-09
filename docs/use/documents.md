@@ -16,6 +16,9 @@ file. Plumbline shows one of these messages under the box:
 - "is already indexed": you added that file before. Nothing changes.
 - A message that the file can't be added or read: it isn't a PDF or Word
   file, or Plumbline couldn't read it.
+- A message that your documents were indexed with a different embedding
+  model: Plumbline refuses new uploads until you fix it. See
+  [Embedding model mismatch](../run/troubleshooting.md#embedding-model-mismatch).
 
 Add one file at a time. If a collection is open on the page when you
 upload, the document joins that collection.

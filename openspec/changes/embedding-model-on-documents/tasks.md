@@ -18,4 +18,4 @@
 
 ## 5. Docs and verify
 
-- [ ] 5.1 Configuration page (changing the embedding model), troubleshooting (banner, 409, two fixes, exact-id note, link to #200 for re-embedding), architecture overview, and wherever error bodies are documented (the API docs page, and the OpenAPI error schema if it describes the body): one sentence, "some errors carry a stable `code`; branch on it, not on `detail`". `mkdocs build --strict`, `check_links.py`, typos; full backend and frontend suites, ruff, pre-commit; `verification.md`.
+- [x] 5.1 Configuration page (changing the embedding model), troubleshooting (banner, 409, two fixes, exact-id note, link to #200 for re-embedding), architecture overview, and wherever error bodies are documented (the API docs page, and the OpenAPI error schema if it describes the body): one sentence, "some errors carry a stable `code`; branch on it, not on `detail`". `mkdocs build --strict`, `check_links.py`, typos; full backend and frontend suites, ruff, pre-commit; `verification.md`.
