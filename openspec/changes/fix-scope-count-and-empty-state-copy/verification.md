@@ -23,7 +23,6 @@ Test evidence run by the implementing agent (reported, not re-run by me):
 - 2.1: the chat welcome always shows the citation sentence; the upload hint and the `hasDocuments` prop on `Thread` were removed. With zero documents and a clean load, FirstRun replaces the chat. When the document list fails to load, the count is unknown and the welcome reads like "has documents"; `AppShell.test.tsx` asserts it.
 - 3.1, 3.2: an empty collection and a no-result search show separate messages; "Clear search" empties the search.
 - 4.1: open = 0 with dismissed > 0 shows "No open questions · N dismissed"; the link and the "Dismissed N" tab read the same `counts.dismissed` (asserted).
-- 2.1: the "no documents" upload hint is reachable only when the document list fails to load (`AppShell.tsx:68`, `:84-98`; a clean load with zero documents shows FirstRun). Covered by a test in `AppShell.test.tsx`.
 - FirstRun (`chat/FirstRun.tsx`) now says "passage" to match the welcome text; decided with the owner, added to #207 and listed under "Also changed" in the PR.
 - 5.1: an unsupported upload shows the file name and the connector extensions sorted alphabetically (".docx and .pdf"), with the "PDF and Word (.docx)" fallback; the backend detail is not shown. Tests feed unsorted input.
 - Test rework: no old assertion was dropped without a replacement.
