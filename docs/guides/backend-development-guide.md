@@ -361,6 +361,31 @@ means a new migration and re-ingestion (ADR 0002).
 same PR. The `plumbline-drift` CI job applies Alembic head and the generated
 YAML schema to two databases and fails when they differ (ADR 0004).
 
+**7.6 Vector search has no index until about 50k chunks.**
+`PgVectorRetriever` (`infra/pgvector.py`) scans every chunk exactly. In the
+data-model spike (Postgres 16, pgvector 0.6, 2-core machine, synthetic
+768-dim chunks; indicative, not re-run), a query took about 50 ms at 20k
+chunks (98 MB) and about 370 ms at 100k chunks (488 MB). That is small next
+to answer generation. Revisit the threshold with real numbers. Before adding
+an index:
+
+1. **Drop the tiebreak.** An HNSW index can't serve
+   `ORDER BY c.embedding <=> %s::vector, c.id`. Verified with `EXPLAIN` on
+   pgvector 0.6 in the data-model spike: with the tiebreak, the plan is a
+   parallel sequential scan plus a sort; with `ORDER BY` distance alone, it
+   is `Index Scan using chunks_embedding_hnsw`. Re-check on the shipped
+   version when adding the index.
+2. **Approximate results change answers.** An index is an answer-quality
+   change: it needs the `answer-quality-change` label and an eval.
+3. **Scoped queries lose recall.** A collection scope filters after the
+   index search, so it can return fewer than `top_k` chunks. pgvector 0.8's
+   iterative index scans address this. `pgvector/pgvector:pg18` ships
+   pgvector 0.8.7 (Postgres 18.7), checked in December 2026.
+4. **The build costs time and memory.** At 100k chunks the HNSW build took
+   about 58 s and 391 MB in the spike.
+5. **`halfvec` halves vector storage, roughly.** It is also an
+   answer-quality change.
+
 ## 8. Testing
 
 **8.1 Fakes, not mocks.** Small hand-written stand-ins that behave like
