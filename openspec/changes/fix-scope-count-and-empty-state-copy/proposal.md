@@ -7,7 +7,7 @@ Five UI messages are wrong or misleading: the scope menu total leaves out unsort
 ## What changes
 
 - `ScopeMenu` takes a `totalDocuments` prop fed from the same `documentCount` as the chat header; the sum over collections and its comment are deleted. A collection's own count is unchanged.
-- The chat welcome text reads "Answers cite the passage they came from, or say the answer isn't in your documents." when at least one document exists, and keeps the upload hint when none exist.
+- The chat welcome text reads "Answers cite the passage they came from, or say the answer isn't in your documents." always. The upload hint is dropped: with no documents the FirstRun screen replaces the chat, so the hint was only reachable when the document list failed to load, where it would be wrong. `Thread` takes no `hasDocuments` prop.
 - Documents shows "No documents in <collection> yet. Add them from All documents with the collection button." for an empty collection with no search, and a separate "No documents match." with a "Clear search" action for a search with no results.
 - Unanswered shows "No open questions · N dismissed" with a link to the Dismissed tab when open = 0 and dismissed > 0.
 - A failed unsupported upload shows "<file name> wasn't added. Plumbline reads <types> files." inline. The types come from the extensions in the existing `GET /connectors` list (`useConnectors`); until it loads, the fallback is "PDF and Word (.docx)". The backend detail is not shown. No toast (#212 moves it later).

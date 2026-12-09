@@ -4,7 +4,7 @@
 
 ## 2. Welcome text
 
-- [x] 2.1 Pass `hasDocuments` from `ChatPane` into `Thread`'s welcome; show the citation sentence with documents and the upload hint without; tests for both
+- [x] 2.1 The chat welcome always shows the citation sentence (the empty library is covered by the FirstRun screen); no upload hint, no `hasDocuments` prop on `Thread`; test
 
 ## 3. Documents empty states
 

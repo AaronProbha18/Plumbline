@@ -44,7 +44,7 @@ export function ChatPane({ hasDocuments = false, conversationId, turns, scope = 
   return (
     <AssistantRuntimeProvider runtime={runtime} config={config}>
       <ScopeContext.Provider value={scope}>
-        <Thread hasDocuments={hasDocuments} />
+        <Thread />
       </ScopeContext.Provider>
     </AssistantRuntimeProvider>
   )

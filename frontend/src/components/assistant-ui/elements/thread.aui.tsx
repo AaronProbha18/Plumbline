@@ -40,7 +40,7 @@ import { FeedbackControls } from "@/feedback/FeedbackControls";
 
 const isNewChatView = (s: AssistantState) => s.thread.messages.length === 0;
 
-export const Thread: FC<{ hasDocuments?: boolean }> = ({ hasDocuments = false }) => {
+export const Thread: FC = () => {
   const isEmpty = useAuiState(isNewChatView);
 
   return (
@@ -66,7 +66,7 @@ export const Thread: FC<{ hasDocuments?: boolean }> = ({ hasDocuments = false })
           )}
         >
           <AuiIf condition={isNewChatView}>
-            <ThreadWelcome hasDocuments={hasDocuments} />
+            <ThreadWelcome />
           </AuiIf>
 
           <div
@@ -116,16 +116,14 @@ const ThreadScrollToBottom: FC = () => {
   );
 };
 
-const ThreadWelcome: FC<{ hasDocuments: boolean }> = ({ hasDocuments }) => {
+const ThreadWelcome: FC = () => {
   return (
     <div className="aui-thread-welcome-root mb-6 flex flex-col px-2">
       <p className="aui-thread-welcome-message-inner fade-in slide-in-from-bottom-1 animate-in fill-mode-both text-2xl font-medium tracking-tight duration-200">
         Ask about your documents
       </p>
       <p className="text-muted-foreground mt-1 text-sm">
-        {hasDocuments
-          ? "Answers cite the passage they came from, or say the answer isn't in your documents."
-          : "Upload a PDF or Word file above, then ask a question. Answers cite their sources."}
+        Answers cite the passage they came from, or say the answer isn&apos;t in your documents.
       </p>
     </div>
   );

@@ -134,12 +134,7 @@ describe('AppShell', () => {
       const html = render('chat', { ...empty, message: "Couldn't load documents. Try again." })
       expect(html).not.toContain(HEADLINE)
       expect(html).toContain(THREAD)
-    })
-
-    it('keeps the upload hint in the chat welcome when the list failed to load, since no count is known', () => {
-      const html = render('chat', { ...empty, message: "Couldn't load documents. Try again." })
-      expect(html).toContain('Upload a PDF or Word file above')
-      expect(html).not.toContain('Answers cite the passage')
+      expect(html).toContain('Answers cite the passage they came from') // unknown count reads like "has documents"
     })
 
     it('does not show first-run on the Documents page', () => {
