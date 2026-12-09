@@ -13,7 +13,7 @@ columns:
   - {name: embedding_model, type: text, description: "Embedding model used for retrieval."}
   - {name: abstain_threshold, type: double precision, description: "Retrieval score threshold below which Plumbline abstains."}
   - {name: conversation_id, type: bigint, nullable: true, references: conversations.id, on_delete: set null, description: "The conversation this answer belongs to. Null for answers recorded before conversations, or after their conversation was deleted."}
-  - {name: scope, type: jsonb, nullable: true, description: "Collections the question was asked within, as a list of {id, name} copied at answer time. Null means All documents. A snapshot, not a reference: later renames or deletions of a collection do not change it."}
+  - {name: scope, type: jsonb, nullable: true, description: "Collections the question was asked within, as a list of {id, name} copied at answer time. Null means All documents. A snapshot: later renames or deletions of a collection don't change it."}
 indexes:
   - {columns: [conversation_id]}
 open_questions:
