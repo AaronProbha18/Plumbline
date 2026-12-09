@@ -20,9 +20,10 @@ def _imports(path: Path) -> set[str]:
 
 
 def test_graph_knows_nothing_about_http_or_db():
-    imports = _imports(PKG / "graph.py")
+    imports = _imports(PKG / "answering" / "graph.py")
 
     assert not {m for m in imports if m.split(".")[0] in {"psycopg", "fastapi"}}
+    assert not {m for m in imports if _in(m, "plumbline.infra")}
 
 
 def test_builtin_connectors_use_only_the_public_contract():
@@ -165,14 +166,7 @@ FEATURE_PACKAGES = [
 # A service may import its own repo, other features' services, answering, ingest and
 # core (ADR 0005). Until a dependency is behind a service, each entry below names the
 # issue that removes it. The check fails on a stale entry or a missing "#N".
-LEGACY_SERVICE_IMPORTS = {
-    "features/documents/service.py": {
-        ("plumbline.ingestion", "#99"),
-        ("plumbline.connectors", "#99"),
-    },
-    "features/chat/service.py": {("plumbline.graph", "#99")},
-    "features/unanswered/service.py": {("plumbline.graph", "#99")},
-}
+LEGACY_SERVICE_IMPORTS = {}
 
 
 def _feature_file(feature: str, name: str) -> Path:

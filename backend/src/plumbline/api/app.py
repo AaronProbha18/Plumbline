@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from plumbline.answering.retrieval import DEFAULT_TOP_K
 from plumbline.api.deps import get_embeddings, get_llm, make_retriever
 from plumbline.api.errors import register
 from plumbline.core.settings import Settings
@@ -23,7 +24,6 @@ from plumbline.features.unanswered import routes as unanswered
 from plumbline.features.unanswered import service as unanswered_service
 from plumbline.infra.db import make_pool
 from plumbline.infra.jobs import STARTUP_DB_WAIT, Handler, InProcessJobRunner
-from plumbline.retrieval import DEFAULT_TOP_K
 
 log = logging.getLogger(__name__)
 

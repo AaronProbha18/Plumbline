@@ -1,12 +1,13 @@
 import json
 
 import pytest
+from fake_retriever import FakeRetriever
 from fastapi.testclient import TestClient
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
 from plumbline.api.app import app
 from plumbline.api.deps import get_llm, get_recorder, get_retriever, get_scoper
-from plumbline.retrieval import RetrievedChunk
+from plumbline.core.retrieval import RetrievedChunk, Scope
 
 ANSWER = "Refunds take 14 days [c1]. Footwear gets 30 days [c2]."
 
@@ -70,7 +71,7 @@ def chat(monkeypatch, recorder):
     ):
         llm = llm or RecordingLLM()
         app.dependency_overrides[get_retriever] = lambda: (
-            retriever or (lambda q, k: chunks[:k])
+            retriever or FakeRetriever(chunks)
         )
         app.dependency_overrides[get_scoper] = lambda: scoper or (lambda ids: None)
         app.dependency_overrides[get_llm] = lambda: llm
@@ -162,7 +163,7 @@ def test_provider_error_sends_error_event(chat):
     [[], [{"role": "assistant", "content": "hi"}], [{"role": "user", "content": " "}]],
 )
 def test_invalid_request_422(messages, recorder):
-    app.dependency_overrides[get_retriever] = lambda: lambda q, k: []
+    app.dependency_overrides[get_retriever] = FakeRetriever
     app.dependency_overrides[get_scoper] = lambda: lambda ids: None
     app.dependency_overrides[get_llm] = RecordingLLM
     app.dependency_overrides[get_recorder] = lambda: recorder
@@ -228,7 +229,7 @@ def test_follow_up_joins_the_conversation(chat, recorder):
 
 def test_unknown_conversation_is_404_before_answering(recorder):
     llm = RecordingLLM()
-    app.dependency_overrides[get_retriever] = lambda: lambda q, k: [_chunk(1, 0.9)]
+    app.dependency_overrides[get_retriever] = lambda: FakeRetriever([_chunk(1, 0.9)])
     app.dependency_overrides[get_scoper] = lambda: lambda ids: None
     app.dependency_overrides[get_llm] = lambda: llm
     app.dependency_overrides[get_recorder] = lambda: recorder
@@ -273,11 +274,7 @@ def _scoper(known: dict[str, tuple[int, str]], has_documents=True):
 
 
 def test_scope_collection_ids_reach_the_retriever(chat):
-    seen = []
-
-    def retriever(q, k, ids):
-        seen.append(ids)
-        return [_chunk(1, 0.9), _chunk(2, 0.8)]
+    retriever = FakeRetriever([_chunk(1, 0.9), _chunk(2, 0.8)])
 
     events, _ = chat(
         [],
@@ -286,14 +283,19 @@ def test_scope_collection_ids_reach_the_retriever(chat):
         retriever=retriever,
     )
 
-    assert seen == [[7]]  # unknown id dropped
+    assert [scope for _, scope, _ in retriever.calls] == [
+        Scope((7,))
+    ]  # unknown id dropped
     assert events[-1][0] == "done" and "citations" in [n for n, _ in events]
 
 
-def test_no_scope_keeps_the_two_argument_retriever(chat):
-    events, _ = chat([_chunk(1, 0.9), _chunk(2, 0.8)], scope=[])
+def test_no_scope_searches_all_documents(chat):
+    retriever = FakeRetriever([_chunk(1, 0.9), _chunk(2, 0.8)])
+
+    events, _ = chat([], scope=[], retriever=retriever)
 
     assert events[-1][0] == "done"
+    assert [scope for _, scope, _ in retriever.calls] == [Scope()]
 
 
 @pytest.mark.parametrize("known", [{}, {"col_HR": (7, "HR Policies")}])
@@ -318,7 +320,7 @@ def test_scoped_refusal_names_the_scope_and_is_recorded_with_it(chat, recorder):
         [],
         scope=["col_IT", "col_HR"],
         scoper=_scoper(known),
-        retriever=lambda q, k, ids: [_chunk(1, 0.1)],
+        retriever=FakeRetriever([_chunk(1, 0.1)]),
     )
 
     assert events[0] == (

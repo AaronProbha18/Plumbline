@@ -24,14 +24,16 @@ from alembic.config import Config
 from psycopg import sql
 
 from plumbline import models
+from plumbline.answering.graph import DEFAULT_THRESHOLD, build_graph
+from plumbline.answering.retrieval import DEFAULT_TOP_K
 from plumbline.connectors.registry import load_connectors
+from plumbline.core.retrieval import Scope
 from plumbline.core.settings import InvalidSettingError, Settings
 from plumbline.evals.golden import load_golden, load_labelled
 from plumbline.evals.judge import JudgeNotValidated, validate_judge
 from plumbline.evals.scoring import aggregate, gate, score_question
-from plumbline.graph import DEFAULT_THRESHOLD, build_graph
-from plumbline.ingestion import ingest
-from plumbline.retrieval import DEFAULT_TOP_K, retrieve
+from plumbline.infra.pgvector import PgVectorRetriever
+from plumbline.ingest.pipeline import ingest
 
 BACKEND = Path(__file__).parents[3]
 EVALS_DIR = BACKEND.parent / "evals"
@@ -103,13 +105,11 @@ def _eval_connector(
             doc_stems[result.document_id] = f.stem
             if progress:
                 progress.advance(step)
-        graph = build_graph(
-            lambda q, k: retrieve(conn, embeddings, q, k), llm, threshold, top_k
-        )
+        graph = build_graph(PgVectorRetriever(conn, embeddings), llm, threshold, top_k)
         step = progress and progress.add_task(f"{name}: questions", total=len(items))
         for item in items:
             start = time.perf_counter()
-            result = graph.invoke({"question": item.question})
+            result = graph.invoke({"question": item.question, "scope": Scope()})
             latencies.append((time.perf_counter() - start) * 1000)
             score = score_question(item, result, judge, doc_stems)
             scores.append(score)

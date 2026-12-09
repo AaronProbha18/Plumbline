@@ -65,7 +65,7 @@ source retrieved. The second eval run is also new.
 
 ## Impact
 
-`backend/src/plumbline/graph.py`, `models.py`, `evals/scoring.py`
+`backend/src/plumbline/answering/graph.py`, `models.py`, `evals/scoring.py`
 (and the runner output), backend tests, `docs/architecture/overview.md`
 (the generate step), `evals/baselines/answer-generation-format/`. A retry
 adds one LLM call, only when a reply fails the format check.

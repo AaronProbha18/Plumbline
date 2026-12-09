@@ -1,8 +1,10 @@
 """Chat turn rules with a fake graph, recorder and scoper: no Postgres."""
 
 import pytest
+from fake_retriever import FakeRetriever
 
 from plumbline.core.errors import NotFound
+from plumbline.core.retrieval import Scope
 from plumbline.features.chat import service
 from plumbline.features.chat.schemas import ChatRequest, Message
 
@@ -78,7 +80,7 @@ def graph(monkeypatch):
 def _run(recorder=None, scoper=None, request=None, search=None):
     return service.answer(
         request or _request(),
-        search=search or (lambda q, k, pks=None: []),
+        search=search or FakeRetriever(),
         llm="llm",
         recorder=recorder or FakeRecorder(),
         scoper=scoper or Scoper(),
@@ -162,7 +164,7 @@ def test_conversation_deleted_mid_request_is_an_error_event(graph):
 
     events = _run(recorder=recorder, request=_request(conversation_id="conv_1"))
 
-    assert fake.invoked == [{"question": "What now?"}]
+    assert fake.invoked == [{"question": "What now?", "scope": Scope()}]
     assert events == [("error", {"message": "answer generation failed"})]
 
 
@@ -185,27 +187,22 @@ def test_citations_lose_filename_and_text_splits_into_deltas(graph):
     ]
 
 
-def test_scoped_search_passes_the_pks_to_the_retriever(graph):
+def test_scoped_search_passes_the_pks_in_the_graph_scope(graph):
     fake = graph()
-    seen = []
+    retriever = FakeRetriever()
     scope = {"has_documents": True, "pks": [4, 5], "scope": [{"id": "c", "name": "A"}]}
 
-    _run(
-        scoper=Scoper(scope),
-        search=lambda q, k, pks=None: seen.append((q, k, pks)) or [],
-        request=_request(scope=["c"]),
-    )
-    fake.built[0][0]("q", 3)
+    _run(scoper=Scoper(scope), search=retriever, request=_request(scope=["c"]))
 
-    assert seen == [("q", 3, [4, 5])]
+    assert fake.built[0] == (retriever, "llm", 0.3)
+    assert fake.invoked[0]["scope"] == Scope((4, 5))
 
 
-def test_unscoped_search_is_the_retriever_itself(graph):
+def test_unscoped_search_passes_the_all_documents_scope(graph):
     fake = graph()
-
-    def retriever(q, k):
-        return []
+    retriever = FakeRetriever()
 
     _run(search=retriever)
 
     assert fake.built[0] == (retriever, "llm", 0.3)
+    assert fake.invoked[0]["scope"] == Scope()

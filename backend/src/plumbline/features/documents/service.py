@@ -8,11 +8,11 @@ from typing import Any
 import psycopg
 
 import plumbline.features.collections.service as collections_service
-from plumbline.connectors import ParseError
 from plumbline.core.errors import NotFound, safe_parse_message
 from plumbline.core.protocols import JobRunner
 from plumbline.features.documents import repo
-from plumbline.ingestion import UnsupportedFileType, ingest
+from plumbline.ingest import ParseError
+from plumbline.ingest.pipeline import UnsupportedFileType, ingest
 
 log = logging.getLogger(__name__)
 

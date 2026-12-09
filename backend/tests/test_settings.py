@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from plumbline import graph
+from plumbline.answering import graph
 from plumbline.core.settings import InvalidSettingError, Settings
 
 ROOT = Path(__file__).parents[2]

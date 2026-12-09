@@ -33,10 +33,11 @@ backend/                   Python package `plumbline` (uv project)
     features/<name>/routes.py  one APIRouter per feature (ADR 0005)
     connectors/            contract.py (v1), registry.py (entry points),
                            builtin/ (pdf, docx), testing/ (conformance kit)
-    ingestion.py           hash -> dedupe -> parse -> chunk -> embed -> atomic insert
-    chunking.py            section-preserving splitter
-    retrieval.py           cosine top-k over chunks
-    graph.py               LangGraph answer graph: retrieve -> generate | abstain
+    ingest/                pipeline.py (hash -> dedupe -> parse -> chunk -> embed -> atomic insert),
+                           chunking.py (section-preserving splitter); re-exports ParseError
+    answering/             graph.py (LangGraph: retrieve -> generate | abstain), prompts.py,
+                           retrieval.py (DEFAULT_TOP_K); the graph takes a `Retriever` (core/protocols.py)
+    infra/pgvector.py      PgVectorRetriever: cosine top-k over chunks, scope applied in SQL
     models.py              chat / embedding / judge models from env
     db.py                  DATABASE_URL with the local default
     evals/                 golden + label loaders, judge, scoring, runner (plumbline-eval)

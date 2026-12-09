@@ -3,10 +3,13 @@ import time
 
 import psycopg
 import pytest
+from fake_retriever import FakeRetriever
 from fastapi.testclient import TestClient
 
-from plumbline.api.app import app
+from plumbline.api.app import _recheck_all_handler, app
 from plumbline.api.deps import get_conn, get_job_runner, get_llm, get_retriever
+from plumbline.core.retrieval import Scope
+from plumbline.core.settings import Settings
 from plumbline.features.feedback.schemas import FeedbackRequest
 from plumbline.features.feedback.service import record_answer, save_feedback
 from plumbline.features.unanswered import service
@@ -394,3 +397,59 @@ def test_recheck_all_job_rechecks_each_row_and_survives_a_failing_one(
     assert job["state"] == "succeeded"
     assert job["result"] == {"resolved": 1, "still": 1, "failed": [gone]}
     assert (job["done"], job["total"]) == (3, 3)
+
+
+def test_recheck_route_builds_its_retriever_through_make_retriever(
+    client, db, database_url, monkeypatch
+):
+    """The route must not bypass `make_retriever`, and must pass the request's connection."""
+    request_conns, made, fake = [], [], FakeRetriever()
+
+    def conn():
+        with psycopg.connect(database_url, autocommit=True) as c:
+            request_conns.append(c)
+            yield c
+
+    def spy(conn, embeddings):
+        made.append(conn)
+        return fake
+
+    app.dependency_overrides[get_conn] = conn
+    monkeypatch.setattr("plumbline.api.deps.make_retriever", spy)
+    _add(db, "Refused?", abstained=True)
+
+    r = client.post(f"/unanswered/{_uid(db, 'refused?')}/recheck")
+
+    assert r.status_code == 200
+    assert len(made) == 1 and made[0] is request_conns[0]
+    assert [(q, scope) for q, scope, _ in fake.calls] == [("Refused?", Scope())]
+
+
+def test_recheck_all_handler_builds_its_retriever_through_make_retriever(
+    runner_client, db, job_runner, job_handlers, monkeypatch
+):
+    """The job must not bypass `make_retriever`, must use its own connection, and searches all documents."""
+    job_conns, made, fake = [], [], FakeRetriever()
+    inner = _recheck_all_handler(Settings.from_env())
+
+    def handler(conn, payload, progress):
+        job_conns.append(conn)
+        return inner(conn, payload, progress)
+
+    def spy(conn, embeddings):
+        made.append(conn)
+        return fake
+
+    monkeypatch.setattr("plumbline.api.app.make_retriever", spy)
+    job_handlers["recheck_all"] = handler
+    _add(db, "Refused?", abstained=True)
+
+    job_id = runner_client.post("/unanswered/recheck-all", json={}).json()["job_id"]
+    deadline = time.monotonic() + 5
+    while (job := job_runner.status(job_id))["state"] in ("queued", "running"):
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+
+    assert job["state"] == "succeeded"
+    assert len(made) == 1 and made[0] is job_conns[0]
+    assert [(q, scope) for q, scope, _ in fake.calls] == [("Refused?", Scope())]

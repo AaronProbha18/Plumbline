@@ -1,49 +1,29 @@
 """Answer graph: retrieve -> generate | abstain (design D7)."""
 
 import re
-from collections.abc import Callable
 from typing import Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from plumbline.retrieval import DEFAULT_TOP_K, RetrievedChunk
+from plumbline.answering.prompts import (
+    ABSTAIN_MESSAGE,
+    NOT_IN_SOURCES,
+    PROMPT,
+    RETRY_NO_CITATION,
+    RETRY_NO_TEXT,
+)
+from plumbline.answering.retrieval import DEFAULT_TOP_K
+from plumbline.core.protocols import Retriever
+from plumbline.core.retrieval import RetrievedChunk, Scope
 
-ABSTAIN_MESSAGE = "I can't answer that from the indexed documents."
-NOT_IN_SOURCES = "NOT_IN_SOURCES"
 # Calibrated in rag-foundation task 7.4 (M1 baseline): 0.2 did not raise correctness,
 # so 0.3 stays. Changing it is an answer-quality change: re-run the evals.
 DEFAULT_THRESHOLD = 0.3
 
-PROMPT = """Answer the question using ONLY the sources below.
-Write the answer sentence first, then cite every claim with its source id in
-square brackets after it. Never reply with citations alone.
-
-Example:
-Sources: [c1] The office opens at 9am.
-Question: When does the office open?
-Answer: The office opens at 9am [c1].
-
-If the sources do not contain the answer, reply with exactly {sentinel} and nothing else.
-
-Sources:
-{sources}
-
-Question: {question}"""
-
-RETRY_NO_TEXT = (
-    "Your reply had no answer text. Write the answer sentence first, "
-    "then its source ids in square brackets, e.g. The office opens at 9am [c1]."
-)
-RETRY_NO_CITATION = (
-    "Your reply cited no source. Answer using ONLY the sources and end each claim "
-    "with its source id in square brackets, e.g. [c1]."
-)
-
-Retriever = Callable[[str, int], list[RetrievedChunk]]
-
 
 class State(TypedDict, total=False):
     question: str
+    scope: Scope  # required input: a missing scope must fail, not search everything
     chunks: list[RetrievedChunk]
     answer: str
     citations: list[dict]
@@ -82,7 +62,7 @@ def build_graph(
     top_k: int = DEFAULT_TOP_K,
 ):
     def retrieve(state: State) -> State:
-        return {"chunks": retriever(state["question"], top_k)}
+        return {"chunks": retriever.retrieve(state["question"], state["scope"], top_k)}
 
     def route(state: State) -> str:
         chunks = state["chunks"]

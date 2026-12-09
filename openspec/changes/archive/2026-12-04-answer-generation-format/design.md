@@ -1,6 +1,6 @@
 ## Context
 
-`graph.generate` ([graph.py](../../../../backend/src/plumbline/graph.py))
+`graph.generate` ([graph.py](../../../../backend/src/plumbline/answering/graph.py))
 makes one `llm.invoke(PROMPT)`, then:
 - `NOT_IN_SOURCES` in the reply -> abstain;
 - no `[cN]` with N in range -> abstain;

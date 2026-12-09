@@ -26,7 +26,7 @@ The target layering is in [ADR 0005](../adr/0005-backend-feature-packages.md).
 
 **1.1 Routes are thin.** A route validates input, calls one module, and
 lets that module's errors propagate; `api/errors.py` maps them to status codes.
-Logic lives in `ingestion.py`, `retrieval.py`, `graph.py` and so on, where it
+Logic lives in `ingest/pipeline.py`, `answering/retrieval.py`, `answering/graph.py` and so on, where it
 can be tested without HTTP.
 
 ```python
@@ -50,17 +50,17 @@ changes on purpose.
 feature's `cli.py` (a command's entry point) wire together the database,
 models, connectors and graph. Every other module receives what it needs as arguments.
 
-**1.3 Inject dependencies; don't import them.** The graph gets a retriever
-*function* and an LLM, so its tests need no database and no model:
+**1.3 Inject dependencies; don't import them.** The graph gets a `Retriever`
+(`retrieve(question, scope, top_k)`) and an LLM, so its tests need no database and no model:
 
 ```python
 # ✅ api/deps.py
 def get_retriever(conn: Conn, embeddings: Annotated[object, Depends(get_embeddings)]):
-    return lambda question, top_k: retrieve(conn, embeddings, question, top_k)
+    return PgVectorRetriever(conn, embeddings)
 ```
 
 ```python
-# ❌ graph.py reaching for infrastructure
+# ❌ answering/graph.py reaching for infrastructure
 import psycopg
 ```
 
@@ -282,13 +282,13 @@ Don't break them without an eval-backed reason and a design note.
 
 | Invariant | Where | Proven by |
 | --- | --- | --- |
-| Identical bytes are stored once (SHA-256 key) | `ingestion.ingest` | `test_same_bytes_twice_is_idempotent` |
-| Embed **before** any write | `ingestion.ingest` | `test_embedding_failure_stores_nothing` |
-| Document + chunks in **one transaction** | `ingestion.ingest` | `test_insert_failure_rolls_back` |
-| A chunk never crosses a section, so it keeps an exact locator | `chunking.chunk` | `test_never_crosses_sections` |
+| Identical bytes are stored once (SHA-256 key) | `ingest.pipeline.ingest` | `test_same_bytes_twice_is_idempotent` |
+| Embed **before** any write | `ingest.pipeline.ingest` | `test_embedding_failure_stores_nothing` |
+| Document + chunks in **one transaction** | `ingest.pipeline.ingest` | `test_insert_failure_rolls_back` |
+| A chunk never crosses a section, so it keeps an exact locator | `ingest.chunking.chunk` | `test_never_crosses_sections` |
 
 ```python
-# ✅ ingestion.py
+# ✅ ingest/pipeline.py
     # Embed before any write: a provider failure must leave nothing stored.
     vectors = embeddings.embed_documents([c.text for c in chunks])
 ```
@@ -298,7 +298,7 @@ Don't break them without an eval-backed reason and a design note.
 **5.1 An answer counts only with valid citations.**
 
 ```python
-# ✅ graph.py
+# ✅ answering/graph.py
         # An answer that says it cannot answer, or cites nothing, cannot be trusted.
         if NOT_IN_SOURCES in answer or not cited:
 ```
@@ -306,7 +306,7 @@ Don't break them without an eval-backed reason and a design note.
 **5.2 Three ways to abstain:** an empty index, a best score below the
 threshold (the LLM isn't called), or a model reply that is
 `NOT_IN_SOURCES`, or still uncited or citation-only after one corrective
-retry (`graph._classify`). An abstention carries no citations.
+retry (`answering.graph._classify`). An abstention carries no citations.
 
 **5.3 Prompt and threshold changes are answer-quality changes.** Editing
 `PROMPT`, `DEFAULT_THRESHOLD`, `top_k` or chunk sizes changes behaviour.
@@ -405,7 +405,7 @@ before a change can pass.
 | Do | Don't |
 | --- | --- |
 | Keep routes thin; put logic in modules | Put business logic in a route handler |
-| Inject retriever, LLM and embeddings | Import `psycopg` or `fastapi` into `graph.py` |
+| Inject retriever, LLM and embeddings | Import `psycopg` or `fastapi` into `answering/graph.py` |
 | Raise `ParseError`, `UnsupportedFileType` | Return error strings or `None` |
 | Embed before writing; write in one transaction | Insert the document, then embed |
 | Expose `doc_<ULID>` only | Return internal ids or retrieval scores |

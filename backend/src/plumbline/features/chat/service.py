@@ -3,9 +3,10 @@
 import logging
 import re
 
+from plumbline.answering.graph import build_graph
 from plumbline.core.errors import NotFound
+from plumbline.core.retrieval import Scope
 from plumbline.features.chat.schemas import ChatRequest
-from plumbline.graph import build_graph
 
 log = logging.getLogger(__name__)
 
@@ -25,11 +26,13 @@ def answer(
                 {"answer_id": None, "conversation_id": request.conversation_id},
             ),
         ]
-    scoped = search if scope is None else lambda q, k: search(q, k, scope["pks"])
+    where = Scope() if scope is None else Scope(tuple(scope["pks"]))
     # Option A (design D8): run to completion first, so only verified answers stream.
     try:
         question = request.messages[-1].content
-        result = build_graph(scoped, llm, threshold).invoke({"question": question})
+        result = build_graph(search, llm, threshold).invoke(
+            {"question": question, "scope": where}
+        )
         # An answer that can't be recorded can't be rated, so it is not streamed.
         if scope is not None and result["abstained"]:
             names = ", ".join(s["name"] for s in scope["scope"])

@@ -13,8 +13,8 @@ page at a time: the chat, a Documents page, a Connectors page and an Unanswered 
 flowchart LR
   UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}; GET /quality; GET /models/chat/status; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck; POST /unanswered/recheck-all; GET /starter-questions; GET /jobs/{job_id}| API[FastAPI create_app in api/app.py]
   API --> DOCS[features/documents: service -> repo] --> DB
-  DOCS --> ING[ingestion.ingest]
-  API --> G[graph.build_graph]
+  DOCS --> ING[ingest.pipeline.ingest]
+  API --> G[answering.graph.build_graph]
   API --> CONV[features/conversations: service -> repo] --> DB
   API --> UNA[features/unanswered: service -> repo] --> DB
   API --> SQ[features/starter_questions: service -> repo] --> DB
@@ -24,7 +24,7 @@ flowchart LR
   API --> COL[features/collections: service -> repo] --> DB
   ING --> C[connectors via entry points]
   ING --> DB[(Postgres + pgvector)]
-  G --> R[retrieval.retrieve] --> DB
+  G --> R[infra.pgvector.PgVectorRetriever] --> DB
   ING --> M[models.py: LangChain initializers]
   G --> M
   M --> P[Model provider, e.g. Ollama]
@@ -42,8 +42,12 @@ goes:
 | Adding… | Goes in |
 | --- | --- |
 | a file connector | its own package, registered under the `plumbline.connectors` entry point ([guide](../guides/connector-development-guide.md)); built-ins in `backend/src/plumbline/connectors/builtin/` |
-| an API route | `backend/src/plumbline/features/<name>/routes.py`, an `APIRouter` that `create_app()` in `api/app.py` includes (thin: validate, call a module; errors are mapped once in `api/errors.py`). Providers (`get_conn`, `get_retriever`, `get_recorder`, ...) and the model caches live in `api/deps.py`. `get_conn` borrows a connection from the pool that the app's lifespan opens (`infra/db.py`, stored on `app.state.pool`); the pool is per process, so N workers hold up to N x `PLUMBLINE_DB_POOL_MAX` Postgres connections. `tests/test_boundaries.py` limits what a routes file may import (ADR 0005); today's flat-module imports sit in its temporary `LEGACY_ROUTE_IMPORTS` allowlist, and a service's (today `features/unanswered/service.py` -> `plumbline.graph`) in `LEGACY_SERVICE_IMPORTS`; each entry names the issue that removes it, and an entry the file no longer needs fails the test |
+| an API route | `backend/src/plumbline/features/<name>/routes.py`, an `APIRouter` that `create_app()` in `api/app.py` includes (thin: validate, call a module; errors are mapped once in `api/errors.py`). Providers (`get_conn`, `get_retriever`, `get_recorder`, ...) and the model caches live in `api/deps.py`. `get_conn` borrows a connection from the pool that the app's lifespan opens (`infra/db.py`, stored on `app.state.pool`); the pool is per process, so N workers hold up to N x `PLUMBLINE_DB_POOL_MAX` Postgres connections. `tests/test_boundaries.py` limits what a routes file may import (ADR 0005); today's flat-module imports sit in its temporary `LEGACY_ROUTE_IMPORTS` allowlist, and a service's (none today) in `LEGACY_SERVICE_IMPORTS`; each entry names the issue that removes it, and an entry the file no longer needs fails the test |
 | a schema change | a new revision in `backend/migrations/versions/` |
+| the answer graph, its prompts and the retrieval settings | `backend/src/plumbline/answering/`: `graph.py` (retrieve, then generate or abstain), `prompts.py` (the prompt, the retry prompts, the fixed replies), `retrieval.py` (`DEFAULT_TOP_K`). The graph takes a `Retriever` and a `Scope` per question and never sees SQL |
+| chunking and the ingestion pipeline | `backend/src/plumbline/ingest/`: `chunking.py`, `pipeline.py` (`ingest`: hash, dedupe, parse, chunk, embed, one transaction); `ingest` re-exports `ParseError`, so `features/documents/service.py` imports it from there |
+| what retrieval takes and returns, and the `Retriever` port | `backend/src/plumbline/core/retrieval.py` (`Scope`: `None` is all documents, `()` none, ids only those collections; `RetrievedChunk`) and `core/protocols.py` (`Retriever.retrieve(question, scope, top_k)`) |
+| a new search strategy (hybrid search, reranking) | a new `Retriever` in `backend/src/plumbline/infra/` beside `pgvector.py` (`PgVectorRetriever(conn, embeddings)`: exact cosine top-k, scope applied in SQL before ranking), built in the composition root that needs it (`api/deps.py`, `api/app.py`, `evals/runner.py`); callers pass `top_k` explicitly |
 | a UI page or component | `frontend/src/chat/`, `conversations/`, `documents/`, `collections/`, `connectors/`, `unanswered/` or `shell/` (navigation and layout), or a new folder per feature; vendored kit parts in `frontend/src/components/` ([guide §4.1](../guides/frontend-development-guide.md#4-components)) |
 | the quality summary the UI shows | `backend/src/plumbline/features/quality/service.py` (`GET /quality`); the Connectors page reads it |
 | the chat model's status (active or unavailable, with a fixed reason) | `backend/src/plumbline/model_status.py`, called by `GET /models/chat/status[?refresh=true]`. An `ollama:` model is looked up with `GET {base}/api/tags` (2 s timeout); any other provider gets one tiny prompt. The result is cached in memory for 30 s per process and `refresh=true` skips the cache. Reasons are fixed ("Model server not reachable", "Model not installed", "Model check failed", "No model configured"); no URL, key or exception text reaches the client. `GET /health` is unchanged and never calls the model |
@@ -61,14 +65,14 @@ goes:
 ### Ingest: `POST /documents`
 
 1. `features/documents/routes.py` `upload_document` calls `features/documents/service.py`
-   `upload`, which passes the bytes and filename to `ingestion.ingest`.
+   `upload`, which passes the bytes and filename to `ingest.pipeline.ingest`.
 2. SHA-256 of the bytes. If that hash is already stored, return the
    existing document (**200**, `created: false`), with no other work.
 3. Pick the connector by file extension. If none matches:
    `UnsupportedFileType` → **415**, listing supported types.
 4. `connector.parse` → sections with locators. If the file is unreadable:
    `ParseError` → **422**.
-5. `chunking.chunk` splits each section on its own, so every chunk keeps
+5. `ingest.chunking.chunk` splits each section on its own, so every chunk keeps
    its section's locator.
 6. **Embed before writing anything**, so a provider failure stores nothing.
 7. Insert the document and all chunks in **one transaction** → **201**.
@@ -87,7 +91,7 @@ collections.
 ### Index the samples: `POST /documents/samples`
 
 `features/documents/routes.py` `index_samples` calls `features/documents/service.py`
-`index_samples`, which runs `ingestion.ingest` on each file
+`index_samples`, which runs `ingest.pipeline.ingest` on each file
 in `PLUMBLINE_SAMPLES_DIR` (`/app/samples` in the image), in name order, so
 the steps above apply to each file. Unreadable or unsupported files go into
 `failed`; the rest go into `indexed`. A missing directory returns **404**. After
@@ -118,8 +122,8 @@ the last file, one `starter_questions` job is queued if any file created a docum
    `[]` means All documents. If the resolved scope holds no documents, the
    stream is `scope_empty` then `done` (no `answer_id`), with no graph run
    and nothing recorded.
-2. `graph.build_graph` runs `retrieve` (`retrieval.retrieve`: exact cosine
-   top-k). With a scope, `collection_ids` filters the chunk query in SQL
+2. `answering.graph.build_graph` runs `retrieve` (a `Retriever`, `infra/pgvector.py`: exact cosine
+   top-k). With a scope, `Scope.collection_ids` filters the chunk query in SQL
    (documents in those collections) before ranking, so top-k only sees
    in-scope chunks; without one the query is unchanged. Unsorted documents
    are searched only with All documents.
@@ -329,8 +333,8 @@ A conversation is a title plus the `answers` rows that point at it, in
    the number at the start or the end of a line (small models write `[1] question`).
    Each reply line is dropped when it does not hold exactly one number, its number was not sent, it is empty or over 300 characters, it repeats
    a passage word for word, or it repeats an earlier question. A question is then kept
-   only if retrieval over all documents (top `retrieval.DEFAULT_TOP_K`, the one value the chat
-   (`graph.build_graph`), the eval runner and `retrieve` default to; `create_app()` passes
+   only if retrieval over all documents (top `answering.retrieval.DEFAULT_TOP_K`, the one value the chat
+   (`answering.graph.build_graph`), the eval runner default to; `create_app()` passes
    it to the sweep, so the check never drifts from answering) has a top
    score at or above `PLUMBLINE_ABSTAIN_THRESHOLD` and returns the chunk it was written
    from. The checks make no model call. A document whose reply parses to zero questions
@@ -403,8 +407,8 @@ by hand; nothing is added automatically ([evals README](https://github.com/Aaron
    (`evals.judge.validate_judge`). If they're unreviewed or agreement is
    below 0.80 → **exit 2**, no result.
 2. Per connector: a throwaway database is created and migrated, the corpus
-   is ingested with the production `ingestion.ingest`, and every golden
-   question is asked through the **production** `graph.build_graph`.
+   is ingested with the production `ingest.pipeline.ingest`, and every golden
+   question is asked through the **production** `answering.graph.build_graph`.
 3. `evals.scoring.score_question`, then `aggregate` and `gate`:
    correctness, faithfulness and abstention must each be ≥ 0.80.
 4. Write the JSON report → **exit 0** (all pass) or **1**. The database is
@@ -433,9 +437,17 @@ chat goes back to `/` with an empty thread and leaves the list as it was.
 These are enforced by `backend/tests/test_boundaries.py`, so breaking one
 fails CI.
 
-- **The graph knows nothing about HTTP or the database.** `graph.py` gets
-  a retriever function and an LLM injected. That's why it is tested with
+- **The graph knows nothing about HTTP or the database.** `answering/graph.py` gets
+  a `Retriever` and an LLM injected. That's why it is tested with
   fakes and no Postgres.
+- **Every retrieval goes through a `Retriever`.** Chat, single re-check, the
+  re-check-all and starter-question jobs, and the eval CLI call
+  `Retriever.retrieve(question, scope, top_k)`; only `infra/pgvector.py`
+  holds the search SQL. Each composition root builds the retriever on its own
+  connection (a job on the job's pool connection). The graph requires a
+  `Scope`: a caller that forgets one fails instead of searching every
+  document, and the sweep and re-check jobs pass `Scope()` (all documents)
+  explicitly.
 - **Built-in connectors use only the public contract**
   (`plumbline.connectors.contract`), the same surface a third-party
   connector gets. If a built-in needs more, the contract is missing

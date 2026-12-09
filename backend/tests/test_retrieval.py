@@ -5,9 +5,11 @@ import psycopg
 import pytest
 from fake_embeddings import FixedEmbeddings
 
+from plumbline.answering.graph import build_graph
+from plumbline.answering.retrieval import DEFAULT_TOP_K
+from plumbline.core.retrieval import Scope
 from plumbline.evals.runner import run
-from plumbline.graph import build_graph
-from plumbline.retrieval import DEFAULT_TOP_K, retrieve
+from plumbline.infra.pgvector import PgVectorRetriever
 
 pytestmark = pytest.mark.db
 
@@ -46,7 +48,9 @@ def test_returns_nearest_first(conn):
         ("mid", "p. 3", _unit(45)),
     )
 
-    results = retrieve(conn, FixedEmbeddings(_unit(0)), "q")
+    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)))
+
+    results = retriever.retrieve("q", Scope(), DEFAULT_TOP_K)
 
     assert [r.text for r in results] == ["near", "mid", "far"]
     assert (results[0].document_id, results[0].title, results[0].locator) == (
@@ -60,7 +64,9 @@ def test_returns_nearest_first(conn):
 def test_score_is_cosine_similarity(conn):
     _seed(conn, ("same", "p. 1", _unit(0)), ("orthogonal", "p. 2", _unit(90)))
 
-    scores = {r.text: r.score for r in retrieve(conn, FixedEmbeddings(_unit(0)), "q")}
+    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)))
+
+    scores = {r.text: r.score for r in retriever.retrieve("q", Scope(), DEFAULT_TOP_K)}
 
     assert scores["same"] == pytest.approx(1.0, abs=1e-6)
     assert scores["orthogonal"] == pytest.approx(0.0, abs=1e-6)
@@ -69,11 +75,15 @@ def test_score_is_cosine_similarity(conn):
 def test_top_k_limits_results(conn):
     _seed(conn, *[(f"c{i}", "p. 1", _unit(i * 10)) for i in range(6)])
 
-    assert len(retrieve(conn, FixedEmbeddings(_unit(0)), "q", top_k=2)) == 2
+    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)))
+
+    assert len(retriever.retrieve("q", Scope(), 2)) == 2
 
 
 def test_empty_index_returns_empty(conn):
-    assert retrieve(conn, FixedEmbeddings(_unit(0)), "q") == []
+    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)))
+
+    assert retriever.retrieve("q", Scope(), DEFAULT_TOP_K) == []
 
 
 def _seed_scoped(conn):
@@ -104,16 +114,16 @@ def _seed_scoped(conn):
     return cols
 
 
-def _texts(conn, **kwargs):
-    emb = FixedEmbeddings(_unit(0))
-    return sorted(r.text for r in retrieve(conn, emb, "q", **kwargs))
+def _texts(conn, scope):
+    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)))
+    return sorted(r.text for r in retriever.retrieve("q", scope, DEFAULT_TOP_K))
 
 
 def test_scope_returns_only_in_scope_passages(conn):
     cols = _seed_scoped(conn)
 
-    assert _texts(conn, collection_ids=[cols["hr"]]) == ["a"]
-    assert _texts(conn, collection_ids=[cols["hr"], cols["it"]]) == ["a", "b"]
+    assert _texts(conn, Scope((cols["hr"],))) == ["a"]
+    assert _texts(conn, Scope((cols["hr"], cols["it"]))) == ["a", "b"]
 
 
 def test_scope_filters_before_ranking(conn):
@@ -123,8 +133,8 @@ def test_scope_filters_before_ranking(conn):
         "UPDATE chunks SET embedding = %s::vector WHERE text = 'a'", (str(_unit(80)),)
     )
 
-    emb = FixedEmbeddings(_unit(0))
-    got = retrieve(conn, emb, "q", top_k=1, collection_ids=[cols["hr"]])
+    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)))
+    got = retriever.retrieve("q", Scope((cols["hr"],)), 1)
 
     assert [r.text for r in got] == ["a"]
 
@@ -132,15 +142,27 @@ def test_scope_filters_before_ranking(conn):
 def test_empty_scope_returns_nothing_and_unsorted_only_unscoped(conn):
     cols = _seed_scoped(conn)
 
-    assert _texts(conn, collection_ids=[]) == []
-    assert "c" not in _texts(conn, collection_ids=list(cols.values()))
-    assert _texts(conn) == ["a", "b", "c"]  # unscoped unchanged, incl. Unsorted
+    assert _texts(conn, Scope(())) == []
+    assert "c" not in _texts(conn, Scope(tuple(cols.values())))
+    assert _texts(conn, Scope()) == [
+        "a",
+        "b",
+        "c",
+    ]  # unscoped unchanged, incl. Unsorted
 
 
-def test_one_default_top_k_serves_retrieve_the_graph_and_the_eval_runner():
+def test_empty_collection_list_returns_nothing(conn):
+    _seed(conn, ("only", "p. 1", _unit(0)))
+    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)))
+
+    assert [r.text for r in retriever.retrieve("q", Scope(), DEFAULT_TOP_K)] == ["only"]
+    assert retriever.retrieve("q", Scope(()), DEFAULT_TOP_K) == []
+
+
+def test_one_default_top_k_serves_the_graph_and_the_eval_runner():
     defaults = {
         f.__name__: inspect.signature(f).parameters["top_k"].default
-        for f in (retrieve, build_graph, run)
+        for f in (build_graph, run)
     }
 
     assert defaults == dict.fromkeys(defaults, DEFAULT_TOP_K)

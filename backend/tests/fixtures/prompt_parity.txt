@@ -1,0 +1,19 @@
+Answer the question using ONLY the sources below.
+Write the answer sentence first, then cite every claim with its source id in
+square brackets after it. Never reply with citations alone.
+
+Example:
+Sources: [c1] The office opens at 9am.
+Question: When does the office open?
+Answer: The office opens at 9am [c1].
+
+If the sources do not contain the answer, reply with exactly NOT_IN_SOURCES and nothing else.
+
+Sources:
+[c1] (Doc 1, p. 1)
+text 1
+
+[c2] (Doc 2, p. 2)
+text 2
+
+Question: What is the refund window?
