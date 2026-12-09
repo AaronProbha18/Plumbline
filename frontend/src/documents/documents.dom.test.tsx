@@ -142,3 +142,33 @@ test('the type counts follow the selected collection and ignore the search query
   await user.type(screen.getByRole('searchbox'), 'Leave')
   expect(counts()).toEqual(['All 4', 'PDF 4', 'Word 0'])
 })
+
+test('a search with no results says so and Clear search empties the search', async () => {
+  stubApi([doc('doc_1', 'Sample Policy')])
+  const user = userEvent.setup()
+  render(<App />)
+  const search = (await screen.findByRole('searchbox')) as HTMLInputElement
+
+  await user.type(search, 'zzz')
+
+  expect(screen.getByText('No documents match.')).toBeTruthy()
+  expect(screen.queryByText(/No documents in/)).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Clear search' }))
+
+  expect(search.value).toBe('')
+  expect(screen.getByText('Sample Policy')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull()
+})
+
+test('a search inside an empty collection says no documents match, not that the collection is empty', async () => {
+  stubApi([doc('doc_1', 'Loose Notes')], [{ id: 'col_hr', name: 'HR Policies', document_count: 0 }])
+  const user = userEvent.setup()
+  render(<App />)
+  const panel = await screen.findByRole('navigation', { name: 'Collections' })
+  await user.click(within(panel).getByRole('button', { name: 'HR Policies, 0 documents' }))
+
+  await user.type(screen.getByRole('searchbox'), 'zzz')
+
+  expect(screen.getByText('No documents match.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Clear search' })).toBeTruthy()
+})

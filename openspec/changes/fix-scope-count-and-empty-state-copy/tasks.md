@@ -9,7 +9,7 @@
 ## 3. Documents empty states
 
 - [x] 3.1 Empty collection with no search shows the "No documents in <collection> yet..." message; test
-- [ ] 3.2 Search with no results shows "No documents match." with a "Clear search" action that empties the search; test
+- [x] 3.2 Search with no results shows "No documents match." with a "Clear search" action that empties the search; test
 
 ## 4. Unanswered after dismissing
 

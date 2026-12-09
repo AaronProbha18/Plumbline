@@ -168,7 +168,14 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
               No documents in {emptyCollection.name} yet. Add them from All documents with the collection button.
             </p>
           ) : documents.length > 0 && shown.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No documents match.</p>
+            <p className="text-sm text-muted-foreground">
+              No documents match.{' '}
+              {query && (
+                <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setQuery('')}>
+                  Clear search
+                </Button>
+              )}
+            </p>
           ) : (
             <DocumentList
               documents={shown}
