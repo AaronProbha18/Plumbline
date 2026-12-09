@@ -102,7 +102,7 @@ describe('design tokens', () => {
     const colours = new Set(
       files.flatMap((f) => [...readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf-8').matchAll(/\btext-([a-z-]+)\b/g)].map((m) => m[1])),
     )
-    for (const c of [...colours].filter((c) => !/^(xs|sm|base|lg|xl|start|end|center|\d+xl)$/.test(c)))
+    for (const c of [...colours].filter((c) => !/^(xs|sm|base|lg|xl|start|end|center|\d+xl|display|title|heading|lead|body|small|caption)$/.test(c)))
       expect(PAIRS.map(([t]) => t), `text-${c} is not measured`).toContain(`--${c}`)
     // active panel item and chips (foreground or muted-foreground on muted), menu item hover, menu, errors
     for (const pair of [['--foreground', '--muted'], ['--muted-foreground', '--muted'], ['--accent-foreground', '--accent'], ['--popover-foreground', '--popover'], ['--muted-foreground', '--popover'], ['--destructive', '--background']])
@@ -123,7 +123,7 @@ describe('design tokens', () => {
 
   it('measures every text colour the chat header uses, on the background it sits on', () => {
     const source = readFileSync(fileURLToPath(new URL('./chat/ChatHeader.tsx', import.meta.url)), 'utf-8')
-    const colours = [...source.matchAll(/\btext-([a-z-]+)\b/g)].map((m) => m[1]).filter((c) => !/^(xs|sm|base|lg|xl|\d+xl)$/.test(c))
+    const colours = [...source.matchAll(/\btext-([a-z-]+)\b/g)].map((m) => m[1]).filter((c) => !/^(xs|sm|base|lg|xl|\d+xl|display|title|heading|lead|body|small|caption)$/.test(c))
 
     expect(colours.length).toBeGreaterThan(0)
     // text-background is the Undo toast's text on bg-foreground: the tooltip pair
@@ -132,7 +132,7 @@ describe('design tokens', () => {
 
   it('measures every text colour the Unanswered page uses, and the pairs its buttons use', () => {
     const source = readFileSync(fileURLToPath(new URL('./unanswered/UnansweredPage.tsx', import.meta.url)), 'utf-8')
-    const colours = [...source.matchAll(/\btext-([a-z-]+)\b/g)].map((m) => m[1]).filter((c) => !/^(xs|sm|base|lg|xl|\[.*|\d+xl)$/.test(c))
+    const colours = [...source.matchAll(/\btext-([a-z-]+)\b/g)].map((m) => m[1]).filter((c) => !/^(xs|sm|base|lg|xl|\[.*|\d+xl|display|title|heading|lead|body|small|caption)$/.test(c))
 
     expect(colours.length).toBeGreaterThan(0)
     // text-background is the Undo toast's text on bg-foreground: the tooltip pair
