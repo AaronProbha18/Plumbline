@@ -71,7 +71,7 @@ def _require(name: str, value: str | None) -> str:
 # Request parameters pinned to what LangChain effectively sent (design.md, task 1.2),
 # set on every call so a library upgrade cannot change them.
 CHAT_TEMPERATURE = 0  # no chat-side run-to-run variation
-# UNVERIFIED: the server default LangChain left in place for the judge; see design.md.
+# Ollama's built-in default, which the judge got when LangChain sent none (design.md).
 JUDGE_TEMPERATURE = 0.8
 
 # The graph's retry uses LangChain's role names.
