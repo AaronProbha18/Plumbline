@@ -12,7 +12,12 @@ from plumbline.core.errors import NotFound, safe_parse_message
 from plumbline.core.protocols import JobRunner
 from plumbline.features.documents import repo
 from plumbline.ingest import ParseError
-from plumbline.ingest.pipeline import UnsupportedFileType, ingest
+from plumbline.ingest.pipeline import (
+    UnsupportedFileType,
+    indexed_models,
+    ingest,
+    is_mismatch,
+)
 
 log = logging.getLogger(__name__)
 
@@ -95,6 +100,19 @@ def fill_unrecorded_models(conn: psycopg.Connection, model: str) -> int:
     """Set the configured model on documents with none (made before it was recorded).
     One idempotent UPDATE, so concurrent starts are safe. Returns how many were set."""
     return repo.fill_unrecorded_model(conn, model)
+
+
+def embedding_status(conn: psycopg.Connection, configured: str | None) -> dict:
+    """The recorded models against the configured one, from the database only.
+    Same rule as `ingest`; with no model configured there is nothing to compare."""
+    indexed = indexed_models(conn)
+    mismatch = bool(configured) and is_mismatch(indexed, configured)
+    return {
+        "status": "mismatch" if mismatch else "ok",
+        "configured": configured,
+        "indexed": indexed,
+        "unrecorded": repo.count_unrecorded(conn),
+    }
 
 
 def list_documents(conn: psycopg.Connection) -> list[dict]:

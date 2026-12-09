@@ -416,3 +416,99 @@ def test_a_mismatch_does_not_block_listing_or_deleting(client, monkeypatch):
     assert (
         _upload(client, "b.docx", DOCX).status_code == 201
     )  # the library is empty again
+
+
+def _set_models(database_url, models):
+    with psycopg.connect(database_url, autocommit=True) as conn:
+        for i, model in enumerate(models):
+            conn.execute(
+                "INSERT INTO documents (public_id, content_hash, title, filename,"
+                " connector, embedding_model)"
+                " VALUES (%s, repeat(%s, 64), 't', 'f.pdf', 'pdf', %s)",
+                (f"doc_{i}", str(i), model),
+            )
+
+
+@pytest.mark.parametrize(
+    ("models", "configured", "expected"),
+    [
+        (
+            ["fake:a", None, None],
+            "fake:b",
+            {
+                "status": "mismatch",
+                "configured": "fake:b",
+                "indexed": ["fake:a"],
+                "unrecorded": 2,
+            },
+        ),
+        (
+            ["fake:a", "fake:a"],
+            "fake:a",
+            {
+                "status": "ok",
+                "configured": "fake:a",
+                "indexed": ["fake:a"],
+                "unrecorded": 0,
+            },
+        ),
+        (
+            ["fake:b", "fake:a"],
+            "fake:a",
+            {
+                "status": "mismatch",
+                "configured": "fake:a",
+                "indexed": ["fake:a", "fake:b"],
+                "unrecorded": 0,
+            },
+        ),
+        (
+            [],
+            "fake:a",
+            {"status": "ok", "configured": "fake:a", "indexed": [], "unrecorded": 0},
+        ),
+        (
+            [None],
+            "fake:a",
+            {"status": "ok", "configured": "fake:a", "indexed": [], "unrecorded": 1},
+        ),
+        (
+            ["fake:a"],
+            None,
+            {
+                "status": "ok",
+                "configured": None,
+                "indexed": ["fake:a"],
+                "unrecorded": 0,
+            },
+        ),
+    ],
+    ids=[
+        "mismatch with unrecorded",
+        "match",
+        "mixed library",
+        "empty",
+        "only unrecorded",
+        "no model configured",
+    ],
+)
+def test_embedding_status(
+    client, monkeypatch, database_url, models, configured, expected
+):
+    if configured:
+        monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", configured)
+    else:
+        monkeypatch.delenv("PLUMBLINE_EMBEDDINGS", raising=False)
+    _set_models(database_url, models)
+
+    r = client.get("/models/embeddings/status")
+
+    assert r.status_code == 200
+    assert r.json() == expected
+
+
+def test_embedding_status_calls_no_model(client, monkeypatch):
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "fake:a")
+    app.dependency_overrides[get_embeddings] = FailingEmbeddings
+
+    assert client.get("/models/embeddings/status").status_code == 200
