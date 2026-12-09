@@ -25,7 +25,7 @@ flowchart LR
   ING --> C[connectors via entry points]
   ING --> DB[(Postgres + pgvector)]
   G --> R[infra.pgvector.PgVectorRetriever] --> DB
-  ING --> M[infra/models.py: LangChain initializers]
+  ING --> M[infra/models.py: LiteLLM adapter, PROVIDERS table]
   G --> M
   M --> P[Model provider, e.g. Ollama]
 ```
@@ -539,9 +539,19 @@ reads `backend/` or touches Plumbline's database outside that job.
 
 Every environment variable, with examples, is in the
 [README](https://github.com/AaronProbha18/Plumbline/blob/main/README.md#quickstart-docker). Models are chosen as
-`provider:model` strings and created through LangChain's provider-agnostic
-initializers, so switching provider is a `.env` change plus installing that
-provider's package (a `pyproject.toml` extra), never a code change.
+`provider:model` strings. `infra/models.py` is the only module that imports
+`litellm` (`litellm-core`, pinned with hashes; new releases wait 7 days, and CI
+rejects known-compromised versions). It keeps `invoke(str | messages)` returning
+`.content` and `.usage`, and `embed_query` / `embed_documents`, so callers don't
+change. A `PROVIDERS` table holds everything provider-specific (LiteLLM prefix
+per call kind, extra request parameters such as Ollama's `num_ctx`, required
+environment variables, default `api_base`); the adapter never branches on a
+provider name. The app's lifespan and the eval runner reject a provider outside
+the table at startup ("unknown provider X; supported: ollama"). Ids keep the
+`provider:model` form outside the adapter. Chat calls set `temperature` and the
+context length explicitly, and LiteLLM uses its bundled price map
+(`LITELLM_LOCAL_MODEL_COST_MAP=True`). Adding a provider changes the table, its
+settings docs and a test, not code paths.
 
 ## How trust is produced
 

@@ -18,7 +18,7 @@
 
 ## 5. Docs
 
-- [ ] 5.1 README model setup, `docs/run/model-providers.md` (remove the build-an-extra recipe; supported: Ollama; others rejected at startup), `docs/run/configuration.md`, `docs/get-started/install.md`, `docs/architecture/overview.md`, backend guide §6. Ids unchanged. `mkdocs build --strict`, `check_links.py`, typos. PR body "Breaking changes".
+- [x] 5.1 README model setup, `docs/run/model-providers.md` (remove the build-an-extra recipe; supported: Ollama; others rejected at startup), `docs/run/configuration.md`, `docs/get-started/install.md`, `docs/architecture/overview.md`, backend guide §6. Ids unchanged. `mkdocs build --strict`, `check_links.py`, typos. PR body "Breaking changes".
 
 ## 6. Eval
 
