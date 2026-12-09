@@ -1,8 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from plumbline import model_status
 from plumbline.api.app import app
+from plumbline.infra import model_status
 
 
 @pytest.fixture(autouse=True)

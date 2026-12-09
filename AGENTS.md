@@ -38,8 +38,7 @@ backend/                   Python package `plumbline` (uv project)
     answering/             graph.py (LangGraph: retrieve -> generate | abstain), prompts.py,
                            retrieval.py (DEFAULT_TOP_K); the graph takes a `Retriever` (core/protocols.py)
     infra/pgvector.py      PgVectorRetriever: cosine top-k over chunks, scope applied in SQL
-    models.py              chat / embedding / judge models from env
-    db.py                  DATABASE_URL with the local default
+    infra/models.py        chat / embedding / judge models from env
     evals/                 golden + label loaders, judge, scoring, runner (plumbline-eval)
   migrations/              Alembic, hand-written SQL
   tests/                   pytest; `db` marker needs Postgres, `llm` needs Ollama

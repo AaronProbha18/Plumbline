@@ -8,14 +8,14 @@ from alembic.config import Config
 from psycopg import sql
 from psycopg_pool import ConnectionPool
 
-from plumbline import db
+from plumbline.core.settings import Settings
 from plumbline.infra.jobs import InProcessJobRunner
 
 
 @pytest.fixture(scope="session")
 def database_url():
     """A throwaway database with pgvector, created for this test run and dropped after."""
-    admin_url = db.database_url()
+    admin_url = Settings.from_env().database_url
     try:
         admin = psycopg.connect(admin_url, autocommit=True, connect_timeout=3)
     except psycopg.OperationalError as exc:

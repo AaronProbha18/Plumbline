@@ -93,9 +93,7 @@ def test_app_maps_no_core_error_by_hand():
 # Routes may import fastapi, their own service and schemas, and api.deps (ADR 0005).
 # Until a feature's service exists, its routes call the flat module below; each entry
 # names the issue that removes it. The check fails on a stale entry or a missing "#N".
-LEGACY_ROUTE_IMPORTS = {
-    "features/system/routes.py": {("plumbline.model_status", "#102")},
-}
+LEGACY_ROUTE_IMPORTS = {}
 
 
 def _internal_imports(path: Path) -> set[str]:
@@ -298,9 +296,17 @@ def test_feature_schemas_import_only_pydantic_stdlib_and_core():
             ), f"{path.relative_to(PKG).as_posix()} imports {module}"
 
 
-# Package-root modules not yet moved into a layer. #182 moves them and then asserts
-# the package root holds only layers; delete this set there.
-ROOT_FILES = {"models.py", "db.py", "model_status.py"}
+# The package root holds `__init__.py` and these directories (ADR 0005).
+ROOT_PACKAGES = {
+    "core",  # layer (ADR 0005)
+    "ingest",  # layer (ADR 0005)
+    "answering",  # layer (ADR 0005)
+    "features",  # layer (ADR 0005)
+    "api",  # layer (ADR 0005)
+    "infra",  # layer (ADR 0005)
+    "evals",  # not a layer; a composition root that exercises production code (ADR 0005)
+    "connectors",  # not a layer; keeps its public contract (ADR 0005, ADR 0001)
+}
 
 # Composition roots: the only files outside infra/ that may import plumbline.infra
 # (ADR 0005). `features/*/cli.py` is matched by pattern in `_is_composition_root`.
@@ -382,6 +388,14 @@ def test_only_composition_roots_import_infra():
         assert not bad, f"{rel} imports {sorted(bad)}"
 
 
-def test_package_root_holds_only_allowlisted_modules():
-    stray = {p.name for p in PKG.glob("*.py") if p.name != "__init__.py"} - ROOT_FILES
+def test_package_root_holds_only_init_py():
+    stray = {p.name for p in PKG.glob("*.py") if p.name != "__init__.py"}
     assert not stray, f"{sorted(stray)} at the package root; put each in a layer"
+
+
+def test_package_root_directories_are_the_adr_0005_set():
+    found = {p.name for p in PKG.iterdir() if p.is_dir() and p.name != "__pycache__"}
+    assert found == ROOT_PACKAGES, (
+        f"package root directories: unexpected {sorted(found - ROOT_PACKAGES)}, "
+        f"missing {sorted(ROOT_PACKAGES - found)}"
+    )
