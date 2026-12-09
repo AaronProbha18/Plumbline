@@ -1,6 +1,6 @@
 ## 1. Scope total
 
-- [ ] 1.1 Add `totalDocuments` to `ScopeMenu`, pass `documentCount` from `ScopedChat`, delete the sum and its comment; test: 4 documents, 1 in a collection, menu shows 4
+- [x] 1.1 Add `totalDocuments` to `ScopeMenu`, pass `documentCount` from `ScopedChat`, delete the sum and its comment; test: 4 documents, 1 in a collection, menu shows 4
 
 ## 2. Welcome text
 
