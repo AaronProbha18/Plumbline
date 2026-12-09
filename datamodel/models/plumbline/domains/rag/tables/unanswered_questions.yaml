@@ -16,6 +16,8 @@ columns:
 checks:
   - {name: unanswered_questions_dismissal_reason_check, expr: "dismissal_reason IN ('fixed', 'not_a_problem', 'other')"}
   - {name: unanswered_questions_dismissal_note_check, expr: "char_length(dismissal_note) <= 500"}
+indexes:
+  - {columns: [resolved_document_id]}
 open_questions:
   - id: OQ-UNANSWERED_QUESTIONS-001
     owner: Business Tech Review
