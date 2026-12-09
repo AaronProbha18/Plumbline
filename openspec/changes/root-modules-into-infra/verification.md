@@ -10,11 +10,10 @@ Run this session in the `plumbline-182` worktree, Postgres on port 5436 (`DATABA
 | `openspec validate root-modules-into-infra` | valid |
 | `mkdocs build --strict` | built, no warnings |
 | `python scripts/check_links.py` | links ok (442 files) |
-| `uvx pre-commit run --all-files` with `SKIP=oxlint` | all hooks passed (incl. typos, secrets, ruff) |
-| `oxlint` hook | NOT RUN: `frontend/node_modules` is not installed in this worktree. No frontend file changed. |
+| `npm ci` (frontend/), then `uvx pre-commit run --all-files` | all hooks passed, including oxlint (no frontend file changed) |
 | Drift check, eval | Not applicable: no `db-change`, no `answer-quality-change`, no Alembic revision. |
 
-The first full-suite run in this session had 1 failure (`ChatOllama` import) because I ran it with `--active`, which picked up the wrong virtualenv (`datamodel/.venv`). Re-run against the project environment: 833 passed. Side effect: that `uv run --active` touched `datamodel/.venv` in the main checkout (one package reinstalled); not tracked by git.
+The first full-suite run in this session had 1 failure (`ChatOllama` import) because I ran it with `--active`, which picked up the wrong virtualenv (`datamodel/.venv`). Re-run against the project environment: 833 passed. `datamodel/.venv` in the main checkout was restored with `uv sync --locked`.
 
 ## Confirms
 
