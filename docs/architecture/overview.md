@@ -498,9 +498,10 @@ The Unanswered list is still derived from `answers` and `feedback` on every call
 **Stored locally:** every question asked and every answer is kept, with no
 retention limit, so nobody should type real personal data into the chat.
 A conversation's title is its first question (or a name the person typed),
-so it carries the same text; the open question on classifying it and on
-retention is OQ-ANSWERS-001. `unanswered_questions.key` (the normalised question) and
-`dismissal_note` (free text) are stored text too and share that open question, as do collection names.
+so it carries the same text. Retention is decided (OQ-ANSWERS-001, closed): the data is kept
+until the user deletes it, and a delete-everything action is planned in
+[#191](https://github.com/AaronProbha18/Plumbline/issues/191). `unanswered_questions.key` (the normalised question) and
+`dismissal_note` (free text) are stored text too and follow the same decision, as do collection names.
 The exported candidates file holds the same text.
 
 - Internal integer ids never leave the backend.

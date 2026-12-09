@@ -19,4 +19,6 @@ checks:
 open_questions:
   - id: OQ-UNANSWERED_QUESTIONS-001
     owner: Business Tech Review
+    status: closed
     text: key holds the normalised question text and dismissal_note is free text, so both share OQ-ANSWERS-001 (personal details typed into free text; retention). No separate decision here.
+    answer: "Closed by the decision on OQ-ANSWERS-001: data is kept until the user deletes it; see that question."

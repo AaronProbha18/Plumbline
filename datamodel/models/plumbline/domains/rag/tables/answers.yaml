@@ -19,4 +19,6 @@ indexes:
 open_questions:
   - id: OQ-ANSWERS-001
     owner: Business Tech Review
+    status: closed
     text: question, answer and feedback comments are free text a user could type personal or health details into. Should they be classed pii indirect, and what retention applies?
+    answer: "Decided (maintainer): Plumbline is a single-user, self-hosted install, so data is kept until the user deletes it. A delete-everything action covers conversations, answers, feedback and unanswered questions (documents optional), and finished jobs are pruned to the last 20 per kind (#191). Revisit if Plumbline becomes multi-user or hosted."
