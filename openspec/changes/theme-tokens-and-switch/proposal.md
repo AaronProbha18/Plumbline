@@ -4,7 +4,7 @@ Lands before #209's siblings B and D. #187 (embedding mismatch toast) is merged;
 
 ## Why
 
-The tokens are shadcn neutrals with dark mode only from the OS, there is no theme switch, and the spike measured three failures: field edge on page 1.26:1 (light), destructive text on `destructive/10` 4.39:1 (light), destructive text on `destructive/20` 3.16:1 (dark).
+The tokens are shadcn neutrals with dark mode only from the OS, there is no theme switch, and the spike measured three failures: field edge on page 1.26:1 (light), destructive text on `destructive/10` 3.99:1 (light). The spike also reported destructive text on `destructive/20` at 3.16:1 (dark), but it blended in linear light. A browser blends in gamma-encoded sRGB, which gives 5.30:1 (dark, passes) and 3.99:1 rather than 4.39:1 (light).
 
 ## What Changes
 

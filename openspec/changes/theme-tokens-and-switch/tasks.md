@@ -1,6 +1,6 @@
 ## 1. Contrast test first
 
-- [x] 1.1 `design-tokens.test.ts`: the parser reads hex values as well as `oklch()`, and the dark block from `:root[data-theme="dark"]` (keep reading the `prefers-color-scheme` block until 2.1 removes it). Add a 3:1 non-text group: `--input` on `--background` and on `--card`, `--ring` on `--background`, in both schemes. Add danger text pairs (`--destructive` on `--destructive-muted`). Run it against today's tokens, using today's `destructive/10` (light) and `destructive/20` (dark) composited as the muted value, and show it failing at 1.26:1, 4.39:1 and 3.16:1. Record the output in `verification.md`. Test: `npm test -- design-tokens` in `frontend/`.
+- [x] 1.1 `design-tokens.test.ts`: the parser reads hex values as well as `oklch()`, and the dark block from `:root[data-theme="dark"]` (keep reading the `prefers-color-scheme` block until 2.1 removes it). Add a 3:1 non-text group: `--input` on `--background` and on `--card`, `--ring` on `--background`, in both schemes. Add danger text pairs (`--destructive` on `--destructive-muted`). Run it against today's tokens, using today's `destructive/10` (light) and `destructive/20` (dark) composited as the muted value, and show it failing at 1.26:1 and on the danger pair (the spike figures 4.39:1 and 3.16:1 were linear-light blends; see verification.md). Record the output in `verification.md`. Test: `npm test -- design-tokens` in `frontend/`.
 
 ## 2. Tokens and switch
 
