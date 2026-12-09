@@ -9,7 +9,7 @@
 
 ## 3. Startup fill and status
 
-- [ ] 3.1 Lifespan fill after `recover_interrupted` with `STARTUP_DB_WAIT`: one idempotent `UPDATE … WHERE embedding_model IS NULL`, log the count; skipped when no embedding model is configured. Tests: fill and log; second start changes nothing; a later start with another model reports a mismatch; db down → rows stay NULL.
+- [x] 3.1 Lifespan fill after `recover_interrupted` with `STARTUP_DB_WAIT`: one idempotent `UPDATE … WHERE embedding_model IS NULL`, log the count; skipped when no embedding model is configured. Tests: fill and log; second start changes nothing; a later start with another model reports a mismatch; db down → rows stay NULL.
 - [ ] 3.2 `GET /models/embeddings/status` in `features/system` (query via a `features/documents` service function): `status`, `configured`, `indexed`, `unrecorded`. OpenAPI and response-bytes tests updated for the new endpoint.
 
 ## 4. Frontend

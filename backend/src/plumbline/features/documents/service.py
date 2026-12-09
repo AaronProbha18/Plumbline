@@ -91,6 +91,12 @@ def index_samples(
     return {"indexed": indexed, "failed": failed}
 
 
+def fill_unrecorded_models(conn: psycopg.Connection, model: str) -> int:
+    """Set the configured model on documents with none (made before it was recorded).
+    One idempotent UPDATE, so concurrent starts are safe. Returns how many were set."""
+    return repo.fill_unrecorded_model(conn, model)
+
+
 def list_documents(conn: psycopg.Connection) -> list[dict]:
     """Documents newest first, each with the collections it is in (`[]` for none)."""
     rows = repo.list_documents(conn)

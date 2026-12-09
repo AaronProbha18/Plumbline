@@ -14,6 +14,7 @@ from plumbline.features.chat import routes as chat
 from plumbline.features.collections import routes as collections
 from plumbline.features.conversations import routes as conversations
 from plumbline.features.documents import routes as documents
+from plumbline.features.documents import service as documents_service
 from plumbline.features.feedback import routes as feedback
 from plumbline.features.jobs import routes as jobs
 from plumbline.features.quality import routes as quality
@@ -82,6 +83,24 @@ def create_app() -> FastAPI:
         except Exception:  # Postgres down: start anyway, recover on the next start
             log.exception("could not recover interrupted jobs; skipped")
         else:
+            # Documents from before the model was recorded are taken to be in the
+            # configured model, once; it then names the model they are checked against.
+            # With no model configured there is nothing to record or check.
+            if settings.embeddings:
+                try:
+                    with pool.connection(timeout=STARTUP_DB_WAIT) as conn:
+                        filled = documents_service.fill_unrecorded_models(
+                            conn, settings.embeddings
+                        )
+                    if filled:
+                        # warning, not info: nothing here configures INFO logging
+                        log.warning(
+                            "recorded embedding model %s on %d documents that had none",
+                            settings.embeddings,
+                            filled,
+                        )
+                except Exception:
+                    log.exception("could not record the embedding model; skipped")
             # Documents the sweep missed (uploaded during it, before it existed, or
             # left by an interrupted one) wait for no upload. Never blocks startup.
             try:

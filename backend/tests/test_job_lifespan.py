@@ -9,12 +9,18 @@ from test_pool import _closed_port_url
 
 from plumbline.api.app import create_app
 from plumbline.api.deps import get_job_runner
+from plumbline.features.documents import service as documents_service
 from plumbline.features.starter_questions import service as sq_service
 from plumbline.infra.jobs import STARTUP_DB_WAIT, InProcessJobRunner
+from plumbline.ingest.pipeline import indexed_models, is_mismatch
 
 
-def _app(monkeypatch, url):
+def _app(monkeypatch, url, embeddings=None):
     monkeypatch.setenv("DATABASE_URL", url)
+    if embeddings:
+        monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", embeddings)
+    else:  # the startup fill runs only with a model configured; keep a dev shell's out
+        monkeypatch.delenv("PLUMBLINE_EMBEDDINGS", raising=False)
     return create_app()
 
 
@@ -199,3 +205,151 @@ def test_startup_logs_a_failing_submit_and_still_starts(
 
     (record,) = [r for r in app_logs if "starter questions sweep" in r.getMessage()]
     assert record.exc_info and record.exc_info[0] is RuntimeError
+
+
+def _models(database_url):
+    with psycopg.connect(database_url) as conn:
+        return conn.execute(
+            "SELECT public_id, embedding_model FROM documents ORDER BY public_id"
+        ).fetchall()
+
+
+def _unrecorded_doc(conn, public_id, hash_, model=None):
+    conn.execute(
+        "INSERT INTO documents (public_id, content_hash, title, filename, connector,"
+        " embedding_model) VALUES (%s, repeat(%s, 64), 'T', 't.pdf', 'pdf', %s)",
+        (public_id, hash_, model),
+    )
+
+
+def _fill_logs(records):
+    return [r.getMessage() for r in records if "embedding model" in r.getMessage()]
+
+
+@pytest.mark.db
+def test_startup_records_the_model_on_unrecorded_documents_and_logs_the_count(
+    migrate, database_url, monkeypatch, app_logs, queued_stays_queued
+):
+    migrate()
+    with psycopg.connect(database_url, autocommit=True) as conn:
+        _unrecorded_doc(conn, "doc_A", "a")
+        _unrecorded_doc(conn, "doc_B", "b")
+        _unrecorded_doc(conn, "doc_C", "c", model="fake:old")
+
+    with TestClient(_app(monkeypatch, database_url, "fake:new")):
+        pass
+
+    assert _models(database_url) == [
+        ("doc_A", "fake:new"),
+        ("doc_B", "fake:new"),
+        ("doc_C", "fake:old"),  # a recorded model is never overwritten
+    ]
+    assert _fill_logs(app_logs) == [
+        "recorded embedding model fake:new on 2 documents that had none"
+    ]
+
+
+@pytest.mark.db
+def test_a_second_start_changes_and_logs_nothing(
+    migrate, database_url, monkeypatch, app_logs, queued_stays_queued
+):
+    migrate()
+    with psycopg.connect(database_url, autocommit=True) as conn:
+        _unrecorded_doc(conn, "doc_A", "a")
+    with TestClient(_app(monkeypatch, database_url, "fake:new")):
+        pass
+    app_logs.clear()
+
+    with TestClient(_app(monkeypatch, database_url, "fake:new")):
+        pass
+
+    assert _models(database_url) == [("doc_A", "fake:new")]
+    assert _fill_logs(app_logs) == []
+
+
+@pytest.mark.db
+def test_a_later_start_with_another_model_leaves_ids_and_is_a_mismatch(
+    migrate, database_url, monkeypatch, queued_stays_queued
+):
+    migrate()
+    with psycopg.connect(database_url, autocommit=True) as conn:
+        _unrecorded_doc(conn, "doc_A", "a")
+    with TestClient(_app(monkeypatch, database_url, "fake:model-a")):
+        pass
+
+    with TestClient(_app(monkeypatch, database_url, "fake:model-b")):
+        pass
+
+    assert _models(database_url) == [("doc_A", "fake:model-a")]
+    with psycopg.connect(database_url) as conn:
+        assert is_mismatch(indexed_models(conn), "fake:model-b")
+
+
+@pytest.mark.db
+def test_no_configured_model_skips_the_fill(
+    migrate, database_url, monkeypatch, queued_stays_queued
+):
+    migrate()
+    with psycopg.connect(database_url, autocommit=True) as conn:
+        _unrecorded_doc(conn, "doc_A", "a")
+    calls = []
+    monkeypatch.setattr(
+        documents_service, "fill_unrecorded_models", lambda *a: calls.append(a)
+    )
+
+    with TestClient(_app(monkeypatch, database_url)):
+        pass
+
+    assert calls == []
+    assert _models(database_url) == [("doc_A", None)]
+
+
+def test_no_fill_is_attempted_after_a_failed_recovery(monkeypatch):
+    def fail(self):
+        raise RuntimeError("down")
+
+    calls = []
+    monkeypatch.setattr(InProcessJobRunner, "recover_interrupted", fail)
+    monkeypatch.setattr(
+        documents_service, "fill_unrecorded_models", lambda *a: calls.append(a)
+    )
+
+    with TestClient(_app(monkeypatch, _closed_port_url(), "fake:new")):
+        pass
+
+    assert calls == []
+
+
+@pytest.mark.db
+def test_a_timed_out_fill_leaves_the_rows_null_and_the_next_start_fills_them(
+    migrate, database_url, monkeypatch, app_logs, queued_stays_queued
+):
+    migrate()
+    with psycopg.connect(database_url, autocommit=True) as conn:
+        _unrecorded_doc(conn, "doc_A", "a")
+    real, waits = ConnectionPool.connection, []
+
+    def connection(self, timeout=None):
+        waits.append(timeout)
+        if len(waits) == 2:  # the fill's connection; the first is recovery's
+            time.sleep(timeout)
+            raise PoolTimeout("no connection")
+        return real(self, timeout=timeout)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(ConnectionPool, "connection", connection)
+        start = time.monotonic()
+        with TestClient(_app(monkeypatch, database_url, "fake:new")):
+            elapsed = time.monotonic() - start
+
+    assert waits[:2] == [STARTUP_DB_WAIT, STARTUP_DB_WAIT]
+    assert elapsed < 2 * STARTUP_DB_WAIT + 1
+    assert _models(database_url) == [("doc_A", None)]
+    assert any(
+        "could not record the embedding model" in r.getMessage() for r in app_logs
+    )
+
+    with TestClient(_app(monkeypatch, database_url, "fake:new")):
+        pass
+
+    assert _models(database_url) == [("doc_A", "fake:new")]
