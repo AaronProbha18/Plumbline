@@ -13,6 +13,7 @@ COLUMNS = {
         "title",
         "filename",
         "connector",
+        "embedding_model",
         "created_at",
     ],
     "chunks": ["id", "document_id", "ordinal", "text", "locator", "embedding"],
