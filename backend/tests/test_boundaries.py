@@ -300,11 +300,17 @@ def test_feature_schemas_import_only_pydantic_stdlib_and_core():
 
 # Package-root modules not yet moved into a layer. #182 moves them and then asserts
 # the package root holds only layers; delete this set there.
-ROOT_FILES = {"models.py", "db.py", "model_status.py"}
+ROOT_FILES = {"db.py", "model_status.py"}
 
 # Composition roots: the only files outside infra/ that may import plumbline.infra
 # (ADR 0005). `features/*/cli.py` is matched by pattern in `_is_composition_root`.
-COMPOSITION_ROOTS = {"api/app.py", "api/deps.py", "evals/runner.py"}
+# `model_status.py` is here only until #182 task 2.1 moves it into infra/.
+COMPOSITION_ROOTS = {
+    "api/app.py",
+    "api/deps.py",
+    "evals/runner.py",
+    "model_status.py",
+}
 
 
 def _is_composition_root(rel: str) -> bool:

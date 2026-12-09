@@ -7,13 +7,13 @@ from typing import Annotated
 import psycopg
 from fastapi import Depends, Request
 
-from plumbline import models
 from plumbline.connectors import FileConnector
 from plumbline.connectors.registry import load_connectors
 from plumbline.core.protocols import JobRunner, Retriever
 from plumbline.core.settings import Settings
 from plumbline.features.collections import service as collections_service
 from plumbline.features.conversations import service as conversations_service
+from plumbline.infra import models
 from plumbline.infra.pgvector import PgVectorRetriever
 
 

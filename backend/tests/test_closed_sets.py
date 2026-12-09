@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
-from plumbline import model_status, models
+from plumbline import model_status
 from plumbline.api.app import app
 from plumbline.core.settings import Settings
 from plumbline.core.vocab import FeedbackReason
@@ -24,6 +24,7 @@ from plumbline.features.quality.service import load_quality
 from plumbline.features.system.schemas import HealthResponse, ModelStatus
 from plumbline.features.unanswered.schemas import DismissalReason, UnansweredReason
 from plumbline.features.unanswered.service import list_groups
+from plumbline.infra import models
 
 QUALITY = Path(__file__).parent / "fixtures" / "quality"
 RUNNING = {"llm": "fake:chat", "embeddings": "fake:embed", "threshold": 0.3}

@@ -2,7 +2,7 @@ Every commit keeps the full backend suite green, including `test_openapi_contrac
 
 ## 1. Models
 
-- [ ] 1.1 Move `models.py` to `infra/models.py`; update `api/deps.py`, `evals/runner.py`, `scripts/retrieval_parity.py`, `tests/test_models.py`, `tests/test_closed_sets.py`; drop `models.py` from `ROOT_FILES`. Test: suite; ruff on `backend/` and `scripts/`.
+- [x] 1.1 Move `models.py` to `infra/models.py`; update `api/deps.py`, `evals/runner.py`, `scripts/retrieval_parity.py`, `tests/test_models.py`, `tests/test_closed_sets.py`; drop `models.py` from `ROOT_FILES`. Test: suite; ruff on `backend/` and `scripts/`.
 
 ## 2. Model status, db and the root rules
 

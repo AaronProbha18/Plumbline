@@ -8,8 +8,8 @@ from concurrent.futures import TimeoutError as FutureTimeout
 
 import httpx
 
-from plumbline import models
 from plumbline.core.settings import Settings
+from plumbline.infra import models
 
 log = logging.getLogger(__name__)
 

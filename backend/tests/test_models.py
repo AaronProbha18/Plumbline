@@ -4,8 +4,8 @@ import urllib.request
 import pytest
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
-from plumbline import models
 from plumbline.core.settings import Settings
+from plumbline.infra import models
 
 
 class _StubEmbeddings:

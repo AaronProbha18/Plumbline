@@ -9,8 +9,9 @@ import httpx
 import pytest
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
-from plumbline import model_status, models
+from plumbline import model_status
 from plumbline.core.settings import Settings
+from plumbline.infra import models
 
 TAGS = {"models": [{"name": "llama3.1:8b"}, {"name": "nomic-embed-text:latest"}]}
 
