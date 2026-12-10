@@ -17,6 +17,7 @@ The shell and four pages don't match the new design (boards "Component · Sideba
 - Spec deltas: `chat-ui` (message-action visibility), `saved-conversations` (chat-row action visibility), `app-shell` (narrow window).
 
 **Overlap, kept out on purpose:**
+- **#209 (theme switch, PR #215)** puts a light/dark switch at the right of every page header. Below 640px (`sm`) the page action and the scope switcher move to a second row, so the switch stays on the title row at 360px. This change builds on that header layout and does not undo it.
 - **#213 (tooltips)** adds tooltips to chat rename and delete, document delete and the Open menu button. This change keeps every `aria-label` as it is and adds no tooltips. If it moves the menu button, #213 puts the tooltip wherever the button ends up.
 - **#212 (toasts)** turns the Re-check all summary, the Connectors re-check result and delete outcomes into toasts. This change leaves those messages as they are. The success colour applies only to the per-row result (`UnansweredPage.tsx:233`), which #212 keeps inline.
 
