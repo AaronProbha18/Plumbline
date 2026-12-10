@@ -23,7 +23,8 @@ const PAIRS: [text: string, background: string][] = [
   ['--foreground', '--accent'], // a citation chip hovered: text-foreground on bg-accent
   ['--popover-foreground', '--popover'], // menus
   ['--muted-foreground', '--popover'], // the menu's "Add to collections" heading
-  ['--background', '--foreground'], // tooltips
+  ['--background', '--foreground'], // the Undo toast
+  ['--tooltip-foreground', '--tooltip'], // tooltips
   ['--foreground', '--card'], // the model name in the sidebar card
   ['--muted-foreground', '--card'], // the card's Model label
   ['--success', '--card'], // the card's Active status
