@@ -270,7 +270,7 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
                     <span className={CHIP}>{reasonText(item)}</span>
                     {dismissed && dismissedReason(item) && <span className={CHIP}>{dismissedReason(item)}</span>}
                     {!dismissed && item.may_be_answered && <span className={CHIP}>May be answered now</span>}
-                    {rowState[item.id] === 'still' && <span role="status" className="text-success">Still not answered</span>}
+                    {rowState[item.id] === 'still' && <span role="status">Still not answered</span>}
                     {rowState[item.id] === 'error' && (
                       <span role="status" className="text-destructive">
                         Re-check failed. Try again.
