@@ -29,7 +29,21 @@ describe('ChatHeader', () => {
     expect(html).toContain('&lt;script&gt;')
   })
 
-  it('is read-only: no control in it', () => {
-    expect(render('t', 3)).not.toMatch(/<(button|input|select|textarea|a)\b/)
+  it('is read-only: no control in it but the theme switch', () => {
+    const withoutSwitch = render('t', 3).replace(/<button[^>]*role="switch".*?<\/button>/s, '')
+    expect(withoutSwitch).not.toMatch(/<(button|input|select|textarea|a)\b/)
+  })
+
+  it('puts the theme switch last, after the scope control, and keeps it on the first row', () => {
+    const html = renderToStaticMarkup(
+      <ChatHeader title="t" documentCount={3}>
+        <span>scope control</span>
+      </ChatHeader>,
+    )
+
+    expect(html.indexOf('scope control')).toBeLessThan(html.indexOf('role="switch"'))
+    expect(html).toContain('<div class="min-w-0 flex-1">') // the title never decides the wrap
+    expect(html).toContain('<div class="order-2 shrink-0 sm:order-3">') // the switch is its own non-shrinking item
+    expect(html).toContain('<div class="order-3 w-full sm:order-2 sm:w-auto"><span>scope control') // the scope control wraps, not the switch
   })
 })

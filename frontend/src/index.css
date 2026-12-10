@@ -1,56 +1,67 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.54 0 0); /* shadcn default 0.556 was 4.34:1 on --muted; this is 4.64:1 (5.06:1 on --background) */
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.6 0 0);
-  --success: oklch(0.45 0.12 155); /* the Model card's Active status */
-  --warning: oklch(0.4 0.08 75); /* the embedding model banner's title and icon */
-  --warning-muted: oklch(0.97 0.025 85); /* the banner's surface */
-  --warning-border: oklch(0.85 0.06 85);
+  --background: #FCFBF8; /* page */
+  --foreground: #1C1B18;
+  --card: #FFFFFF; /* surface */
+  --card-foreground: #1C1B18;
+  --popover: #FFFFFF;
+  --popover-foreground: #1C1B18;
+  --sidebar: #F5F3EE;
+  --primary: #1C1B18;
+  --primary-foreground: #FFFFFF;
+  --secondary: #F0EDE6; /* subtle */
+  --secondary-foreground: #1C1B18;
+  --muted: #F0EDE6;
+  --muted-foreground: #5F5B53; /* secondary text */
+  --accent: #F0EDE6; /* the hover surface; the board's accent is --brand */
+  --accent-foreground: #1C1B18;
+  --brand: #B7791F;
+  --brand-muted: #FBF1DC;
+  --brand-foreground: #7A4F0B;
+  --destructive: #B42318; /* danger */
+  --destructive-muted: #FDECEA;
+  --destructive-solid: #B42318;
+  --border: #E5E1D8; /* divider */
+  --input: #8D887D; /* field edge */
+  --ring: #B7791F;
+  --success: #2F7D4F; /* the Model card's Active status */
+  --warning: #5A3D0A; /* the embedding model banner's title and icon */
+  --warning-muted: #FBF3E2; /* the banner's surface */
+  --warning-border: #E2C88E; /* 1.48:1 on --warning-muted: a decorative edge, the toast and marker carry text and an icon */
   --radius: 0.625rem;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --success: oklch(0.75 0.15 155);
-    --warning: oklch(0.85 0.1 85);
-    --warning-muted: oklch(0.22 0.03 80);
-    --warning-border: oklch(0.38 0.07 80);
-  }
+:root[data-theme="dark"] {
+  --background: #121110;
+  --foreground: #F2F0EA;
+  --card: #1A1917;
+  --card-foreground: #F2F0EA;
+  --popover: #1A1917;
+  --popover-foreground: #F2F0EA;
+  --sidebar: #161513;
+  --primary: #F2F0EA;
+  --primary-foreground: #1A1917;
+  --secondary: #24221F;
+  --secondary-foreground: #F2F0EA;
+  --muted: #24221F;
+  --muted-foreground: #A8A49B;
+  --accent: #24221F;
+  --accent-foreground: #F2F0EA;
+  --brand: #E0A84A;
+  --brand-muted: #2E2410;
+  --brand-foreground: #F2C877;
+  --destructive: #F08C7E;
+  --destructive-muted: #3A1A16;
+  --destructive-solid: #C4321C; /* white text */
+  --border: #2E2C28;
+  --input: #6E6A62;
+  --ring: #E0A84A;
+  --success: #6CC08E;
+  --warning: #F2C877;
+  --warning-muted: #221A0C;
+  --warning-border: #5C4419; /* 1.88:1 on --warning-muted, as above */
 }
 @theme inline {
   --color-background: var(--background);
@@ -67,7 +78,13 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-brand: var(--brand);
+  --color-brand-muted: var(--brand-muted);
+  --color-brand-foreground: var(--brand-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-muted: var(--destructive-muted);
+  --color-destructive-solid: var(--destructive-solid);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-warning-muted: var(--warning-muted);
@@ -75,6 +92,13 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --text-display: 1.875rem; /* 30px */
+  --text-title: 1.5rem; /* 24px */
+  --text-heading: 1.125rem; /* 18px */
+  --text-lead: 0.9375rem; /* 15px */
+  --text-body: 0.875rem; /* 14px */
+  --text-small: 0.8125rem; /* 13px */
+  --text-caption: 0.75rem; /* 12px */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

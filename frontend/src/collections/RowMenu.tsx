@@ -26,7 +26,7 @@ export function RowMenu({ title, collections, memberOf, onToggle, onNew }: Props
         <Menu.Positioner align="end" sideOffset={4}>
           <Menu.Popup className="min-w-48 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg">
             <Menu.Group>
-              <Menu.GroupLabel className="px-3 pt-1.5 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+              <Menu.GroupLabel className="px-3 pt-1.5 pb-1 text-caption font-semibold tracking-wider text-muted-foreground uppercase">
                 Add to collections
               </Menu.GroupLabel>
               {collections.map((c) => (

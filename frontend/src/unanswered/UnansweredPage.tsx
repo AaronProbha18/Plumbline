@@ -104,7 +104,7 @@ function DismissControl({ item, onDismiss }: { item: UnansweredItem; onDismiss: 
                     />
                     <span>
                       <span className="block text-sm font-semibold">{r.label}</span>
-                      <span className="block text-[13px] text-muted-foreground">{r.hint}</span>
+                      <span className="block text-small text-muted-foreground">{r.hint}</span>
                     </span>
                   </label>
                 ))}
@@ -212,17 +212,26 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
         </p>
         {items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {dismissed
-              ? 'No dismissed questions.'
-              : "Nothing here yet. Questions Plumbline can't answer, and answers marked wrong, will appear here."}
+            {dismissed ? (
+              'No dismissed questions.'
+            ) : counts.dismissed > 0 ? (
+              <>
+                No open questions ·{' '}
+                <Button type="button" variant="link" className={`h-auto p-0 ${FOCUS}`} onClick={() => onDismissed(true)}>
+                  {`${counts.dismissed} dismissed`}
+                </Button>
+              </>
+            ) : (
+              "Nothing here yet. Questions Plumbline can't answer, and answers marked wrong, will appear here."
+            )}
           </p>
         ) : (
           <ul className="divide-y divide-border rounded-xl border border-border">
             {items.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4">
                 <div className="min-w-0 flex-[1_1_20rem]">
-                  <p className="text-[15px] font-semibold">{item.question}</p>
-                  <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+                  <p className="text-lead font-semibold">{item.question}</p>
+                  <p className="mt-1.5 flex flex-wrap items-center gap-2 text-small text-muted-foreground">
                     {`Asked ${item.count} ${item.count === 1 ? 'time' : 'times'}`} · last{' '}
                     {new Date(item.last_asked_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}
                     {dismissed && item.dismissed_at && ` · dismissed ${new Date(item.dismissed_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}`}
@@ -278,7 +287,7 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
           </ul>
         )}
         {total > items.length && (
-          <p className="text-[13px] text-muted-foreground">{`Showing the ${items.length} most recent of ${total}`}</p>
+          <p className="text-small text-muted-foreground">{`Showing the ${items.length} most recent of ${total}`}</p>
         )}
         {undo && (
           <div role="status" className="flex items-center gap-3 self-start rounded-[10px] bg-foreground py-2.5 pr-3 pl-4 text-sm text-background">
@@ -286,14 +295,14 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
             <button
               type="button"
               onClick={() => onRestore(undo.id)}
-              className={`inline-flex min-h-8 items-center gap-1.5 rounded-md bg-background/15 px-2.5 text-[13px] font-semibold ${FOCUS}`}
+              className={`inline-flex min-h-8 items-center gap-1.5 rounded-md bg-background/15 px-2.5 text-small font-semibold ${FOCUS}`}
             >
               <Undo2Icon aria-hidden="true" className="size-3.5 shrink-0" />
               Undo
             </button>
           </div>
         )}
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-small text-muted-foreground">
           {dismissed
             ? 'Dismissed questions stay hidden from the list and the sidebar count. Restoring one brings it back with its full count.'
             : 'Dismissing hides a question but keeps its answers and feedback. If it is asked again, it stays dismissed and its count still goes up.'}
