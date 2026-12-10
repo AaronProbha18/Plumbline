@@ -52,7 +52,7 @@ test('a failed rename is an error toast with Try again, which sends it again', a
 
   expect((await screen.findByRole('alert')).textContent).toContain("Couldn't rename the chat")
   patchStatus = 200
-  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  await user.click(screen.getByRole('button', { name: 'Try again', hidden: true }))
 
   expect(await screen.findByText("Renamed the chat to 'Beta notes'")).toBeTruthy()
   expect(requests.filter((r) => r.startsWith('PATCH'))).toHaveLength(2)

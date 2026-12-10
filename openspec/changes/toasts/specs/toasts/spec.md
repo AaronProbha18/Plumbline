@@ -8,7 +8,7 @@ The app SHALL show action results in one region named "Notifications": bottom-ri
 
 - **GIVEN** each variant (success, info, warning, error)
 - **WHEN** it is shown
-- **THEN** it renders with the matching icon and theme tokens, with `role="alert"` for error and `role="status"` otherwise
+- **THEN** it renders with the matching icon and theme tokens, announced exactly once: an error through a `role="alert"` (Base UI `priority: high`, the toast itself an `alertdialog` hidden from assistive tech until the region has focus), every other variant through the Notifications region's polite live region
 
 #### Scenario: Focus and keyboard
 

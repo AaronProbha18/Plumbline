@@ -13,26 +13,40 @@ afterEach(() => {
 })
 
 const region = () => screen.getByRole('region', { name: 'Notifications' })
-const items = () => screen.queryAllByRole('dialog')
+// An error is an alertdialog, hidden from assistive tech until the region has focus (its hidden alert announces it), so look it up by DOM, not role.
+const items = () => [...document.querySelectorAll<HTMLElement>('[role=dialog],[role=alertdialog]')]
+const button = (name: string) => screen.getByRole('button', { name, hidden: true })
 const show = (t: ToastInput) => act(() => void useToast().show(t))
 const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
 
 test.each([
-  ['success', 'status', 'circle-check'],
-  ['info', 'status', 'info'],
-  ['warning', 'status', 'triangle-alert'],
-  ['error', 'alert', 'circle-alert'],
-] as const)('%s toast has role %s and its icon', (variant, role, icon) => {
+  ['success', 'circle-check'],
+  ['info', 'info'],
+  ['warning', 'triangle-alert'],
+  ['error', 'circle-alert'],
+] as const)('%s toast shows its text and icon in the polite Notifications region', (variant, icon) => {
   const { baseElement } = render(<Toaster />)
   show({ variant, title: 'Saved the notes', detail: 'It is in the list.', mono: 'model:1' })
 
-  const live = screen.getByRole(role)
-  expect(live.textContent).toContain('Saved the notes')
-  expect(live.textContent).toContain('It is in the list.')
-  expect(live.textContent).toContain('model:1')
-  expect(live.querySelector(`svg.lucide-${icon}`)).not.toBeNull()
-  expect(screen.queryAllByRole(role === 'alert' ? 'status' : 'alert')).toHaveLength(0)
+  const item = items()[0]
+  expect(region().getAttribute('aria-live')).toBe('polite')
+  expect(region().contains(item)).toBe(true)
+  expect(item.textContent).toContain('Saved the notes')
+  expect(item.textContent).toContain('It is in the list.')
+  expect(item.textContent).toContain('model:1')
+  expect(item.querySelector(`svg.lucide-${icon}`)).not.toBeNull()
   expect(baseElement.querySelector('[data-type="' + variant + '"]')).not.toBeNull()
+})
+
+test('an error is also an alert with its title and detail, and the others are not', () => {
+  render(<Toaster />)
+  show({ variant: 'success', title: 'Fine' })
+  expect(screen.queryAllByRole('alert')).toHaveLength(0)
+
+  show({ variant: 'error', title: "Couldn't save", detail: 'Try again.', key: 'e' })
+
+  expect(screen.getByRole('alert').textContent).toContain("Couldn't save")
+  expect(screen.getByRole('alert').textContent).toContain('Try again.')
 })
 
 test('a toast is a region, does not take focus, F6 reaches the region, and Dismiss is a named button', () => {
@@ -181,9 +195,38 @@ test('actions run, then close the toast', () => {
   const onClick = vi.fn()
   show({ variant: 'error', title: "Couldn't delete", actions: [{ label: 'Try again', onClick }, { label: 'View', onClick: () => {} }] })
 
-  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  fireEvent.click(button('Try again'))
   wait(1000)
 
   expect(onClick).toHaveBeenCalledOnce()
   expect(items()).toHaveLength(0)
+})
+
+/** The text of `el` without anything aria-hidden (an error toast hides itself and is announced by its hidden alert). */
+function visibleText(el: HTMLElement) {
+  const copy = el.cloneNode(true) as HTMLElement
+  copy.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove())
+  return copy.textContent ?? ''
+}
+
+/** Elements that announce `text`: a live region (aria-live not off, or role alert/status) outside any aria-hidden subtree. */
+function announcers(text: string) {
+  return [...document.body.querySelectorAll<HTMLElement>('*')].filter((el) => {
+    if (!visibleText(el).includes(text) || el.closest('[aria-hidden="true"]')) return false
+    const live = el.getAttribute('aria-live')
+    const role = el.getAttribute('role')
+    return (live !== null && live !== 'off') || role === 'alert' || role === 'status'
+  })
+}
+
+test.each(['error', 'warning', 'info', 'success'] as const)('a %s toast is announced once, not by two nested live regions', (variant) => {
+  render(<Toaster />)
+  show({ variant, title: 'Announced exactly once' })
+
+  // The Viewport's polite region wraps every toast, so any second live source inside it (a role on
+  // the toast) is a duplicate; an error's alert must then be the only one, outside the polite region.
+  const sources = announcers('Announced exactly once')
+  const outermost = sources.filter((el) => !sources.some((o) => o !== el && o.contains(el)))
+  expect(sources.length).toBe(outermost.length)
+  expect(sources.length).toBe(1)
 })

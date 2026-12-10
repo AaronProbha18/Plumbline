@@ -120,7 +120,7 @@ test('a failed toggle is an error toast with Try again', async () => {
   await user.click(await screen.findByRole('menuitemcheckbox', { name: /Onboarding/ }))
 
   expect((await screen.findByRole('alert')).textContent).toContain("Couldn't add 'Leave Policy' to 'Onboarding'")
-  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Try again', hidden: true })).toBeTruthy()
 })
 
 test('New collection in the row menu creates it and adds the document', async () => {

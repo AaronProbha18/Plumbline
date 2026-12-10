@@ -22,7 +22,8 @@ const UNDO_MS = 10_000
 /** Base UI fields for a toast. `timeout: 0` means it stays until dismissed. */
 function fields(t: Omit<ToastInput, 'key' | 'onClose'>) {
   const timeout = t.variant === 'warning' || t.variant === 'error' ? 0 : t.actions?.some((a) => a?.label === 'Undo') ? UNDO_MS : AUTO_HIDE_MS
-  return { type: t.variant, title: t.title, description: t.detail, timeout, data: { mono: t.mono, actions: t.actions } }
+  // An error is `high` priority: Base UI then announces it once through its own hidden alert and hides the toast itself from assistive tech until the region has focus. The others are announced by the region's polite live region.
+  return { type: t.variant, priority: t.variant === 'error' ? ('high' as const) : ('low' as const), title: t.title, description: t.detail, timeout, data: { mono: t.mono, actions: t.actions } }
 }
 
 export const toasts = {

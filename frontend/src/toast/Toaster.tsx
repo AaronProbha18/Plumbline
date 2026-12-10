@@ -21,7 +21,7 @@ function Item({ toast }: { toast: Toast.Root.ToastObject<ToastData> }) {
       toast={toast}
       className={`flex rounded-[14px] border bg-card py-3.5 pr-3.5 pl-4 shadow-lg outline-none focus-visible:ring-3 focus-visible:ring-ring ${variant === 'warning' ? 'border-warning-border' : 'border-border'}`}
     >
-      <Toast.Content role={variant === 'error' ? 'alert' : 'status'} className="flex min-w-0 grow gap-3">
+      <Toast.Content className="flex min-w-0 grow gap-3">
         <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${chip}`}>
           <Icon aria-hidden="true" className="size-4" />
         </span>

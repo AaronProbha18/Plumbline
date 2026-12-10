@@ -39,7 +39,7 @@ test('a failure is an error toast with Try again, which runs it again', async ()
   await user.click(screen.getByRole('button', { name: 'Try the sample documents' }))
   expect((await screen.findByRole('alert')).textContent).toContain("Couldn't add the sample documents")
   expect(onIndexed).not.toHaveBeenCalled()
-  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  await user.click(screen.getByRole('button', { name: 'Try again', hidden: true }))
 
   expect(await screen.findByText('Added the sample documents')).toBeTruthy()
   expect(fetchMock).toHaveBeenCalledTimes(2)

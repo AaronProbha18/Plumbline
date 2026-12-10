@@ -173,13 +173,13 @@ test('a failed send shows the item again with one Try again toast, also when it 
   expect(screen.getAllByRole('alert')).toHaveLength(1)
   expect(screen.getByRole('alert').textContent).toContain("Couldn't delete chat 1")
 
-  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Try again', hidden: true }))
   await wait(100)
 
   expect(hide).toHaveBeenCalledTimes(2)
   expect(sent()).toEqual(['DELETE /conversations/cnv_1', 'DELETE /conversations/cnv_1'])
   expect(unhide).toHaveBeenCalledTimes(2)
-  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  expect(document.querySelectorAll('[role=alertdialog]')).toHaveLength(1) // clicking in the region focuses it, so the hidden alert is gone
 })
 
 test('a request that throws is a failure too, and Try again can succeed', async () => {
@@ -189,7 +189,7 @@ test('a request that throws is a failure too, and Try again can succeed', async 
   await wait(10_100)
   expect(unhide).toHaveBeenCalledOnce()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Try again', hidden: true }))
   await wait(100)
 
   expect(sent()).toHaveLength(2)

@@ -104,7 +104,7 @@ test('a server error on create is an error toast with Try again, and keeps the f
   await user.click(screen.getByRole('button', { name: 'Create' }))
 
   expect((await screen.findByRole('alert')).textContent).toContain("Couldn't create 'x'")
-  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Try again', hidden: true })).toBeTruthy()
   expect(screen.getByLabelText('Collection name')).toBeTruthy()
   act(() => toasts.dismiss('collection-save-failed'))
 })

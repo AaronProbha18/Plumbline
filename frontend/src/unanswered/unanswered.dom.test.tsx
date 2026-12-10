@@ -355,7 +355,7 @@ test('a failed job says Re-check all stopped', async () => {
   await user.click(screen.getByRole('button', { name: 'Re-check all' }))
 
   expect((await screen.findByRole('alert')).textContent).toContain('Re-check all stopped')
-  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Try again', hidden: true })).toBeTruthy()
   expect((screen.getByRole('button', { name: 'Re-check all' }) as HTMLButtonElement).disabled).toBe(false)
 })
 

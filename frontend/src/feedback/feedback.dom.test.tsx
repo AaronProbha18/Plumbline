@@ -37,7 +37,7 @@ test('a failed send is an error toast with Try again, which sends the same ratin
 
   await user.click(screen.getByRole('button', { name: 'Good answer' }))
   expect((await screen.findByRole('alert')).textContent).toContain("Couldn't send your feedback")
-  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  await user.click(screen.getByRole('button', { name: 'Try again', hidden: true }))
 
   expect(await screen.findByText('Feedback sent')).toBeTruthy()
   expect(fetchMock).toHaveBeenCalledTimes(2)
