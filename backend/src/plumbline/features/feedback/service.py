@@ -31,7 +31,7 @@ def record_answer(
     answer_id = new_public_id("ans")
     # Copied, not joined: a cited document may be deleted later (#12).
     citations = [
-        {k: c[k] for k in ("document_id", "title", "filename", "locator")}
+        {k: c[k] for k in ("id", "document_id", "title", "filename", "locator", "text")}
         for c in result["citations"]
     ]
     repo.insert_answer(

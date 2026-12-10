@@ -9,13 +9,15 @@ documents.
 Plumbline stores this in its own database, on the machine that runs it:
 
 - the title, file name and passages of each document you add;
-- every question you ask and every answer, with its citations;
+- every question you ask and every answer, with its citations and the
+  passages quoted in them;
 - your ratings of answers and the comments you wrote;
 - the notes you wrote when dismissing an unanswered question.
 
 Plumbline has no retention limit yet. Questions, answers, ratings and notes
 stay until you delete the database. Deleting a document removes its
-passages but keeps the answers already given about it. See
+passages, including the ones quoted in saved answers, but keeps the answers
+already given about it. See
 [Your data](your-data.md) for where the database lives and how to back it
 up or delete it.
 
