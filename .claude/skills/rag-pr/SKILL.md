@@ -67,7 +67,7 @@ test -z "$(git rev-list HEAD..origin/<branch> 2>/dev/null)"   # refuse if origin
 git push -u origin <branch>
 test "$(git rev-parse HEAD)" = "$(git rev-parse origin/<branch>)"
 gh pr create --draft ...   # or gh pr edit
-gh issue edit ...
+gh issue edit <N> --remove-label <old status:*> --add-label <new status:*>
 bash scripts/board.sh <N> "<column>"'
 ```
 
