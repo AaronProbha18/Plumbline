@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
-import { type ConversationSummary, deleteConversation, listConversations, renameConversation } from './api'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { holdDelete } from '../toast/holdDelete'
+import { type ConversationSummary, conversationUrl, listConversations, renameConversation } from './api'
 
 /** The list fetch as data: the conversations, or null plus the message to show when it failed. */
 export async function loadConversations(): Promise<{ conversations: ConversationSummary[] | null; message: string }> {
@@ -20,20 +21,11 @@ export async function renameOutcome(id: string, title: string): Promise<string> 
   }
 }
 
-/** Deletes one chat; returns '' on success (404 = already gone) or the message to show. */
-export async function deleteOutcome(id: string): Promise<string> {
-  try {
-    await deleteConversation(id)
-    return ''
-  } catch {
-    return "Couldn't delete the chat. Try again."
-  }
-}
-
-/** The saved chats: fetched on mount and after refresh(), a rename or a delete. */
+/** The saved chats: fetched on mount and after refresh() or a rename. */
 export function useConversations() {
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [message, setMessage] = useState('')
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set()) // held deletes: filtered out, so Undo puts the chat back where it was
   const [version, setVersion] = useState(0)
   const refresh = useCallback(() => setVersion((v) => v + 1), [])
 
@@ -55,13 +47,35 @@ export function useConversations() {
     else refresh()
   }
 
-  /** Deletes a chat; true when it is gone. */
-  async function remove(id: string) {
-    const failure = await deleteOutcome(id)
-    if (failure) setMessage(failure)
-    else refresh()
-    return !failure
+  /**
+   * Hides a chat at once and deletes it after 10 s unless Undo is pressed. `onHide` and `onUnhide` run
+   * with it, and may navigate (synchronously): the open chat moves away, and Undo returns to it.
+   */
+  function remove(chat: ConversationSummary, { onHide, onUnhide }: { onHide?: () => void; onUnhide?: () => void } = {}) {
+    const id = chat.conversation_id
+    const set = (hide: boolean) =>
+      setHidden((h) => {
+        const next = new Set(h)
+        if (hide) next.add(id)
+        else next.delete(id)
+        return next
+      })
+    holdDelete({
+      key: `chat:${id}`,
+      url: conversationUrl(id),
+      title: `Deleted '${chat.title}'`,
+      failedTitle: `Couldn't delete '${chat.title}'`,
+      hide: () => {
+        set(true)
+        onHide?.()
+      },
+      unhide: () => {
+        set(false)
+        onUnhide?.()
+      },
+    })
   }
 
-  return { conversations, message, refresh, rename, remove }
+  const visible = useMemo(() => conversations.filter((c) => !hidden.has(c.conversation_id)), [conversations, hidden])
+  return { conversations: visible, message, refresh, rename, remove }
 }
