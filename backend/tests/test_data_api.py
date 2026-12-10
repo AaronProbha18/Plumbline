@@ -247,3 +247,39 @@ def test_a_running_job_survives_and_finishes(client, db, job_runner, job_handler
             break
         time.sleep(0.02)
     assert job["state"] == "succeeded" and job["error"] is None
+
+
+@pytest.mark.parametrize(
+    "content_type", ["text/plain", "application/x-www-form-urlencoded", None]
+)
+def test_a_json_body_not_sent_as_json_is_422_and_deletes_nothing(
+    client, db, content_type
+):
+    """A cross-site form or simple `fetch` can send text/plain with no preflight."""
+    _seed(db)
+    before = _counts(db)
+    headers = {"Content-Type": content_type} if content_type else {}
+
+    response = client.post(
+        "/data/delete-everything",
+        content=f'{{"confirm": "{PHRASE}", "include_documents": true}}',
+        headers=headers,
+    )
+
+    assert response.status_code == 422
+    assert _counts(db) == before
+
+
+def test_a_cross_site_preflight_gets_no_allow_origin(client):
+    """The app sends no CORS headers, so a browser blocks a cross-site call."""
+    response = client.options(
+        "/data/delete-everything",
+        headers={
+            "Origin": "https://example.invalid",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+
+    assert not response.is_success
+    assert not [h for h in response.headers if h.lower().startswith("access-control-")]
