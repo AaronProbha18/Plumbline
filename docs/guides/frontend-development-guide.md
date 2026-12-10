@@ -326,15 +326,21 @@ for an empty list, so abstentions show no sources without a special case:
 - **Content pages share one layout.** Documents, Connectors and Unanswered
   use `PageHeader` and `PageBody` (`shell/PageHeader.tsx`). The chat and
   first-run screens don't.
-- **The theme is a switch, System by default.** The sidebar control cycles
-  system, light and dark and stores the choice in `localStorage`
-  (`plumbline.theme`) ([ADR 0006](../adr/0006-theme-switch.md)). An inline
-  script in `index.html` sets `data-theme` on `<html>` to `light` or `dark`
-  before first paint, resolving System through `matchMedia`.
-  `@custom-variant dark` points Tailwind's `dark:` variant at
-  `[data-theme=dark]`, so `dark:` utilities and the tokens agree. Don't query `prefers-color-scheme` in CSS
-  or add a `.dark` class.
-- **Each text/background pair meets WCAG AA (≥ 4.5:1) in both themes.**
+- **The theme is a light/dark switch that follows the OS until it is
+  used.** `ThemeToggle` (`shell/ThemeToggle.tsx`) sits at the right of
+  `ChatHeader` and `PageHeader`, so a new page header gets it by using
+  `PageHeader`. With no stored theme the OS scheme shows and is followed. A
+  toggle to the OS's own scheme removes `plumbline.theme` from `localStorage`;
+  a toggle to the other scheme stores `light` or `dark`
+  ([ADR 0006](../adr/0006-theme-switch.md)). An inline script in
+  `index.html` sets `data-theme` on `<html>` to `light` or `dark` before first
+  paint. `@custom-variant dark` points Tailwind's `dark:` variant at
+  `[data-theme=dark]`, so `dark:` utilities and the tokens agree. Don't query
+  `prefers-color-scheme` in CSS or add a `.dark` class.
+- **The switch stays on the header's first row.** The title takes the spare
+  width (`flex-1`) and the scope control or page action wraps to a row of its
+  own below `sm`, ordered after the switch. Keep any new header content out of
+  the title row's width.- **Each text/background pair meets WCAG AA (≥ 4.5:1) in both themes.**
   An adjusted token carries its measured ratio in a comment. When you add
   or change a token, measure both themes; a default can fail:
 
