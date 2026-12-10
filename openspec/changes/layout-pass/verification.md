@@ -43,6 +43,7 @@ Not run: any browser check (REVIEW.md asks for light and dark). Not applicable: 
 
 - 3.2: the success colour is not used for "Still not answered" (approved change); tasks.md and the proposal say so.
 - 2.1: the strip became a real drop target; the drop scenarios were added to the chat-ui delta, not document-management, because the upload requirement lives in chat-ui.
+- Tests changed on purpose: the second uploader is gone, so the old focus contract ("keeps the upload input keyboard-reachable with a visible focus style", the label-wrapper regex, `a11y.test.tsx` file-input focus rule) has no target. Tab+Enter on the header Upload button and the drop tests replace it. The native `<select>` mapping test in `UnansweredPage.test.tsx` is replaced by combobox tests (options, requests for 7 days and All time, keyboard).
 - UNVERIFIED, owner's browser check: 360 px mobile bar, drop strip with a real drag, select popup, tick ring over a passing bar, no empty gap on Unanswered.
 
 ## Verdict

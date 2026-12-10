@@ -24,8 +24,8 @@ Pick one:
 === "Upload your own"
 
     Choose **Upload documents**. On the Documents page, choose **Upload**
-    (or drop a file on the strip below the title) and pick a PDF or Word (DOCX) file. When it is
-    ready, Plumbline shows "Indexed" with the title and the number of
+    and pick a PDF or Word (DOCX) file, or drop one on the strip below the
+    title. When it is ready, Plumbline shows "Indexed" with the title and the number of
     sections it found. If you add the same file again, it says the file
     is already indexed. Then choose **New chat** in the sidebar to go
     back to the chat.
