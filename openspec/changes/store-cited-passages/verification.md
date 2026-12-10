@@ -17,7 +17,7 @@ All run in this session from `D:\PROJECTS\plumbline-218` on branch `feat/218-sto
 | `python -m pytest -q -rs tests` (datamodel, Postgres via `docker exec` psql shim, `DATAMODEL_TEST_DATABASE_URL` set) | 51 passed, 0 skipped |
 | Drift: `alembic upgrade head` -> `drift_a`; `ddl.py` (`PLUMBLINE_EMBEDDING_DIM=8`) + `CREATE EXTENSION vector` -> `drift_b`; `tools/drift.py` | `no drift`, exit 0 (psql run through `docker exec` shim; throwaway DBs dropped). Run locally in this session. The `plumbline-drift` CI job also runs on the PR; it is not a required check, so look for it green there too. |
 
-Not run: `make` (not installed; same commands run directly). Manual browser check: left to the user (steps below). No eval: see Eval Results.
+Not run: `make` (not installed; same commands run directly). Browser check: see below. No eval: see Eval Results.
 
 ## Scenario Coverage
 
@@ -45,12 +45,14 @@ N/A per eval-plan (retrieval, prompts and the model are unchanged).
 - Commit `fc94a8d` (task 1.1) is not green on its own; its fixture landed in the next commit. The PR is squash-merged.
 - No GIN index on `answers.citations` (design: only if delete gets slow).
 
-## Manual browser check (user)
+## Manual browser check
 
-1. Ask a question and reload the chat; the card expands with the passage.
-2. Delete that document and reload; the card says "Source no longer indexed".
-3. Open a chat saved before this change; its cards show title and location only.
+Checked by the owner in a browser on 2026-12-10, in both themes (light and dark), against the demo conversation:
+
+1. Turn 1's card expands with the passage: pass.
+2. Turn 2 (saved before this change) shows the plain "Demo Handbook - p. 2" row: pass.
+3. After deleting the cited document and reloading, Turn 1 says "Source no longer indexed" and keeps its title and location: pass.
 
 ## Verdict
 
-PASS for every command above, including drift and `mkdocs build --strict`, all run locally in this session. Open: the manual browser check (user) and the CI `plumbline-drift` job on the PR.
+PASS. Every command above ran locally in this session, including drift and `mkdocs build --strict`, and the owner's browser check passed. The CI `plumbline-drift` job also runs on the PR.
