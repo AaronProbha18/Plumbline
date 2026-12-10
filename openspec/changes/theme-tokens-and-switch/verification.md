@@ -62,3 +62,56 @@ Owner-verified on 2026-12-10 with `npm run dev`. All seven steps passed:
 7. The #187 toast and the destructive button hover read correctly in both themes.
 
 The knob stays `bg-primary`, a neutral knob in each theme, by the owner's decision.
+
+## Checks Run
+
+Run on 2026-12-10 in `D:\PROJECTS\Plumbline-209` at the head of `feat/209-theme-tokens-switch`, after task 5.1 was recorded.
+
+| Command | Result |
+| --- | --- |
+| `npm run lint` (frontend/) | exit 0, no findings |
+| `npm run build` (frontend/) | exit 0; only the existing chunk-size warning |
+| `npm test` (frontend/) | exit 0, 66 files, 559 tests passed |
+| `openspec validate --all` | exit 0, 27 passed, 0 failed, includes `change/theme-tokens-and-switch` |
+| `python scripts/check_links.py` | exit 0, links ok (460 files) |
+| `mkdocs build --strict` | exit 0 |
+
+No `db-change` or `answer-quality-change` label, so no drift check or eval applies.
+
+## Confirms
+
+Scenario coverage for the app-shell "Theme switch" requirement:
+
+| Scenario | Covered by |
+| --- | --- |
+| Follows the OS by default | `themeSwitch.dom.test.tsx`: inline script "shows the OS scheme when no theme is stored"; switch "follows the OS while no theme is stored" |
+| Follows an OS change | same two tests, which change the OS scheme while open |
+| Toggle away from the OS and remember it | "stores the theme when it moves away from the OS ..."; `theme.test.ts` `saveTheme` |
+| Toggle back to the OS | "... removes the key when it moves back, and follows the OS again" |
+| No flash on load | "applies a stored theme over the OS scheme" and "shows the stored theme after a reload", which run the real inline script. jsdom cannot see first paint, so "no flash" rests on the owner's browser check (task 5.1) |
+| Storage blocked | "follows the OS when storage throws on access"; "still toggles for the session when storage is blocked"; `theme.test.ts` blocked-storage tests |
+| Name, state and keyboard | "reads checked when the theme is dark ...", "toggles with Space and with Enter", "keeps its accessible name when the tooltip opens", "hides its icons from assistive technology" |
+| Reduced motion | "slides the knob over 150ms and not at all under reduced motion", which asserts the classes. The real behaviour is the owner's browser check |
+
+Other proofs:
+
+- Contrast: `design-tokens.test.ts` passes every 4.5:1 text pair and the 3:1 non-text group in both schemes, plus the translucent danger surfaces and the destructive button's four combinations. The destructive button ratios are 5.75 and 6.54 resting, and 4.54 and 5.61 hover over the page.
+- Type scale: the guard finds no `text-[<n>px]` in `src`, and `src/lib/utils.test.ts` shows `cn` keeps a size and a text colour together.
+- Docs: ADR 0006 and guide section 6 describe the light and dark header switch.
+
+Gaps:
+
+- Layout at 360px and the first-paint flash are asserted by structure and classes only, then confirmed by the owner in the browser (task 5.1, 2026-12-10).
+- The gamma-blend figures come from the test's own blend, not a browser measurement.
+
+## Deviation
+
+- The switch lives in the page headers at the right, not in the sidebar footer as the first plan said. Issue #209, the proposal, spec, tasks, ADR and guide were amended to match. The narrow-width collapse of the scope switcher is split to #222.
+- Pre-change danger figures are 3.99:1 (light) and 5.30:1 (dark, passes), not the spike's 4.39:1 and 3.16:1 (see the correction above).
+- `--warning-border` is a decorative edge and is not held to 3:1 (owner approved).
+- Destructive button: `bg-destructive-muted` at rest and `bg-destructive/20` on hover replace the translucent destructive button backgrounds (owner approved).
+- Commit ced5a01 fails 2 tests, fixed by 90f66d4. Left as is because the PR is squash-merged.
+
+## Verdict
+
+PASS
