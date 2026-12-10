@@ -65,13 +65,13 @@ The knob stays `bg-primary`, a neutral knob in each theme, by the owner's decisi
 
 ## Checks Run
 
-Run on 2026-12-10 in `D:\PROJECTS\Plumbline-209` at the head of `feat/209-theme-tokens-switch`, after task 5.1 was recorded.
+Run on 2026-12-10 in `D:\PROJECTS\Plumbline-209` at the head of `feat/209-theme-tokens-switch`, after task 5.1 was recorded and re-run after the review fixes (unused `readTheme` removed, user guide section, ADR 0003 note). `npx tsc -b` also exits 0.
 
 | Command | Result |
 | --- | --- |
 | `npm run lint` (frontend/) | exit 0, no findings |
 | `npm run build` (frontend/) | exit 0; only the existing chunk-size warning |
-| `npm test` (frontend/) | exit 0, 66 files, 559 tests passed |
+| `npm test` (frontend/) | exit 0, 66 files, 558 tests passed |
 | `openspec validate --all` | exit 0, 27 passed, 0 failed, includes `change/theme-tokens-and-switch` |
 | `python scripts/check_links.py` | exit 0, links ok (460 files) |
 | `mkdocs build --strict` | exit 0 |
