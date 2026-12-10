@@ -5,8 +5,8 @@
 ## 2. Tokens and switch
 
 - [x] 2.1 `index.css`: the board palette as hex, mapped as in the proposal. Dark block becomes `:root[data-theme="dark"]`, add `@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *))`, add the new tokens to `@theme inline`. Remove the old `prefers-color-scheme` branch from the parser. Re-measured pairs cover the #187 toast and Sidebar marker (`--warning` on `--warning-muted`, `--warning-border` used as a border) in both schemes, with no change to those components. Every 4.5:1 pair and 3:1 check passes. Test: `npm test -- design-tokens`.
-- [x] 2.2 `index.html`: inline script before the app bundle reads `plumbline.theme` (try/catch), resolves `system` via `matchMedia('(prefers-color-scheme: dark)')`, sets `document.documentElement.dataset.theme`, and listens for OS changes while the choice is system. `shell/theme.ts` (pattern from `collapsed.ts`): read/write the choice, apply it, `useTheme()` cycle. Unit tests for read/write with blocked storage and the cycle order.
-- [x] 2.3 `Sidebar.tsx`: theme control next to Docs (icon button with an accessible name naming the current choice, `Tip` when collapsed) that cycles system -> light -> dark. Test in `Sidebar.test.tsx` covering the app-shell "Theme switch" scenarios.
+- [x] 2.2 `index.html`: inline script before the app bundle reads `plumbline.theme` (try/catch; `light` or `dark`, anything else is no choice), falls back to `matchMedia('(prefers-color-scheme: dark)')`, sets `document.documentElement.dataset.theme`, and listens for OS changes only while no theme is stored or chosen. `shell/theme.ts` (pattern from `collapsed.ts`): read, write and remove the stored theme, remove the key when a toggle matches the OS, `useTheme()` toggle. Unit tests for read/write/remove with blocked storage and for the match-the-OS rule.
+- [x] 2.3 `ThemeToggle.tsx` and the headers: a `role="switch"` named "Dark theme" (60x34 pill, 26px knob, sun and moon icons, 150ms slide, none under reduced motion, `--ring` focus ring) in a tooltip describing the action, at the right of `ChatHeader` (right of the scope switcher) and `PageHeader` (right of the action), sharing the title's row so it stays on the first row at narrow widths. The sidebar has no theme control. Tests covering the app-shell "Theme switch" scenarios.
 
 ## 3. Type scale
 
@@ -14,7 +14,7 @@
 
 ## 4. Docs
 
-- [x] 4.1 `docs/adr/0006-theme-switch.md` records the decisions made in triage: `data-theme` on `<html>`, with the inline script choosing light or dark for "system"; hex tokens as given by the board; system as the default; the choice stored per browser in `localStorage`. It replaces "dark mode follows the OS". `docs/guides/frontend-development-guide.md` section 6: hex tokens, the theme switch and `@custom-variant dark`, the 3:1 non-text group, the type scale. `python scripts/check_links.py`.
+- [x] 4.1 `docs/adr/0006-theme-switch.md` records the decisions made in triage: `data-theme` on `<html>`, with the inline script choosing light or dark from the stored theme or the OS; hex tokens as given by the board; the OS followed while no theme is stored, and a toggle that matches the OS removing the stored key; the theme stored per browser in `localStorage`. It replaces "dark mode follows the OS". `docs/guides/frontend-development-guide.md` section 6: hex tokens, the theme switch and `@custom-variant dark`, the 3:1 non-text group, the type scale. `python scripts/check_links.py`.
 
 ## 5. Verify
 
