@@ -135,11 +135,11 @@ describe('Sidebar', () => {
     expect(render('chat', false).match(/<button[^>]*aria-label="Collapse sidebar"[^>]*>/)?.[0]).not.toContain('opacity-0')
   })
 
-  it('has tooltips on the icon-only items, and only when collapsed', () => {
+  it('has tooltips on the icon-only items when collapsed, and on the collapse button in both states', () => {
     const triggers = (html: string) => html.match(/data-slot="tooltip-trigger"/g)?.length ?? 0
 
     expect(triggers(render('chat', true))).toBe(6) // expand, New chat, Documents, Unanswered, Connectors and quality, Docs
-    expect(triggers(render('chat', false))).toBe(0)
+    expect(triggers(render('chat', false))).toBe(1) // collapse
   })
 
   it('expanded offers Collapse', () => {

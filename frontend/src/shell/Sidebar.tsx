@@ -12,7 +12,7 @@ import {
 import type { ReactElement } from 'react'
 import { Button } from '@/components/ui/button'
 import { ChatList, type ChatsProps } from '../conversations/ChatList'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { WithTooltip } from '@/components/ui/tooltip'
 import { DOCS_URL } from '@/lib/docsSite'
 import type { ModelStatus } from './health'
 import { isPlainClick, navigate, type Page } from './route'
@@ -41,12 +41,7 @@ const statusColor = { checking: 'text-muted-foreground', active: 'text-success',
 /** A tooltip on the right of `children`, shown only when `show` (the collapsed, icon-only sidebar). */
 function Tip({ label, show, children }: { label: string; show: boolean; children: ReactElement }) {
   if (!show) return children
-  return (
-    <Tooltip>
-      <TooltipTrigger render={children} />
-      <TooltipContent side="right">{label}</TooltipContent>
-    </Tooltip>
-  )
+  return <WithTooltip label={label} side="right">{children}</WithTooltip>
 }
 
 /** Main navigation. Collapsed shows icons only; every item keeps its name as screen-reader text. */
@@ -77,9 +72,10 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
     </Tip>
   )
   const CollapseIcon = collapsed ? PanelLeftOpenIcon : PanelLeftCloseIcon
+  const collapseLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar'
   // The model card's marker. It stays while the documents' embedding model is not the configured one.
   const marker = (
-    <Tip label="Embeddings don't match" show={collapsed}>
+    <Tip label="Embedding model mismatch: show details" show={collapsed}>
       <button
         type="button"
         aria-label="Embedding model mismatch: show details"
@@ -110,11 +106,11 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
           <span className={label}>Plumbline</span>
         </span>
         {onToggleCollapse && (
-          <Tip label="Expand sidebar" show={collapsed}>
+          <Tip label={collapseLabel} show>
             <Button
               variant="ghost"
               size="icon"
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={collapseLabel}
               aria-expanded={!collapsed}
               onClick={onToggleCollapse}
               className={collapsed ? 'absolute inset-0 m-auto opacity-0 group-hover/head:opacity-100 group-has-[:focus-visible]/head:opacity-100' : undefined}

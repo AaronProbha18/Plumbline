@@ -1,6 +1,7 @@
 "use client"
 
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
+import type { ReactElement } from "react"
 import { cn } from "@/lib/utils"
 
 /** The one provider, at the app root: a 500 ms delay on the first hover, then no delay to a neighbouring trigger (Base UI's group, `timeout` 400 ms by default). */
@@ -63,4 +64,22 @@ function TooltipContent({
   )
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
+/** A tooltip on `children`, one element. For an icon-only button, `label` is the same words as its `aria-label`. */
+function WithTooltip({
+  label,
+  side,
+  children,
+}: {
+  label: string
+  side?: "top" | "bottom" | "left" | "right"
+  children: ReactElement
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={children} />
+      <TooltipContent side={side}>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, WithTooltip }

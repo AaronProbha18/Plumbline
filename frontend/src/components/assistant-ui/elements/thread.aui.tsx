@@ -6,7 +6,6 @@
 
 import { MarkdownText } from "@/components/assistant-ui/elements/markdown-text";
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   ActionBarPrimitive,
@@ -230,7 +229,9 @@ const ComposerAction: FC = () => {
       </AuiIf>
       <AuiIf condition={(s) => s.composer.canCancel}>
         <ComposerPrimitive.Cancel asChild>
-          <Button
+          <TooltipIconButton
+            tooltip="Stop generating"
+            side="bottom"
             type="button"
             variant="default"
             size="icon"
@@ -238,7 +239,7 @@ const ComposerAction: FC = () => {
             aria-label="Stop generating"
           >
             <SquareIcon className="aui-composer-cancel-icon size-3.5 fill-current" />
-          </Button>
+          </TooltipIconButton>
         </ComposerPrimitive.Cancel>
       </AuiIf>
     </div>
