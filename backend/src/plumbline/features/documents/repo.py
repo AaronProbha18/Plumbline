@@ -32,6 +32,24 @@ def count_unrecorded(conn: psycopg.Connection) -> int:
     ).fetchone()[0]
 
 
+def count_not_on_model(conn: psycopg.Connection, model: str) -> int:
+    """Documents not recorded under `model` (unknown included): the ones retrieval
+    leaves out."""
+    return conn.execute(
+        "SELECT count(*) FROM documents WHERE embedding_model IS DISTINCT FROM %s",
+        (model,),
+    ).fetchone()[0]
+
+
+def active_re_embed_job(conn: psycopg.Connection) -> str | None:
+    """Public id of the queued or running `re_embed` job, if any."""
+    row = conn.execute(
+        "SELECT public_id FROM jobs"
+        " WHERE kind = 're_embed' AND state IN ('queued', 'running')"
+    ).fetchone()
+    return row[0] if row else None
+
+
 def fill_unrecorded_model(conn: psycopg.Connection, model: str) -> int:
     """Record `model` on every document that has none. Returns how many were set."""
     return conn.execute(

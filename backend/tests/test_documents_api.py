@@ -461,6 +461,8 @@ def _set_models(database_url, models):
                 "configured": "fake:b",
                 "indexed": ["fake:a"],
                 "unrecorded": 2,
+                "pending_documents": 3,
+                "re_embed_job_id": None,
             },
         ),
         (
@@ -471,6 +473,8 @@ def _set_models(database_url, models):
                 "configured": "fake:a",
                 "indexed": ["fake:a"],
                 "unrecorded": 0,
+                "pending_documents": 0,
+                "re_embed_job_id": None,
             },
         ),
         (
@@ -481,17 +485,33 @@ def _set_models(database_url, models):
                 "configured": "fake:a",
                 "indexed": ["fake:a", "fake:b"],
                 "unrecorded": 0,
+                "pending_documents": 1,
+                "re_embed_job_id": None,
             },
         ),
         (
             [],
             "fake:a",
-            {"status": "ok", "configured": "fake:a", "indexed": [], "unrecorded": 0},
+            {
+                "status": "ok",
+                "configured": "fake:a",
+                "indexed": [],
+                "unrecorded": 0,
+                "pending_documents": 0,
+                "re_embed_job_id": None,
+            },
         ),
         (
             [None],
             "fake:a",
-            {"status": "ok", "configured": "fake:a", "indexed": [], "unrecorded": 1},
+            {
+                "status": "ok",
+                "configured": "fake:a",
+                "indexed": [],
+                "unrecorded": 1,
+                "pending_documents": 1,
+                "re_embed_job_id": None,
+            },
         ),
         (
             ["fake:a"],
@@ -501,6 +521,8 @@ def _set_models(database_url, models):
                 "configured": None,
                 "indexed": ["fake:a"],
                 "unrecorded": 0,
+                "pending_documents": 0,
+                "re_embed_job_id": None,
             },
         ),
     ],
@@ -533,3 +555,20 @@ def test_embedding_status_calls_no_model(client, monkeypatch):
     app.dependency_overrides[get_embeddings] = FailingEmbeddings
 
     assert client.get("/models/embeddings/status").status_code == 200
+
+
+def test_embedding_status_reports_the_active_re_embed_job(
+    client, monkeypatch, database_url
+):
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "fake:b")
+    _set_models(database_url, ["fake:a"])
+    with psycopg.connect(database_url, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO jobs (public_id, kind, state, payload)"
+            " VALUES ('job_r', 're_embed', 'running', '{}'),"
+            " ('job_old', 're_embed', 'succeeded', '{}')"
+        )
+
+    body = client.get("/models/embeddings/status").json()
+
+    assert (body["pending_documents"], body["re_embed_job_id"]) == (1, "job_r")

@@ -108,7 +108,9 @@ def fill_unrecorded_models(conn: psycopg.Connection, model: str) -> int:
 
 def embedding_status(conn: psycopg.Connection, configured: str | None) -> dict:
     """The recorded models against the configured one, from the database only.
-    Same rule as `ingest`; with no model configured there is nothing to compare."""
+    Same rule as `ingest`; with no model configured there is nothing to compare.
+    `pending_documents` counts the documents retrieval leaves out (not on the
+    configured model); `re_embed_job_id` is the active re-embed job, if any."""
     indexed = indexed_models(conn)
     mismatch = bool(configured) and is_mismatch(indexed, configured)
     return {
@@ -116,6 +118,10 @@ def embedding_status(conn: psycopg.Connection, configured: str | None) -> dict:
         "configured": configured,
         "indexed": indexed,
         "unrecorded": repo.count_unrecorded(conn),
+        "pending_documents": repo.count_not_on_model(conn, configured)
+        if configured
+        else 0,
+        "re_embed_job_id": repo.active_re_embed_job(conn),
     }
 
 

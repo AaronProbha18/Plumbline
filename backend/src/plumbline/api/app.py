@@ -37,7 +37,7 @@ def _recheck_all_handler(settings: Settings) -> Handler:
         return unanswered_service.recheck_all(
             conn,
             payload,
-            retriever=make_retriever(conn, embeddings),
+            retriever=make_retriever(conn, embeddings, settings.embeddings),
             llm=llm,
             threshold=settings.abstain_threshold,
             progress=progress,
@@ -54,7 +54,7 @@ def _starter_questions_handler(settings: Settings) -> Handler:
         return starter_questions_service.sweep(
             conn,
             llm,
-            make_retriever(conn, embeddings),
+            make_retriever(conn, embeddings, settings.embeddings),
             settings.abstain_threshold,
             DEFAULT_TOP_K,  # the chat's own top_k: the check asks what answering would retrieve
             progress,

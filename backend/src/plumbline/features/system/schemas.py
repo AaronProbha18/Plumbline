@@ -13,6 +13,8 @@ class EmbeddingStatus(BaseModel):
     configured: str | None
     indexed: list[str]
     unrecorded: int
+    pending_documents: int
+    re_embed_job_id: str | None
 
 
 class ModelStatus(BaseModel):
