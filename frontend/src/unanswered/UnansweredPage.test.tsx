@@ -85,19 +85,22 @@ describe('UnansweredView', () => {
     expect(pushState).toHaveBeenCalledWith(null, '', '/app/documents')
   })
 
-  it('offers the four ranges with the given one selected', () => {
+  it('uses the app\'s select for the date range, not a native one, showing the current range', () => {
     const html = view([], { days: 30 })
-    for (const label of ['Last 7 days', 'Last 30 days', 'Last 90 days', 'All time']) expect(html).toContain(label)
-    expect(html).toMatch(/<option value="30" selected="">Last 30 days/)
+
+    expect(html).not.toMatch(/<select\b|<option\b/)
+    expect(html).toMatch(/<button[^>]*role="combobox"[^>]*aria-label="Date range"[^>]*>.*Last 30 days/)
+    expect(renderToStaticMarkup(<UnansweredView items={[]} counts={counts} message="" days={null} onDays={() => {}} {...noop} dismissed={false} />)).toContain('All time')
   })
 
-  it('maps the select to a range', () => {
-    const onDays = vi.fn()
-    const tree = UnansweredView({ items: [], counts, message: '', days: 30, onDays, ...noop, dismissed: false })
-    const select = find(tree, (el) => el.type === 'select')!
-    for (const [value, days] of [['7', 7], ['90', 90], ['null', null]] as const) {
-      select.props.onChange({ target: { value } })
-      expect(onDays).toHaveBeenLastCalledWith(days)
+  it('takes no room above the list for the empty status lines', () => {
+    const html = view([item()])
+    const statuses = html.match(/<p role="status"[^>]*>/g) ?? []
+
+    expect(statuses).toHaveLength(2)
+    for (const s of statuses) {
+      expect(s).toContain('empty:-mb-4') // an empty line cancels the column gap after it
+      expect(s).not.toContain('min-h-5') // no reserved height
     }
   })
 
