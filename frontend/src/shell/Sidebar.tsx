@@ -12,7 +12,7 @@ import {
 import type { ReactElement } from 'react'
 import { Button } from '@/components/ui/button'
 import { ChatList, type ChatsProps } from '../conversations/ChatList'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { DOCS_URL } from '@/lib/docsSite'
 import type { ModelStatus } from './health'
 import { isPlainClick, navigate, type Page } from './route'
@@ -96,89 +96,87 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
     </Tip>
   )
   return (
-    <TooltipProvider delay={200}>
-      <nav
-        aria-label="Main"
-        className={`flex h-full flex-col border-r border-border bg-background ${collapsed ? 'w-14 gap-6 p-2' : 'w-66 gap-5 px-3 py-3.5'}`}
-      >
-        {/* Collapsed: the expand button sits over the logo and shows on hover or focus. It stays
-            focusable (opacity, not display), so keyboard users reach it. */}
-        <div className={`group/head relative flex items-center gap-2 ${collapsed ? 'h-8 justify-center' : 'justify-between'}`}>
-          <span
-            className={`flex items-center gap-2.5 px-1.5 text-lg font-semibold tracking-tight ${collapsed ? 'group-hover/head:opacity-0 group-has-[:focus-visible]/head:opacity-0' : ''}`}
-          >
-            <img src="/favicon.svg" alt="" className="size-7 shrink-0" />
-            <span className={label}>Plumbline</span>
-          </span>
-          {onToggleCollapse && (
-            <Tip label="Expand sidebar" show={collapsed}>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                aria-expanded={!collapsed}
-                onClick={onToggleCollapse}
-                className={collapsed ? 'absolute inset-0 m-auto opacity-0 group-hover/head:opacity-100 group-has-[:focus-visible]/head:opacity-100' : undefined}
+    <nav
+      aria-label="Main"
+      className={`flex h-full flex-col border-r border-border bg-background ${collapsed ? 'w-14 gap-6 p-2' : 'w-66 gap-5 px-3 py-3.5'}`}
+    >
+      {/* Collapsed: the expand button sits over the logo and shows on hover or focus. It stays
+          focusable (opacity, not display), so keyboard users reach it. */}
+      <div className={`group/head relative flex items-center gap-2 ${collapsed ? 'h-8 justify-center' : 'justify-between'}`}>
+        <span
+          className={`flex items-center gap-2.5 px-1.5 text-lg font-semibold tracking-tight ${collapsed ? 'group-hover/head:opacity-0 group-has-[:focus-visible]/head:opacity-0' : ''}`}
+        >
+          <img src="/favicon.svg" alt="" className="size-7 shrink-0" />
+          <span className={label}>Plumbline</span>
+        </span>
+        {onToggleCollapse && (
+          <Tip label="Expand sidebar" show={collapsed}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!collapsed}
+              onClick={onToggleCollapse}
+              className={collapsed ? 'absolute inset-0 m-auto opacity-0 group-hover/head:opacity-100 group-has-[:focus-visible]/head:opacity-100' : undefined}
+            >
+              <CollapseIcon aria-hidden="true" />
+            </Button>
+          </Tip>
+        )}
+      </div>
+
+      <Tip label="New chat" show={collapsed}>
+        <button
+          type="button"
+          onClick={() => {
+            onNewChat()
+            onNavigate?.()
+          }}
+          className={`${row} justify-center bg-primary font-semibold text-primary-foreground hover:bg-primary/90 ${collapsed ? '' : 'min-h-10'}`}
+        >
+          <MessageSquarePlusIcon aria-hidden="true" className="size-4 shrink-0" />
+          <span className={label}>New chat</span>
+        </button>
+      </Tip>
+
+      {chats && !collapsed && <ChatList chats={chats} onNavigate={onNavigate} />}
+
+      <div className={stack}>
+        <p className={group}>Knowledge</p>
+        {pageLink('/app/documents', page === 'documents', FileTextIcon, `Documents (${documentCount})`)}
+        {pageLink('/app/unanswered', page === 'unanswered', CircleHelpIcon, `Unanswered (${unansweredCount})`)}
+        {pageLink('/app/connectors', page === 'connectors', PlugIcon, 'Connectors and quality')}
+      </div>
+
+      <div className="mt-auto flex flex-col gap-2.5">
+        {chatModel && !collapsed && (
+          <p className="flex flex-col gap-1.5 rounded-[10px] border border-border bg-card px-3 py-2.5 text-sm font-semibold">
+            <span className="flex items-center justify-between text-caption font-semibold uppercase tracking-wider text-muted-foreground">
+              Model
+              <span
+                role="status"
+                aria-label={modelStatus.reason ? `${statusText[modelStatus.status]}: ${modelStatus.reason}` : statusText[modelStatus.status]}
+                title={modelStatus.reason ?? undefined}
+                className={`flex items-center gap-1.5 normal-case tracking-normal ${statusColor[modelStatus.status]}`}
               >
-                <CollapseIcon aria-hidden="true" />
-              </Button>
-            </Tip>
-          )}
-        </div>
-
-        <Tip label="New chat" show={collapsed}>
-          <button
-            type="button"
-            onClick={() => {
-              onNewChat()
-              onNavigate?.()
-            }}
-            className={`${row} justify-center bg-primary font-semibold text-primary-foreground hover:bg-primary/90 ${collapsed ? '' : 'min-h-10'}`}
-          >
-            <MessageSquarePlusIcon aria-hidden="true" className="size-4 shrink-0" />
-            <span className={label}>New chat</span>
-          </button>
-        </Tip>
-
-        {chats && !collapsed && <ChatList chats={chats} onNavigate={onNavigate} />}
-
-        <div className={stack}>
-          <p className={group}>Knowledge</p>
-          {pageLink('/app/documents', page === 'documents', FileTextIcon, `Documents (${documentCount})`)}
-          {pageLink('/app/unanswered', page === 'unanswered', CircleHelpIcon, `Unanswered (${unansweredCount})`)}
-          {pageLink('/app/connectors', page === 'connectors', PlugIcon, 'Connectors and quality')}
-        </div>
-
-        <div className="mt-auto flex flex-col gap-2.5">
-          {chatModel && !collapsed && (
-            <p className="flex flex-col gap-1.5 rounded-[10px] border border-border bg-card px-3 py-2.5 text-sm font-semibold">
-              <span className="flex items-center justify-between text-caption font-semibold uppercase tracking-wider text-muted-foreground">
-                Model
-                <span
-                  role="status"
-                  aria-label={modelStatus.reason ? `${statusText[modelStatus.status]}: ${modelStatus.reason}` : statusText[modelStatus.status]}
-                  title={modelStatus.reason ?? undefined}
-                  className={`flex items-center gap-1.5 normal-case tracking-normal ${statusColor[modelStatus.status]}`}
-                >
-                  <span aria-hidden="true" className="size-2 rounded-full bg-current" />
-                  {statusText[modelStatus.status]}
-                </span>
+                <span aria-hidden="true" className="size-2 rounded-full bg-current" />
+                {statusText[modelStatus.status]}
               </span>
-              <span className="truncate">{chatModel}</span>
-              {embeddingMismatch && marker}
-            </p>
-          )}
-          {embeddingMismatch && (collapsed || !chatModel) && marker}
-          <div className="border-t border-border pt-2.5">
-            <Tip label="Docs" show={collapsed}>
-              <a href={DOCS_URL} target="_blank" rel="noreferrer" className={row}>
-                <BookOpenIcon aria-hidden="true" className="size-4 shrink-0" />
-                <span className={label}>Docs</span>
-              </a>
-            </Tip>
-          </div>
+            </span>
+            <span className="truncate">{chatModel}</span>
+            {embeddingMismatch && marker}
+          </p>
+        )}
+        {embeddingMismatch && (collapsed || !chatModel) && marker}
+        <div className="border-t border-border pt-2.5">
+          <Tip label="Docs" show={collapsed}>
+            <a href={DOCS_URL} target="_blank" rel="noreferrer" className={row}>
+              <BookOpenIcon aria-hidden="true" className="size-4 shrink-0" />
+              <span className={label}>Docs</span>
+            </a>
+          </Tip>
         </div>
-      </nav>
-    </TooltipProvider>
+      </div>
+    </nav>
   )
 }

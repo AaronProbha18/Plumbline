@@ -2,7 +2,7 @@ Execution starts after #215 (#209) merges and `main` is merged into this branch 
 
 ## 1. Component
 
-- [ ] 1.1 `tooltip.tsx`: one root provider (500 ms, instant hand-off), #209 style tokens, not on touch, closes on Esc, blur and pointer leave. Remove the per-button providers and the `Sidebar.tsx` 200 ms override. Tests for timing, hand-off, open and close, and touch
+- [x] 1.1 `tooltip.tsx`: one root provider (500 ms, instant hand-off), #209 style tokens, not on touch, closes on Esc, blur and pointer leave. Remove the per-button providers and the `Sidebar.tsx` 200 ms override. Tests for timing, hand-off, open and close, and touch
 
 ## 2. Call sites
 
