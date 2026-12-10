@@ -202,10 +202,15 @@ def test_delete_keeps_the_rated_answer(client, db):
 
 
 def _internal_ids(value, path="$"):
-    """Integer values and `id` keys that are not a public id or a citation marker, at any depth."""
+    """Integer values and `id` keys that are not a public id, at any depth.
+
+    A citation's own `id` (an object in a `citations` list) may also be a `c<n>` marker.
+    """
     if isinstance(value, dict):
+        in_citation = re.search(r"\.citations\[\d+\]$", path) is not None
         for k, v in value.items():
-            if k == "id" and not (isinstance(v, str) and re.match(r"col_|c\d+$", v)):
+            allowed = r"col_|c\d+$" if in_citation else r"col_"
+            if k == "id" and not (isinstance(v, str) and re.match(allowed, v)):
                 yield f"{path}.id"
             yield from _internal_ids(v, f"{path}.{k}")
     elif isinstance(value, list):
@@ -213,6 +218,12 @@ def _internal_ids(value, path="$"):
             yield from _internal_ids(v, f"{path}[{i}]")
     elif isinstance(value, int) and not isinstance(value, bool):
         yield path
+
+
+def test_a_citation_marker_is_only_accepted_as_a_citation_id():
+    assert list(_internal_ids({"turns": [{"citations": [{"id": "c1"}]}]})) == []
+    assert list(_internal_ids({"scope": [{"id": "c123"}]})) == ["$.scope[0].id"]
+    assert list(_internal_ids({"id": "c123"})) == ["$.id"]
 
 
 def test_responses_carry_no_internal_ids_at_any_depth(client, db):
@@ -235,6 +246,6 @@ def test_responses_carry_no_internal_ids_at_any_depth(client, db):
 
     assert got["scope"] == scope and got["turns"][0]["scope"] == scope
     assert got["turns"][0]["citations"]
-    # `id` keys exist only in scope entries (public col_ ids) and citations (c1 markers); no integers anywhere.
+    # `id` keys exist only in scope entries (public col_ ids) and in citations (c1 markers, nowhere else); no integers anywhere.
     for body in (listed, got, renamed):
         assert list(_internal_ids(body)) == []
