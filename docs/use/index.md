@@ -11,3 +11,11 @@ in order. If Plumbline isn't running yet, start with
 - [Unanswered questions](unanswered.md): see which questions your documents don't cover yet.
 - [The quality page](quality.md): how well Plumbline answers, kind of document by kind of document.
 - [Giving feedback](feedback.md): rate an answer and say what went wrong.
+
+## Switch between light and dark
+
+Every page has a sun and moon switch at the right of its header. Select it to
+change between the light and dark theme. Until you choose, Plumbline follows
+your system setting, including when the system changes while the app is open.
+Your choice is saved in this browser only. If you switch to the theme your
+system already shows, Plumbline goes back to following the system.
