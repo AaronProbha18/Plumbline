@@ -22,8 +22,12 @@ at once, and the backend has no restore endpoint for either.
   F6, pause on hover and focus, a stack limit of 3 and in-place update by key.
   Over the limit, the oldest toast is closed.
 - **Variants set the timing.** Success and info close after 6 s, warning and
-  error stay until closed, and a toast with an action labelled "Undo" lasts
-  10 s. Errors use `role="alert"`; the others `role="status"`.
+  error stay until closed, and a toast with `hold: true` (a held delete, a
+  dismissed question: an undo window) lasts 10 s. The action's label does not
+  matter. Each toast is announced once: an error is Base UI `priority: high`
+  (one hidden `role="alert"`, the toast itself an `alertdialog` that assistive
+  tech sees once the region has focus); the others are announced by the
+  region's polite live region.
 - **Held deletes, in the frontend.** `toast/holdDelete.ts` hides the item at
   once and sends the `DELETE` after 10 s. Undo cancels it. It is sent early on
   in-app navigation, when the toast is closed, swiped, dismissed with Escape

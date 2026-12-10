@@ -486,6 +486,7 @@ type ToastInput = {
   detail?: string          // one line; never raw server text
   mono?: string            // optional monospace line (e.g. a model id)
   actions?: [ToastAction, ToastAction?]
+  hold?: boolean           // an undo window: 10 s instead of 6 (set by holdDelete and the Unanswered dismiss)
   key?: string             // same key updates the existing toast (dedupe, counted failures)
   onClose?: () => void
 }
@@ -500,7 +501,7 @@ did (saved, deleted, copied, uploaded) and for a network or server failure of
 any action. Keep a message inline when it belongs to a place on the page:
 validation next to its field, loading and empty states, per-row state, the
 running progress of Re-check all, and the sidebar marker. Success and info
-close after 6 s, warning and error stay, and an "Undo" action makes it 10 s.
+close after 6 s, warning and error stay, and `hold: true` makes it 10 s.
 At most 3 show; the oldest is closed. Give a repeatable message a `key`.
 
 **10.3 Deleting with Undo.** Chats and collections use `holdDelete`; the

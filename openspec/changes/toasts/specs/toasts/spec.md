@@ -18,12 +18,12 @@ The app SHALL show action results in one region named "Notifications": bottom-ri
 
 ### Requirement: Toast timing and limits
 
-Success and info toasts SHALL hide after 6 s, or 10 s when they carry Undo, pausing while hovered or focused. Warning and error toasts SHALL stay until dismissed. At most 3 toasts SHALL be visible. A toast with the same key SHALL update the existing one instead of adding another, and several failures of one kind SHALL become one toast with a count.
+Success and info toasts SHALL hide after 6 s, or 10 s when they are an undo window (`hold`), pausing while hovered or focused. Warning and error toasts SHALL stay until dismissed. At most 3 toasts SHALL be visible. A toast with the same key SHALL update the existing one instead of adding another, and several failures of one kind SHALL become one toast with a count.
 
 #### Scenario: Auto-hide
 
 - **GIVEN** a success or info toast
-- **WHEN** 6 s pass (10 s with Undo)
+- **WHEN** 6 s pass (10 s when held)
 - **THEN** it hides
 
 #### Scenario: Pause

@@ -365,6 +365,7 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
           toast.show({
             variant: 'success',
             title: `Dismissed '${item.question}'`,
+            hold: true,
             actions: [{ label: 'Undo', onClick: () => void restoreAndRefresh(item.id) }],
           })
           onChanged?.()

@@ -92,5 +92,5 @@ export function holdDelete(opts: {
 
   held.set(key, { send: () => send(), leave: () => send(true) })
   quietly(hide)
-  toastId = toasts.show({ variant: 'success', title, actions: [{ label: 'Undo', onClick: undo }], onClose: () => send() })
+  toastId = toasts.show({ variant: 'success', title, hold: true, actions: [{ label: 'Undo', onClick: undo }], onClose: () => send() })
 }

@@ -70,11 +70,11 @@ test('a toast is a region, does not take focus, F6 reaches the region, and Dismi
   expect(items()).toHaveLength(0)
 })
 
-test('success and info hide after 6 s, and after 10 s with Undo', () => {
+test('success and info hide after 6 s, and after 10 s when held', () => {
   render(<Toaster />)
   show({ variant: 'success', title: 'Renamed the chat' })
   show({ variant: 'info', title: 'Re-check finished', key: 'i' })
-  show({ variant: 'success', title: "Deleted 'Notes'", actions: [{ label: 'Undo', onClick: () => {} }] })
+  show({ variant: 'success', title: "Deleted 'Notes'", hold: true })
   expect(items()).toHaveLength(3)
 
   wait(5900)
@@ -229,4 +229,16 @@ test.each(['error', 'warning', 'info', 'success'] as const)('a %s toast is annou
   const outermost = sources.filter((el) => !sources.some((o) => o !== el && o.contains(el)))
   expect(sources.length).toBe(outermost.length)
   expect(sources.length).toBe(1)
+})
+
+test('the 10 s window comes from `hold`, not from the action label', () => {
+  render(<Toaster />)
+  show({ variant: 'success', title: 'Held', hold: true, actions: [{ label: 'Bring it back', onClick: () => {} }] })
+  show({ variant: 'success', title: 'Labelled only', actions: [{ label: 'Undo', onClick: () => {} }] })
+
+  wait(6100)
+
+  expect(items().map((i) => i.textContent)).toEqual([expect.stringContaining('Held')])
+  wait(4000)
+  expect(items()).toHaveLength(0)
 })
