@@ -21,4 +21,4 @@ Split point: if the finished diff exceeds about 400 changed lines outside tests,
 
 ## 4. Connectors
 
-- [ ] 4.1 A measured card shows each metric against the 0.80 mark, an unmeasured card shows one next step (the eval command), and callouts have no left border; tests
+- [x] 4.1 A measured card shows each metric against the 0.80 mark, an unmeasured card shows one next step (the eval command), and callouts have no left border; tests
