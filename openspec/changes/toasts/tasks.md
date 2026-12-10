@@ -14,7 +14,7 @@ Execution starts after #215 (#209) merges and `main` is merged into this branch 
 ## 3. Other results
 
 - [ ] 3.1 Uploads: a toast per file result, with several failures in one counted toast; network and server errors as error toasts with "Try again". Tests
-- [ ] 3.2 Management results: collection created and renamed (validation stays inline next to the field), re-check and Re-check all as info with "View", and Connectors re-check result and error. Tests
+- [ ] 3.2 Management results: collection created and renamed (validation stays inline next to the field), re-check and Re-check all as info with "View", and Connectors re-check result and error. Re-check all progress ("Re-checking N of M") stays inline as `role="status"`; only its final result is a toast. A job that ends succeeded with no result ends the progress and shows "Re-check all finished."; a single-row Re-check no longer hides a running Re-check all's progress or its final summary. Tests
 - [ ] 3.3 Chat-side results: chat renamed, feedback sent, copied to clipboard, sample documents indexed (and the FirstRun error with "Try again"), starter questions ready, embedding-model mismatch as a warning (the sidebar marker stays). Tests
 
 ## 4. Guard
