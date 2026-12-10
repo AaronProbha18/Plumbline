@@ -63,6 +63,22 @@ def _starter_questions_handler(settings: Settings) -> Handler:
     return handler
 
 
+def _re_embed_handler(settings: Settings) -> Handler:
+    """Re-embed, run on the job's own connection with the model the routes use."""
+    embeddings = get_embeddings(settings)
+
+    def handler(conn, payload, progress):
+        return documents_service.re_embed(
+            conn,
+            payload,
+            embeddings=embeddings,
+            model=settings.embeddings,
+            progress=progress,
+        )
+
+    return handler
+
+
 def create_app() -> FastAPI:
     settings = Settings.from_env()  # fails fast on an invalid variable
 
@@ -76,6 +92,7 @@ def create_app() -> FastAPI:
             {
                 "recheck_all": _recheck_all_handler(settings),
                 "starter_questions": _starter_questions_handler(settings),
+                "re_embed": _re_embed_handler(settings),
             },
         )
         try:

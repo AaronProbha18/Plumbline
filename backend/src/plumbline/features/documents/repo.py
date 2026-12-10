@@ -40,6 +40,57 @@ def fill_unrecorded_model(conn: psycopg.Connection, model: str) -> int:
     ).rowcount
 
 
+@dataclass(frozen=True)
+class PendingDocument:
+    pk: int
+    public_id: str
+    remaining: int  # not on the model yet, this one included, skipped ones left out
+
+
+def next_pending(
+    conn: psycopg.Connection, model: str, skip: list[int]
+) -> PendingDocument | None:
+    """The lowest-id document not recorded under `model` (NULL included), leaving out
+    the ids in `skip`."""
+    row = conn.execute(
+        "SELECT id, public_id, count(*) OVER () FROM documents"
+        " WHERE embedding_model IS DISTINCT FROM %s AND id <> ALL(%s)"
+        " ORDER BY id LIMIT 1",
+        (model, skip),
+    ).fetchone()
+    return PendingDocument(*row) if row else None
+
+
+def chunk_texts(conn: psycopg.Connection, document_pk: int) -> list[tuple[int, str]]:
+    """`(chunk id, text)` of a document, in reading order."""
+    return conn.execute(
+        "SELECT id, text FROM chunks WHERE document_id = %s ORDER BY ordinal",
+        (document_pk,),
+    ).fetchall()
+
+
+def set_embedding_model(conn: psycopg.Connection, document_pk: int, model: str) -> bool:
+    """Record `model` on the document. False if it no longer exists."""
+    return (
+        conn.execute(
+            "UPDATE documents SET embedding_model = %s WHERE id = %s",
+            (model, document_pk),
+        ).rowcount
+        > 0
+    )
+
+
+def set_vectors(
+    conn: psycopg.Connection, chunk_ids: list[int], vectors: list[list[float]]
+) -> None:
+    """Replace each chunk's vector in place; the chunk ids stay."""
+    with conn.cursor() as cur:
+        cur.executemany(
+            "UPDATE chunks SET embedding = %s::vector WHERE id = %s",
+            [(str(list(v)), i) for i, v in zip(chunk_ids, vectors, strict=True)],
+        )
+
+
 def column_dimension(conn: psycopg.Connection) -> int:
     """The dimension of `chunks.embedding`, read from the catalogue (pgvector's type
     modifier). Needs no rows."""

@@ -1,6 +1,7 @@
 """Documents: upload, sample indexing, listing and deletion."""
 
 import logging
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ from plumbline.ingest.pipeline import (
 log = logging.getLogger(__name__)
 
 _PROBE = "dimension probe"
+_BATCH = 64  # chunk texts per embedding call
 
 
 def _queue_starter_questions(runner: JobRunner) -> None:
@@ -132,6 +134,53 @@ def start_re_embed(
             f" index stores {stored}. Changing the dimension needs a migration."
         )
     return runner.submit("re_embed", {})
+
+
+def _re_embed_document(
+    conn: psycopg.Connection, pk: int, embeddings: object, model: str
+) -> bool:
+    """Embed the document's stored chunk text, then write the vectors and the model in
+    one transaction. False if the document was deleted meanwhile: nothing is written."""
+    chunks = repo.chunk_texts(conn, pk)
+    vectors: list[list[float]] = []
+    for i in range(0, len(chunks), _BATCH):
+        vectors += embeddings.embed_documents([t for _, t in chunks[i : i + _BATCH]])
+    with conn.transaction():
+        if not repo.set_embedding_model(conn, pk, model):
+            return False
+        repo.set_vectors(conn, [c for c, _ in chunks], vectors)
+    return True
+
+
+def re_embed(
+    conn: psycopg.Connection,
+    payload: dict,
+    *,
+    embeddings: object,
+    model: str,
+    progress: Callable[[int, int], None],
+) -> dict:
+    """The job: re-embed the documents not recorded under `model`, lowest id first,
+    one transaction each. The list is read again before each document, so one uploaded
+    or deleted meanwhile needs no reconciling. A document whose re-embed fails stays
+    as it was, is counted in `failed` and skipped for the rest of the run; a re-run
+    picks it up. Returns `{"re_embedded", "failed": [public ids]}`.
+    `progress(done, total)` reports documents attempted of those seen so far."""
+    done = re_embedded = 0
+    failed: list[str] = []
+    attempted: list[int] = []
+    while True:
+        pending = repo.next_pending(conn, model, attempted)
+        progress(done, done + (pending.remaining if pending else 0))
+        if pending is None:
+            return {"re_embedded": re_embedded, "failed": failed}
+        attempted.append(pending.pk)
+        try:
+            re_embedded += _re_embed_document(conn, pending.pk, embeddings, model)
+        except Exception:
+            log.exception("re-embedding failed for document %s", pending.pk)
+            failed.append(pending.public_id)
+        done += 1
 
 
 def list_documents(conn: psycopg.Connection) -> list[dict]:

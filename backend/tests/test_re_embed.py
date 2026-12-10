@@ -64,3 +64,192 @@ def test_a_different_dimension_is_refused_and_changes_nothing(conn, rows):
     assert conn.execute("SELECT count(*) FROM jobs").fetchone() == (0,)
     stored = conn.execute("SELECT embedding::text FROM chunks").fetchall()
     assert stored == ([("[0,0,0,0,0,0,0,1]",)] if rows else [])
+
+
+A, B = "ollama:model-a", "ollama:model-b"
+
+
+class Hooked(FakeEmbeddings):
+    """FakeEmbeddings that runs `on_call(n, texts)` before each embed_documents call."""
+
+    def __init__(self, on_call=None, dim=8):
+        super().__init__(dim)
+        self.on_call, self.texts, self.attempts = on_call, [], 0
+
+    def embed_documents(self, texts):
+        self.texts += texts
+        self.attempts += 1
+        if self.on_call:
+            self.on_call(self.attempts, texts)
+        return super().embed_documents(texts)
+
+
+def _doc(conn, name, texts, model=A):
+    """A document on `model` with chunks holding the old vector `[0..0, 1]`."""
+    (pk,) = conn.execute(
+        "INSERT INTO documents (public_id, content_hash, title, filename, connector,"
+        " embedding_model) VALUES (%s, %s, 't', 'f.pdf', 'pdf', %s) RETURNING id",
+        (name, name.ljust(64, "x"), model),
+    ).fetchone()
+    for n, text in enumerate(texts):
+        conn.execute(
+            "INSERT INTO chunks (document_id, ordinal, text, locator, embedding)"
+            " VALUES (%s, %s, %s, 'p. 1', '[0,0,0,0,0,0,0,1]')",
+            (pk, n, text),
+        )
+    return pk
+
+
+def _run(conn, embeddings, progress=lambda done, total: None):
+    return service.re_embed(conn, {}, embeddings=embeddings, model=B, progress=progress)
+
+
+def _state(conn):
+    """{public_id: (model, [(chunk id, vector text)])}."""
+    out = {}
+    for public_id, model, chunk_id, vector in conn.execute(
+        "SELECT d.public_id, d.embedding_model, c.id, c.embedding::text"
+        " FROM documents d JOIN chunks c ON c.document_id = d.id"
+        " ORDER BY d.id, c.ordinal"
+    ):
+        out.setdefault(public_id, (model, []))[1].append((chunk_id, vector))
+    return out
+
+
+OLD = "[0,0,0,0,0,0,0,1]"
+
+
+def test_a_to_b_updates_vectors_in_place_and_keeps_starter_questions(conn):
+    pk = _doc(conn, "doc_a", ["one", "three"])
+    _doc(conn, "doc_b", ["four"])
+    chunk_ids = [c for (c,) in conn.execute("SELECT id FROM chunks ORDER BY id")]
+    conn.execute(
+        "INSERT INTO starter_questions (document_id, chunk_id, question)"
+        " VALUES (%s, %s, 'q?')",
+        (pk, chunk_ids[0]),
+    )
+    progress = []
+
+    result = _run(conn, FakeEmbeddings(), lambda *a: progress.append(a))
+
+    assert result == {"re_embedded": 2, "failed": []}
+    assert progress == [(0, 2), (1, 2), (2, 2)]
+    state = _state(conn)
+    assert [state[d][0] for d in ("doc_a", "doc_b")] == [B, B]
+    assert [c for d in state.values() for c, _ in d[1]] == chunk_ids
+    rest = ",0.5,0.5,0.5,0.5,0.5,0.5,0.5]"  # FakeEmbeddings: [len(text) % 7, 0.5 ...]
+    assert [v for _, v in state["doc_a"][1]] == [f"[3{rest}", f"[5{rest}"]
+    assert [v for _, v in state["doc_b"][1]] == [f"[4{rest}"]
+    assert conn.execute("SELECT count(*) FROM starter_questions").fetchone() == (1,)
+    assert service.re_embed(  # nothing left: a second run does no work
+        conn, {}, embeddings=Hooked(), model=B, progress=lambda *a: None
+    ) == {"re_embedded": 0, "failed": []}
+
+
+class _Interrupted(Exception):
+    """Stands in for the runner stopping a job at its next progress call."""
+
+
+def test_an_interrupt_leaves_each_document_whole_and_a_rerun_takes_the_rest(conn):
+    _doc(conn, "doc_a", ["one"])
+    _doc(conn, "doc_b", ["two"])
+
+    def stop(done, total):
+        if done == 1:
+            raise _Interrupted
+
+    with pytest.raises(_Interrupted):
+        _run(conn, FakeEmbeddings(), stop)
+
+    state = _state(conn)
+    assert state["doc_a"][0] == B
+    assert state["doc_a"][1][0][1] != OLD
+    assert state["doc_b"] == (A, [(state["doc_b"][1][0][0], OLD)])
+
+    again = Hooked()
+    assert _run(conn, again) == {"re_embedded": 1, "failed": []}
+    assert again.texts == ["two"]  # doc_a, already on B, is not embedded again
+
+
+def test_a_failure_mid_document_rolls_the_whole_document_back(conn):
+    _doc(conn, "doc_a", ["one", "two"])
+    _doc(conn, "doc_b", ["three"])
+
+    class Short(FakeEmbeddings):
+        """Right-sized vectors, except a 4-dimension one for the second chunk."""
+
+        def embed_documents(self, texts):
+            vectors = super().embed_documents(texts)
+            return [vectors[0], [0.0] * 4] if len(texts) == 2 else vectors
+
+    result = _run(conn, Short())
+
+    assert result == {"re_embedded": 1, "failed": ["doc_a"]}
+    state = _state(conn)
+    assert [v for _, v in state["doc_a"][1]] == [OLD, OLD]  # not even chunk one
+    assert state["doc_a"][0] == A
+    assert state["doc_b"][0] == B
+
+
+def test_an_embedding_failure_is_counted_and_the_run_goes_on(conn):
+    _doc(conn, "doc_a", ["one"])
+    _doc(conn, "doc_b", ["two"])
+
+    def fail_first(n, texts):
+        if n == 1:
+            raise ConnectionError("provider down")
+
+    result = _run(conn, Hooked(fail_first))
+
+    assert result == {"re_embedded": 1, "failed": ["doc_a"]}
+    assert [m for m, _ in _state(conn).values()] == [A, B]
+
+
+def test_a_document_uploaded_during_a_run_is_not_re_embedded(conn):
+    _doc(conn, "doc_a", ["one"])
+    uploaded = []
+
+    def upload(n, texts):
+        if n == 1:  # a new document, already on the configured model B
+            _doc(conn, "doc_new", ["fresh"], model=B)
+            uploaded.append(True)
+
+    embeddings = Hooked(upload)
+    result = _run(conn, embeddings)
+
+    assert uploaded and result == {"re_embedded": 1, "failed": []}
+    assert embeddings.texts == ["one"]
+    assert _state(conn)["doc_new"][1][0][1] == OLD  # untouched
+
+
+def test_a_document_deleted_before_its_turn_is_never_taken(conn):
+    _doc(conn, "doc_a", ["one"])
+    _doc(conn, "doc_b", ["two"])
+
+    def delete_b(n, texts):
+        conn.execute("DELETE FROM documents WHERE public_id = 'doc_b'")
+
+    embeddings = Hooked(delete_b)
+    result = _run(conn, embeddings)
+
+    assert result == {"re_embedded": 1, "failed": []}
+    assert embeddings.texts == ["one"]
+
+
+def test_a_document_deleted_while_it_is_embedded_is_skipped_not_failed(conn):
+    _doc(conn, "doc_a", ["one"])
+
+    def delete_a(n, texts):
+        conn.execute("DELETE FROM documents WHERE public_id = 'doc_a'")
+
+    result = _run(conn, Hooked(delete_a))
+
+    assert result == {"re_embedded": 0, "failed": []}
+    assert conn.execute("SELECT count(*) FROM chunks").fetchone() == (0,)
+
+
+def test_a_document_with_no_model_recorded_is_taken(conn):
+    _doc(conn, "doc_a", ["one"], model=None)
+
+    assert _run(conn, FakeEmbeddings()) == {"re_embedded": 1, "failed": []}
+    assert _state(conn)["doc_a"][0] == B
