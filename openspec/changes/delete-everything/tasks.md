@@ -8,7 +8,7 @@
 ## 2. Frontend
 
 - [x] 2.1 Sidebar "Settings" item above the model card, and the `/app/settings` route. Tests
-- [ ] 2.2 Settings page, "Your data" section and danger card, with the deleted and kept lists worded exactly as the proposal's "card wording", "Also delete documents", and the candidates-file line. The header keeps its theme switch; no second one in the page body. Tests
+- [x] 2.2 Settings page, "Your data" section and danger card, with the deleted and kept lists worded exactly as the proposal's "card wording", "Also delete documents", and the candidates-file line. The header keeps its theme switch; no second one in the page body. Tests
 - [ ] 2.3 Confirm alertdialog: focus in the field, disabled until `delete everything`, Escape or Cancel sends nothing; on success a toast (or an inline status if #212 hasn't merged) and an empty new chat, including when the person was viewing a chat; if documents were deleted, the scope switcher resets to "All documents". Tests
 
 ## 3. Docs
