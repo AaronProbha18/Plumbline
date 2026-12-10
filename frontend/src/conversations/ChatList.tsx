@@ -124,7 +124,7 @@ export function ChatList({ chats, onNavigate }: { chats: ChatsProps; onNavigate?
   const close = () => setEditing(undefined)
   return (
     <section aria-labelledby="chats-heading" className="min-h-0 max-h-[40vh] overflow-y-auto">
-      <h2 id="chats-heading" className="px-2 pb-1 text-xs font-medium text-muted-foreground">
+      <h2 id="chats-heading" className="px-2 pb-1.5 text-caption font-semibold uppercase tracking-wider text-muted-foreground">
         Chats
       </h2>
       <ul className="flex flex-col gap-0.5">
