@@ -8,8 +8,9 @@ export function Citations({ citations }: { citations: Citation[] }) {
       <ol className="list-decimal space-y-1 ps-5">
         {citations.map((c, i) => (
           <li key={c.id ?? i}>
-            {c.text === undefined ? (
-              // Restored from a saved chat: the quoted passage was not kept, so nothing to expand.
+            {c.text == null ? (
+              // Restored without its passage (saved before passages were kept, or the document
+              // was deleted; the API sends null): nothing to expand.
               <span className="text-muted-foreground">
                 {c.title} — {c.locator}
               </span>

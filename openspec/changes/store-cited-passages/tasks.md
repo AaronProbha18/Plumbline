@@ -9,7 +9,7 @@
 
 ## 3. Frontend
 
-- [ ] 3.1 Minimal `Citations.tsx` change (#208 restyles it): a restored citation with `text` uses the same expandable form as a live one; update the `Citation` type comment; tests for restored-with-text, restored-without-text, and deleted source showing "Source no longer indexed"
+- [x] 3.1 Minimal `Citations.tsx` change (#208 restyles it): a restored citation with `text` uses the same expandable form as a live one; update the `Citation` type comment; tests for restored-with-text, restored-without-text, and deleted source showing "Source no longer indexed"
 
 ## 4. Data model and docs
 
