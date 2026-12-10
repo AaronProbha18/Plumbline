@@ -1,6 +1,7 @@
 import { Menu } from '@base-ui/react/menu'
 import { CheckIcon, ChevronDownIcon, FolderIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { WithTooltip } from '@/components/ui/tooltip'
 import type { Collection } from '../collections/api'
 import type { Scope } from './adapter'
 
@@ -25,13 +26,15 @@ export function ScopeMenu({ collections, totalDocuments, scope, onChange }: Prop
   }
   return (
     <Menu.Root>
-      <Menu.Trigger
-        render={<Button variant="outline" size="sm" aria-label={`Search scope: ${names}`} className="w-7 px-0 sm:w-auto sm:max-w-64 sm:justify-start sm:gap-2 sm:px-2.5" />}
-      >
-        <FolderIcon aria-hidden="true" className="size-3.5" />
-        <span className="hidden truncate sm:block">{names}</span>
-        <ChevronDownIcon aria-hidden="true" className="hidden size-3.5 sm:block" />
-      </Menu.Trigger>
+      <WithTooltip label={`Search scope: ${names}`}>
+        <Menu.Trigger
+          render={<Button variant="outline" size="sm" aria-label={`Search scope: ${names}`} className="w-7 px-0 sm:w-auto sm:max-w-64 sm:justify-start sm:gap-2 sm:px-2.5" />}
+        >
+          <FolderIcon aria-hidden="true" className="size-3.5" />
+          <span className="hidden truncate sm:block">{names}</span>
+          <ChevronDownIcon aria-hidden="true" className="hidden size-3.5 sm:block" />
+        </Menu.Trigger>
+      </WithTooltip>
       <Menu.Portal>
         <Menu.Positioner align="start" sideOffset={4}>
           <Menu.Popup className="w-72 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg">

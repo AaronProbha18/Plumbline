@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -100,4 +100,10 @@ test('below sm the trigger is its icon alone: label and chevron hidden until sm,
 
   await user.click(trigger)
   expect(await screen.findByRole('menuitemcheckbox', { name: /HR Policies/ })).toBeTruthy()
+})
+
+test('the trigger has a tooltip that repeats its name, and follows the scope', () => {
+  render(<Harness initial={[{ id: 'col_hr', name: 'HR Policies' }]} />)
+  act(() => screen.getByRole('button', { name: 'Search scope: HR Policies' }).focus()) // keyboard focus opens a tooltip at once
+  expect(document.querySelector('[data-slot="tooltip-content"]')?.textContent).toBe('Search scope: HR Policies')
 })
