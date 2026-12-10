@@ -65,7 +65,10 @@ describe('uploadDocument', () => {
   it('reports an unreadable file', async () => {
     respond(422, { detail: 'unreadable PDF: Stream has ended unexpectedly' })
 
-    expect((await uploadDocument(file)).kind).toBe('unreadable')
+    const outcome = await uploadDocument(file)
+
+    expect(outcome.kind).toBe('unreadable')
+    expect(outcome.message).not.toContain('Stream has ended') // never the server's text
   })
 
   it('shows both models and the fix for an embedding model mismatch, chosen by its code', async () => {

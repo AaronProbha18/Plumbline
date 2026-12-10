@@ -23,6 +23,9 @@ function stubApi(documents: ReturnType<typeof doc>[], collections: { id: string;
     if (path === '/documents' && uploaded instanceof File && uploaded.name.endsWith('.txt')) {
       return json({ detail: "unsupported file type '.txt'; supported: .docx, .pdf" }, 415)
     }
+    if (path === '/documents' && uploaded instanceof File && uploaded.name === 'dup.pdf') return json({ title: 'Existing', chunks: 3, created: false }, 200)
+    if (path === '/documents' && uploaded instanceof File && uploaded.name === 'broken.pdf') return json({ detail: 'unreadable PDF: Stream has ended unexpectedly' }, 422)
+    if (path === '/documents' && uploaded instanceof File && uploaded.name === 'clash.pdf') return json({ detail: 'Documents are indexed with a, but PLUMBLINE_EMBEDDINGS is b.', code: 'embedding_model_mismatch' }, 409)
     if (method === 'POST' && path === '/documents') {
       if (failUploads-- > 0) return json({}, 500)
       documents.unshift(doc('doc_new', 'Uploaded Guide'))
@@ -232,6 +235,36 @@ test('a search inside an empty collection says no documents match, not that the 
   expect(screen.getByRole('button', { name: 'Clear search' })).toBeTruthy()
 })
 
+async function uploadNamed(name: string) {
+  stubApi([doc('doc_1', 'Sample Policy')])
+  const user = userEvent.setup({ applyAccept: false })
+  render(<App />)
+  await screen.findByText('Sample Policy')
+  await user.upload(screen.getByLabelText('Upload a PDF or Word document'), new File(['x'], name, { type: 'application/pdf' }))
+}
+
+test('an already indexed file is an info toast, not an error', async () => {
+  await uploadNamed('dup.pdf')
+
+  expect((await screen.findAllByText("'dup.pdf' is already indexed")).length).toBeGreaterThan(0)
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('an unreadable file (422) is a plain message and never the server text', async () => {
+  await uploadNamed('broken.pdf')
+
+  expect((await screen.findAllByText("Couldn't read 'broken.pdf'")).length).toBeGreaterThan(0)
+  expect(screen.queryByText(/Stream has ended/)).toBeNull()
+})
+
+test('an embedding-model mismatch (409 with its code) is a plain message pointing at the chat warning, never the server text', async () => {
+  await uploadNamed('clash.pdf')
+
+  expect((await screen.findAllByText("'clash.pdf' wasn't added")).length).toBeGreaterThan(0)
+  expect(screen.getAllByText(/different embedding model/).length).toBeGreaterThan(0)
+  expect(screen.queryByText(/PLUMBLINE_EMBEDDINGS/)).toBeNull()
+})
+
 test('an unsupported upload shows the file name and the connector types in an error toast, not the backend detail', async () => {
   stubApi([doc('doc_1', 'Sample Policy')], [], [{ name: 'pdf', extensions: ['.pdf'] }, { name: 'docx', extensions: ['.docx'] }])
   const user = userEvent.setup({ applyAccept: false })
@@ -242,7 +275,7 @@ test('an unsupported upload shows the file name and the connector types in an er
 
   await user.upload(screen.getByLabelText('Upload a PDF or Word document'), new File(['x'], 'notes.txt', { type: 'text/plain' }))
 
-  expect((await screen.findAllByText("'notes.txt' wasn't added")).length).toBeGreaterThan(0) // the hidden alert repeats it
+  expect((await screen.findAllByText("'notes.txt' isn't a PDF or Word file")).length).toBeGreaterThan(0) // the hidden alert repeats it
   expect(screen.getAllByText('Plumbline reads .docx and .pdf files.').length).toBeGreaterThan(0)
   expect(screen.getByRole('alert')).toBeTruthy()
   expect(screen.queryByText(/unsupported file type/)).toBeNull()

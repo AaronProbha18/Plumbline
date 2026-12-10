@@ -31,7 +31,7 @@ export async function uploadDocument(file: File, collectionId?: string, extensio
       return { kind: 'unsupported', message: `${file.name} wasn't added. ${detail}`, detail }
     }
     case 422:
-      return { kind: 'unreadable', message: `Couldn't read this file: ${body.detail}` }
+      return { kind: 'unreadable', message: `Couldn't read ${file.name}.` }
     case 409:
       // Keyed on the error's code, never its text. The detail names both models and the two fixes.
       if (body.code === 'embedding_model_mismatch') return { kind: 'embedding-mismatch', message: body.detail }

@@ -231,11 +231,18 @@ UI page does not (rule 1.4):
 const backend = process.env.VITE_BACKEND ?? 'http://localhost:8000'
 ```
 
-**3.2 Map every status to a user-facing outcome.** Show the backend's
-message only where it is meant for users (415 lists the supported types).
-A 409 whose body has `code: embedding_model_mismatch` (an upload refused because the documents were
-indexed with another embedding model) shows a generic toast that points at the chat warning, which names
-both models. Match on `code`, never on the message text. Never show 5xx details:
+**3.2 Map every status to a user-facing outcome, and never show the
+server's text.** The backend's `detail` can hold internals (a parser message,
+model names, paths), so a toast is built from the status alone. For
+`POST /documents`: 201 is indexed; **200 is a file that was already indexed**
+("'x' is already indexed", an info toast; a duplicate is not a 409); 415 is an
+unsupported type ("'x' isn't a PDF or Word file", with the accepted types from
+`GET /connectors`); 422 is an unreadable file ("Couldn't read 'x'"); a 409 whose
+body has `code: embedding_model_mismatch` (the documents were indexed with
+another embedding model) says the model differs and points at the chat warning,
+which names both models. Match on `code`, never on the message text; a 409
+without it, a 5xx and a network error are the generic "Couldn't upload 'x'"
+with Try again. Never show 5xx details:
 
 ```ts
 // ✅ upload/api.ts

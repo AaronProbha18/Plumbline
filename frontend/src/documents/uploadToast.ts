@@ -12,7 +12,7 @@ export function showUploadResult(file: File, outcome: UploadOutcome, retry: () =
   failed++
   const common = { variant: 'error', key: 'upload-failed', onClose: () => (failed = 0) } as const
   if (failed > 1) return void toasts.show({ ...common, title: `${failed} files weren't added`, detail: "Check the files and try again." })
-  if (outcome.kind === 'unsupported') toasts.show({ ...common, title: `${name} wasn't added`, detail: outcome.detail })
+  if (outcome.kind === 'unsupported') toasts.show({ ...common, title: `${name} isn't a PDF or Word file`, detail: outcome.detail })
   else if (outcome.kind === 'unreadable') toasts.show({ ...common, title: `Couldn't read ${name}`, detail: 'Check that the file opens, then try again.' })
   else if (outcome.kind === 'embedding-mismatch')
     toasts.show({ ...common, title: `${name} wasn't added`, detail: 'Your documents use a different embedding model. See the warning in the chat.' })
