@@ -9,7 +9,6 @@ import {
   PlugIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
-import type { ReactElement } from 'react'
 import { Button } from '@/components/ui/button'
 import { ChatList, type ChatsProps } from '../conversations/ChatList'
 import { WithTooltip } from '@/components/ui/tooltip'
@@ -38,12 +37,6 @@ type Props = {
 const statusText = { checking: 'Checking', active: 'Active', unavailable: 'Unavailable' } as const
 const statusColor = { checking: 'text-muted-foreground', active: 'text-success', unavailable: 'text-destructive' } as const
 
-/** A tooltip on the right of `children`, shown only when `show` (the collapsed, icon-only sidebar). */
-function Tip({ label, show, children }: { label: string; show: boolean; children: ReactElement }) {
-  if (!show) return children
-  return <WithTooltip label={label} side="right">{children}</WithTooltip>
-}
-
 /** Main navigation. Collapsed shows icons only; every item keeps its name as screen-reader text. */
 export function Sidebar({ page, documentCount, unansweredCount, collapsed, onToggleCollapse, onNewChat, onNavigate, chats, chatModel, modelStatus = { status: 'checking', reason: null }, embeddingMismatch, onShowEmbeddingMismatch }: Props) {
   const label = collapsed ? 'sr-only' : undefined
@@ -53,7 +46,7 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
   const group = `px-2.5 pb-1.5 text-caption font-semibold uppercase tracking-wider text-muted-foreground ${collapsed ? 'sr-only' : ''}`
   // A link to an app page. A function, not a component, so the anchor stays in Sidebar's own element tree.
   const pageLink = (href: string, current: boolean, Icon: typeof FileTextIcon, text: string, tip = text) => (
-    <Tip label={tip} show={collapsed}>
+    <WithTooltip label={tip} side="right" show={collapsed}>
       <a
         href={href}
         aria-current={current ? 'page' : undefined}
@@ -69,13 +62,13 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
         <Icon aria-hidden="true" className="size-4 shrink-0" />
         <span className={label}>{text}</span>
       </a>
-    </Tip>
+    </WithTooltip>
   )
   const CollapseIcon = collapsed ? PanelLeftOpenIcon : PanelLeftCloseIcon
   const collapseLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar'
   // The model card's marker. It stays while the documents' embedding model is not the configured one.
   const marker = (
-    <Tip label="Embedding model mismatch: show details" show={collapsed}>
+    <WithTooltip label="Embedding model mismatch: show details" side="right" show={collapsed}>
       <button
         type="button"
         aria-label="Embedding model mismatch: show details"
@@ -89,7 +82,7 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
         <span className={collapsed ? 'sr-only' : 'grow'}>Embeddings don't match</span>
         {!collapsed && <ChevronRightIcon aria-hidden="true" className="size-3.5 shrink-0" />}
       </button>
-    </Tip>
+    </WithTooltip>
   )
   // The status in words, with its reason (if any) in a tooltip. It takes focus only then, so the keyboard reaches the reason.
   const status = (
@@ -118,7 +111,7 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
           <span className={label}>Plumbline</span>
         </span>
         {onToggleCollapse && (
-          <Tip label={collapseLabel} show>
+          <WithTooltip label={collapseLabel} side="right">
             <Button
               variant="ghost"
               size="icon"
@@ -129,11 +122,11 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
             >
               <CollapseIcon aria-hidden="true" />
             </Button>
-          </Tip>
+          </WithTooltip>
         )}
       </div>
 
-      <Tip label="New chat" show={collapsed}>
+      <WithTooltip label="New chat" side="right" show={collapsed}>
         <button
           type="button"
           onClick={() => {
@@ -145,7 +138,7 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
           <MessageSquarePlusIcon aria-hidden="true" className="size-4 shrink-0" />
           <span className={label}>New chat</span>
         </button>
-      </Tip>
+      </WithTooltip>
 
       {chats && !collapsed && <ChatList chats={chats} onNavigate={onNavigate} />}
 
@@ -169,12 +162,12 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
         )}
         {embeddingMismatch && (collapsed || !chatModel) && marker}
         <div className="border-t border-border pt-2.5">
-          <Tip label="Docs" show={collapsed}>
+          <WithTooltip label="Docs" side="right" show={collapsed}>
             <a href={DOCS_URL} target="_blank" rel="noreferrer" className={row}>
               <BookOpenIcon aria-hidden="true" className="size-4 shrink-0" />
               <span className={label}>Docs</span>
             </a>
-          </Tip>
+          </WithTooltip>
         </div>
       </div>
     </nav>

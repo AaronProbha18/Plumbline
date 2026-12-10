@@ -64,16 +64,19 @@ function TooltipContent({
   )
 }
 
-/** A tooltip on `children`, one element. For an icon-only button, `label` is the same words as its `aria-label`. */
+/** A tooltip on `children`, one element, only while `show`. For an icon-only button, `label` is the same words as its `aria-label`. */
 function WithTooltip({
   label,
   side,
+  show = true,
   children,
 }: {
   label: string
   side?: "top" | "bottom" | "left" | "right"
+  show?: boolean
   children: ReactElement
 }) {
+  if (!show) return children
   return (
     <Tooltip>
       <TooltipTrigger render={children} />
