@@ -9,6 +9,7 @@ export type ToastInput = {
   mono?: string // optional monospace line (e.g. a model id)
   actions?: [ToastAction, ToastAction?]
   key?: string // same key updates the existing toast (dedupe, counted failures)
+  onClose?: () => void // the toast went away by any route: timer, Dismiss, swipe, Escape, or pushed out by the limit
 }
 export type ToastData = { mono?: string; actions?: ToastInput['actions'] }
 
@@ -19,14 +20,14 @@ const AUTO_HIDE_MS = 6000
 const UNDO_MS = 10_000
 
 /** Base UI fields for a toast. `timeout: 0` means it stays until dismissed. */
-function fields(t: Omit<ToastInput, 'key'>) {
+function fields(t: Omit<ToastInput, 'key' | 'onClose'>) {
   const timeout = t.variant === 'warning' || t.variant === 'error' ? 0 : t.actions?.some((a) => a?.label === 'Undo') ? UNDO_MS : AUTO_HIDE_MS
   return { type: t.variant, title: t.title, description: t.detail, timeout, data: { mono: t.mono, actions: t.actions } }
 }
 
-const api = {
+export const toasts = {
   /** Shows a toast, or updates the one with the same `key` (and restarts its timer). Returns its id. */
-  show: (t: ToastInput): string => manager.add({ id: t.key, ...fields(t) }),
+  show: (t: ToastInput): string => manager.add({ id: t.key, ...fields(t), onClose: t.onClose }),
   update: (id: string, t: Partial<ToastInput>): void =>
     manager.update(id, (prev) =>
       fields({
@@ -43,5 +44,5 @@ const api = {
 
 /** The only way to show a toast. */
 export function useToast() {
-  return api
+  return toasts
 }

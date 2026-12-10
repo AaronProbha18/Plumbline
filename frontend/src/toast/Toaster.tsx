@@ -1,4 +1,5 @@
 import { Toast } from '@base-ui/react/toast'
+import { useEffect } from 'react'
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon, XIcon, type LucideIcon } from 'lucide-react'
 import { manager, type ToastData, type Variant } from './useToast'
 
@@ -64,7 +65,12 @@ function Item({ toast }: { toast: Toast.Root.ToastObject<ToastData> }) {
 function List() {
   const { toasts } = Toast.useToastManager<ToastData>()
   // Base UI keeps the toasts over the limit in the list, marked `limited`: they are not drawn.
-  return toasts.filter((t) => !t.limited).map((t) => <Item key={t.id} toast={t} />)
+  // One that is closing still renders, because its Root removes it from the list when it finishes.
+  // One with an `onClose` (a held delete) is closed instead of kept: being pushed out sends it.
+  useEffect(() => {
+    for (const t of toasts) if (t.limited && t.onClose) manager.close(t.id)
+  }, [toasts])
+  return toasts.filter((t) => !t.limited || t.transitionStatus === 'ending').map((t) => <Item key={t.id} toast={t} />)
 }
 
 /** The "Notifications" region. Mounted once, in `AppShell`; toasts come from `useToast`. */
