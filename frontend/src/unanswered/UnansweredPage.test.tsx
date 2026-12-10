@@ -197,6 +197,16 @@ describe('UnansweredView re-check', () => {
     expect(html).toMatch(/<button[^>]*aria-label="Re-check: What is the refund window\?"[^>]*disabled/)
   })
 
+  it('shows a row\'s re-check result in the success colour, and a failure in the danger colour', () => {
+    const html = (state: 'still' | 'error') =>
+      renderToStaticMarkup(
+        <UnansweredView items={[item()]} counts={counts} message="" days={30} onDays={() => {}} {...noop} dismissed={false} rowState={{ uq_1: state }} />,
+      )
+
+    expect(html('still')).toMatch(/<span role="status" class="text-success">Still not answered<\/span>/)
+    expect(html('error')).toMatch(/<span role="status" class="text-destructive">Re-check failed\. Try again\.<\/span>/)
+  })
+
   it('has no Re-check on the dismissed tab', () => {
     expect(view([item({ dismissed_at: '2026-11-22T10:00:00Z' })], { dismissed: true })).not.toContain('Re-check')
   })

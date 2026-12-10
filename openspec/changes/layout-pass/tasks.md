@@ -17,7 +17,7 @@ Split point: if the finished diff exceeds about 400 changed lines outside tests,
 ## 3. Unanswered
 
 - [x] 3.1 Remove the empty space above the list, and the date range uses the app's own select (same four options, default Last 30 days); tests
-- [ ] 3.2 A row's inline re-check result shows in the success colour; test
+- [x] 3.2 A row's inline re-check result shows in the success colour; test
 
 ## 4. Connectors
 

@@ -27,6 +27,7 @@ const PAIRS: [text: string, background: string][] = [
   ['--muted-foreground', '--card'], // the card's Model label
   ['--success', '--card'], // the card's Active status
   ['--destructive', '--card'], // the card's Unavailable status
+  ['--success', '--background'], // an Unanswered row's re-check result
   ['--destructive', '--background'], // errors, Below bar, not-current note
   ['--warning', '--warning-muted'], // the embedding model toast's title and icon
   ['--destructive', '--destructive-muted'], // danger text on its soft surface: the destructive button, the thread error
