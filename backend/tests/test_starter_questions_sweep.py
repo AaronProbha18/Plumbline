@@ -1,5 +1,6 @@
 """The sweep job: a real database and runner, a scripted model, fake embeddings."""
 
+import threading
 import time
 from types import SimpleNamespace
 
@@ -21,6 +22,7 @@ from test_starter_questions_process import (
 )
 
 from plumbline.api.app import create_app
+from plumbline.features.data import service as data_service
 from plumbline.features.documents import service as documents_service
 from plumbline.features.starter_questions import repo, service
 
@@ -454,6 +456,38 @@ def test_a_failure_for_a_document_deleted_meanwhile_writes_nothing(conn):
 
     assert out["documents"] == 1
     assert _rows(conn) == []
+
+
+def test_delete_everything_with_documents_during_a_job_neither_fails_it_nor_stores_questions(
+    conn, job_runner, job_handlers
+):
+    _seed(conn, [0, 40, 80], "doc_old", "a")
+    _seed(conn, [0, 40, 80], "doc_new", "b")  # newest, so it is in the model call
+    in_call, release = threading.Event(), threading.Event()
+
+    def on_call(n):
+        in_call.set()
+        assert release.wait(5)
+
+    model = Replies(GOOD, GOOD, on_call=on_call)
+    job_handlers["starter_questions"] = lambda c, payload, progress: service.sweep(
+        c, model, _retriever(c, VECTORS), THRESHOLD, TOP_K, progress
+    )
+    job_id, _ = job_runner.submit("starter_questions", {})
+    assert in_call.wait(5)
+
+    counts = data_service.delete_everything(
+        conn, data_service.CONFIRM_PHRASE, include_documents=True
+    )
+    release.set()
+    job = _wait(job_runner, job_id)
+
+    assert counts["documents"] == 2
+    assert job["state"] == "succeeded" and job["error"] is None
+    assert job["result"] == {"documents": 1, "generated": 1, "kept": 0}
+    assert model.calls == 1  # the older document is gone before its turn
+    assert _stored(conn) == [] and _rows(conn) == []
+    assert conn.execute("SELECT count(*) FROM documents").fetchone() == (0,)
 
 
 def test_has_unprocessed_is_false_with_no_documents(conn):
