@@ -127,13 +127,12 @@ describe('ConnectorsView', () => {
     }
   })
 
-  it('shows only the message when a read fails', () => {
+  it('shows no cards, no loading line and no Build your own when a read fails (the message is a toast)', () => {
     for (const over of [
       { connectorsMessage: "Couldn't load connectors. Try again." },
       { quality: null, qualityMessage: "Couldn't load quality. Try again." },
     ]) {
       const html = view(over)
-      expect(html).toContain("Couldn&#x27;t load")
       expect(html).not.toContain('<section')
       expect(html).not.toContain('Build your own')
       expect(html).not.toContain('Loading')

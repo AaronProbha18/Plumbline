@@ -1,6 +1,8 @@
 import type { DocumentSummary } from '../documents/api'
 import { countByConnector } from '../documents/pageLogic'
+import { useEffect } from 'react'
 import { PageBody, PageHeader } from '../shell/PageHeader'
+import { useToast } from '../toast/useToast'
 import type { Quality } from '../quality/api'
 import type { Connector } from './api'
 import { ConnectorCard } from './ConnectorCard'
@@ -45,8 +47,8 @@ export function ConnectorsView({ connectors, connectorsMessage, quality, quality
               How it's measured
             </a>
           </p>
-          <p role="status" aria-live="polite" className={`min-h-5 text-sm ${message ? 'text-destructive' : 'text-muted-foreground'}`}>
-            {message || body}
+          <p role="status" aria-live="polite" className="min-h-5 text-sm text-muted-foreground">
+            {body}
           </p>
           {loaded && (
             <>
@@ -76,5 +78,11 @@ export function ConnectorsView({ connectors, connectorsMessage, quality, quality
 /** Connectors page: one card per loaded connector, with its latest quality result. */
 export function ConnectorsPage(props: Pick<ViewProps, 'quality' | 'documents'> & { qualityMessage: string }) {
   const { connectors, message } = useConnectors()
+  const toast = useToast()
+  // A failed read of the connectors or the quality results is an error toast; the page shows no cards.
+  const failure = message || props.qualityMessage
+  useEffect(() => {
+    if (failure) toast.show({ variant: 'error', key: 'connectors-load-failed', title: failure.replace(/ Try again\.$/, ''), detail: 'Try again.' })
+  }, [failure, toast])
   return <ConnectorsView {...props} connectors={connectors} connectorsMessage={message} />
 }

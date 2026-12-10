@@ -1,7 +1,8 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PageBody, PageHeader } from '../shell/PageHeader'
+import { useToast } from '../toast/useToast'
 import { type Collection, setMembership } from '../collections/api'
 import { CollectionActions } from '../collections/CollectionActions'
 import { CollectionsPanel, type Selection } from '../collections/CollectionsPanel'
@@ -40,7 +41,12 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
   const { collections, message: collectionsMessage, refresh: refreshCollections } = useCollections()
   const { connectors } = useConnectors()
   const [newFor, setNewFor] = useState<DocumentSummary | null>(null)
-  const [actionMessage, setActionMessage] = useState('')
+  const toast = useToast()
+  // A failed load of the documents or the collections is one error toast.
+  const loadFailure = message || collectionsMessage
+  useEffect(() => {
+    if (loadFailure) toast.show({ variant: 'error', key: 'documents-load-failed', title: loadFailure.replace(/ Try again\.$/, ''), detail: 'Try again.' })
+  }, [loadFailure, toast])
   const [chosen, setChosen] = useState<Selection>('all')
   // A collection that no longer exists falls back to everything.
   const selected = collections.some((c) => c.id === chosen) || chosen === 'unsorted' ? chosen : 'all'
@@ -69,9 +75,14 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
   async function toggle(document: DocumentSummary, collection: Collection, member: boolean) {
     try {
       await setMembership(collection.id, document.document_id, member)
-      setActionMessage('')
     } catch {
-      setActionMessage("Couldn't change the collections. Try again.")
+      toast.show({
+        variant: 'error',
+        key: `membership-failed:${document.document_id}:${collection.id}`,
+        title: `Couldn't ${member ? 'add' : 'remove'} '${document.title}' ${member ? 'to' : 'from'} '${collection.name}'`,
+        detail: 'Check the connection and try again.',
+        actions: [{ label: 'Try again', onClick: () => void toggle(document, collection, member) }],
+      })
     }
     reloadBoth()
   }
@@ -186,9 +197,6 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
               onNewCollection={setNewFor}
             />
           )}
-          <p role="status" aria-live="polite" className="mt-2 min-h-5 text-sm text-destructive">
-            {message || collectionsMessage || actionMessage}
-          </p>
 
           <NewCollectionDialog
             title={newFor?.title ?? null}

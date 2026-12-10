@@ -2,9 +2,10 @@ import { AlertDialog } from '@base-ui/react/alert-dialog'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { holdDelete } from '../toast/holdDelete'
+import { toasts } from '../toast/useToast'
 import { type Collection, type SaveResult, collectionUrl, createCollection, renameCollection } from './api'
 import { setHeld } from './held'
-import { SAVE_FAILURE, saveMessage } from './saveMessage'
+import { saveMessage } from './saveMessage'
 
 export const field =
   'rounded-md border border-border bg-background px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
@@ -29,18 +30,25 @@ export function CollectionActions({ current, onChanged }: Props) {
     setError('')
   }
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault()
+  async function save() {
+    const renaming = mode === 'rename' && current
+    const before = current?.name
     let result: SaveResult
     try {
-      result = mode === 'rename' && current ? await renameCollection(current.id, name) : await createCollection(name)
+      result = renaming ? await renameCollection(current.id, name) : await createCollection(name)
     } catch {
-      setError(SAVE_FAILURE)
+      toasts.show({
+        variant: 'error',
+        key: 'collection-save-failed',
+        title: renaming ? `Couldn't rename '${before}'` : `Couldn't create '${name}'`,
+        detail: 'Check the connection and try again.',
+        actions: [{ label: 'Try again', onClick: () => void save() }],
+      })
       return
     }
-    const message = saveMessage(result)
-    setError(message)
+    setError(saveMessage(result)) // validation (duplicate, invalid name) stays next to the field
     if (result.kind === 'saved') {
+      toasts.show({ variant: 'success', title: renaming ? `Renamed '${before}' to '${result.collection.name}'` : `Created '${result.collection.name}'` })
       setMode(null)
       onChanged(result.collection.id)
     }
@@ -81,7 +89,12 @@ export function CollectionActions({ current, onChanged }: Props) {
         )}
       </div>
       {mode && (
-        <form onSubmit={submit} className="flex flex-col gap-2">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void save()
+          }}
+          className="flex flex-col gap-2">
           <label className="flex flex-col gap-1 text-sm font-medium">
             {mode === 'rename' ? 'New name' : 'Collection name'}
             <input

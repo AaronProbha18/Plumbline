@@ -7,5 +7,3 @@ export function saveMessage(result: SaveResult): string {
   if (result.kind === 'not-found') return 'That collection no longer exists.'
   return ''
 }
-
-export const SAVE_FAILURE = "Couldn't save the collection. Try again."

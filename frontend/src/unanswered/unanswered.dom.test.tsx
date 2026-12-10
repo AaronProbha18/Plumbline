@@ -153,7 +153,7 @@ test('a failed dismiss shows an error and does not refresh the lists or the side
 
   await user.click(screen.getByRole('button', { name: 'Dismiss: Refund window?' }))
 
-  expect(await screen.findByText("Couldn't update that question. Try again.")).toBeTruthy()
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't update that question")
   expect(api.lists.n).toBe(before)
   expect(screen.getByText('Refund window?')).toBeTruthy()
 })
@@ -215,7 +215,9 @@ test('Re-check on a row now answered removes it and says which document answered
 
   expect(api.rechecked).toEqual(['uq_1'])
   await vi.waitFor(() => expect(screen.queryByText('Refund window?', { selector: 'p' })).toBeNull())
-  expect(screen.getByText('Now answered: "Refund window?" (Leave policy)')).toBeTruthy()
+  expect(screen.getByText("'Refund window?' is now answered")).toBeTruthy()
+  expect(screen.getByText("Answered from 'Leave policy'.")).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'View' })).toBeTruthy()
 })
 
 test('Re-check on a row still not answered keeps it and the mark clears', async () => {
@@ -300,12 +302,47 @@ test('Re-check all starts one job, announces its progress and ends with the summ
 
   jobs.job = { ...jobs.job, state: 'succeeded', done: 3, result: { resolved: 1, still: 1, failed: ['uq_2'] } }
 
-  const summary = await screen.findByText('Re-checked 3 questions: 1 now answered, 1 failed', {}, { timeout: 3000 })
-  expect(summary.closest('[aria-live="polite"]')).toBeTruthy()
+  expect(await screen.findByText('Re-checked 3 questions', {}, { timeout: 3000 })).toBeTruthy()
+  expect(screen.getByText('1 now answered, 1 failed.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'View' })).toBeTruthy()
+  expect(screen.queryByText('Re-checking 1 of 3')).toBeNull() // the progress ends with the job
   await vi.waitFor(() => expect(api.lists.n).toBeGreaterThan(listsBefore))
   expect(screen.getAllByText('Re-check failed. Try again.')).toHaveLength(1)
   expect((screen.getByRole('button', { name: 'Re-check all' }) as HTMLButtonElement).disabled).toBe(false)
   expect(sessionStorage.getItem('plumbline.recheckAllJob')).toBeNull()
+})
+
+test('a job that succeeds with no result ends the progress and says Re-check all finished.', async () => {
+  stubApi(three())
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText('First?')
+  const jobs = stubJob()
+  await user.click(screen.getByRole('button', { name: 'Re-check all' }))
+  expect(await screen.findByText('Re-checking 1 of 3')).toBeTruthy()
+
+  jobs.job = { ...jobs.job, state: 'succeeded', done: 3, result: null }
+
+  expect(await screen.findByText('Re-check all finished.', {}, { timeout: 3000 })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'View' })).toBeTruthy()
+  expect(screen.queryByText(/Re-checking \d of \d/)).toBeNull()
+  expect((screen.getByRole('button', { name: 'Re-check all' }) as HTMLButtonElement).disabled).toBe(false)
+})
+
+test('a row Re-check does not hide the progress or the summary of a Re-check all that follows', async () => {
+  stubApi(three())
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText('First?')
+  await user.click(screen.getByRole('button', { name: 'Re-check: First?' }))
+  await screen.findByText('Still not answered')
+  const jobs = stubJob()
+
+  await user.click(screen.getByRole('button', { name: 'Re-check all' }))
+
+  expect(await screen.findByText('Re-checking 1 of 3')).toBeTruthy()
+  jobs.job = { ...jobs.job, state: 'succeeded', done: 3, result: { resolved: 0, still: 3, failed: [] } }
+  expect(await screen.findByText('Re-checked 3 questions', {}, { timeout: 3000 })).toBeTruthy()
 })
 
 test('a failed job says Re-check all stopped', async () => {
@@ -317,8 +354,8 @@ test('a failed job says Re-check all stopped', async () => {
 
   await user.click(screen.getByRole('button', { name: 'Re-check all' }))
 
-  const text = await screen.findByText('Re-check all stopped. Try again.')
-  expect(text.closest('[aria-live="polite"]')).toBeTruthy()
+  expect((await screen.findByRole('alert')).textContent).toContain('Re-check all stopped')
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
   expect((screen.getByRole('button', { name: 'Re-check all' }) as HTMLButtonElement).disabled).toBe(false)
 })
 

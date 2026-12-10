@@ -110,7 +110,7 @@ test('unchecking removes the document from the collection', async () => {
   expect(calls).toEqual(['DELETE /collections/col_hr/documents/doc_1'])
 })
 
-test('a failed toggle shows a generic message', async () => {
+test('a failed toggle is an error toast with Try again', async () => {
   stubApi({ failMembership: true })
   const user = userEvent.setup()
   render(<App />)
@@ -119,7 +119,8 @@ test('a failed toggle shows a generic message', async () => {
   await user.click(screen.getByRole('button', { name: 'Collections for Leave Policy' }))
   await user.click(await screen.findByRole('menuitemcheckbox', { name: /Onboarding/ }))
 
-  expect((await screen.findAllByText("Couldn't change the collections. Try again.")).length).toBeGreaterThan(0)
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't add 'Leave Policy' to 'Onboarding'")
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
 })
 
 test('New collection in the row menu creates it and adds the document', async () => {

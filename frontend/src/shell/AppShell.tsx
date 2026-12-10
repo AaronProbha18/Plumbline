@@ -71,6 +71,8 @@ export function AppShell({
     (saved.status === 'found' ? saved.conversation.title : 'New chat')
   return (
     <div className="flex h-dvh">
+      {/* First, so it is subscribed before any page's mount effect shows a toast: the manager keeps none for a late region. */}
+      <Toaster />
       <div className="hidden md:block">
         <Sidebar
           page={page}
@@ -133,7 +135,6 @@ export function AppShell({
           </div>
         )}
       </div>
-      <Toaster />
     </div>
   )
 }

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '@/App'
+import { toasts } from '../toast/useToast'
 import { setHeld } from './held'
 
 const json = (body: unknown, status = 200) =>
@@ -78,7 +79,6 @@ test('New collection adds it to the panel and selects it', async () => {
 test.each([
   [409, 'A collection with this name already exists.'],
   [422, 'The name must be 1 to 100 characters.'],
-  [500, "Couldn't save the collection. Try again."],
 ])('a %s on create shows its message inline and keeps the form', async (status, message) => {
   stubApi([{ ...hr }], { status })
   const user = userEvent.setup()
@@ -91,6 +91,35 @@ test.each([
 
   expect((await screen.findAllByText(message)).length).toBeGreaterThan(0)
   expect(screen.getByLabelText('Collection name')).toBeTruthy()
+})
+
+test('a server error on create is an error toast with Try again, and keeps the form', async () => {
+  stubApi([{ ...hr }], { status: 500 })
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByRole('navigation', { name: 'Collections' })
+
+  await user.click(screen.getByRole('button', { name: 'New collection' }))
+  await user.type(screen.getByLabelText('Collection name'), 'x')
+  await user.click(screen.getByRole('button', { name: 'Create' }))
+
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't create 'x'")
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  expect(screen.getByLabelText('Collection name')).toBeTruthy()
+  act(() => toasts.dismiss('collection-save-failed'))
+})
+
+test('creating a collection shows a success toast', async () => {
+  stubApi([{ ...hr }])
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByRole('navigation', { name: 'Collections' })
+
+  await user.click(screen.getByRole('button', { name: 'New collection' }))
+  await user.type(screen.getByLabelText('Collection name'), 'Onboarding')
+  await user.click(screen.getByRole('button', { name: 'Create' }))
+
+  expect(await screen.findByText("Created 'Onboarding'")).toBeTruthy()
 })
 
 test('Rename updates the panel and the chips on the rows', async () => {
@@ -109,6 +138,7 @@ test('Rename updates the panel and the chips on the rows', async () => {
   await user.click(screen.getByRole('button', { name: 'Save' }))
 
   expect(await within(panel).findByRole('button', { name: 'People, 1 document' })).toBeTruthy()
+  expect(screen.getByText("Renamed 'HR Policies' to 'People'")).toBeTruthy()
 })
 
 test('Delete asks first, then hides the collection with an Undo toast, and sends the delete when the toast closes', async () => {

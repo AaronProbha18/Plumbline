@@ -1,6 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { RefreshCwIcon, Undo2Icon, UploadIcon, XIcon } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { REASONS } from '../feedback/reasons'
 import { PageBody, PageHeader } from '../shell/PageHeader'
@@ -137,7 +137,6 @@ function DismissControl({ item, onDismiss }: { item: UnansweredItem; onDismiss: 
 type ViewProps = {
   items: UnansweredItem[]
   counts: UnansweredCounts
-  message: string
   days: Range
   onDays: (days: Range) => void
   onDismiss: (item: UnansweredItem, body: DismissBody) => void
@@ -146,15 +145,13 @@ type ViewProps = {
   onRestore: (id: string) => void
   onRecheck: (item: UnansweredItem) => void
   onRecheckAll?: () => void
-  /** Re-check all is running or has finished: "Re-checking 2 of 5", then its summary, announced politely. */
+  /** Re-check all while it runs: "Re-checking 2 of 5", announced politely. The result is a toast. */
   progress?: string
   running?: boolean
   rowState?: Record<string, RowState>
-  /** What the last re-check resolved, announced politely. */
-  notice?: string
 }
 
-export function UnansweredView({ items, counts, message, days, onDays, onDismiss, dismissed, onDismissed, onRestore, onRecheck, onRecheckAll, progress = '', running = false, rowState = {}, notice = '' }: ViewProps) {
+export function UnansweredView({ items, counts, days, onDays, onDismiss, dismissed, onDismissed, onRestore, onRecheck, onRecheckAll, progress = '', running = false, rowState = {} }: ViewProps) {
   const total = dismissed ? counts.dismissed : counts.open
   return (
     <div className="flex min-h-full flex-col">
@@ -203,11 +200,8 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
             </select>
           </label>
         </div>
-        <p role="status" aria-live="polite" className="min-h-5 text-sm text-destructive">
-          {message}
-        </p>
         <p role="status" aria-live="polite" className="min-h-5 text-sm text-foreground">
-          {progress || notice}
+          {progress}
         </p>
         {items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
@@ -298,12 +292,9 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
   )
 }
 
-/** What the polite live region says about Re-check all: progress, then the summary, or that it stopped. */
-function progressText(job: Job | null, lost: boolean): string {
-  if (lost || job?.state === 'failed') return 'Re-check all stopped. Try again.'
-  if (!job) return ''
-  if (job.state === 'succeeded' && job.result)
-    return `Re-checked ${job.total} ${job.total === 1 ? 'question' : 'questions'}: ${job.result.resolved} now answered, ${job.result.failed.length} failed`
+/** What the polite live region says while Re-check all runs; nothing once it has ended (its result is a toast). */
+function progressText(job: Job | null): string {
+  if (!job || job.state === 'succeeded' || job.state === 'failed') return ''
   return job.total > 0 ? `Re-checking ${job.done} of ${job.total}` : 'Re-checking…'
 }
 
@@ -314,19 +305,24 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
   const [dismissed, setDismissed] = useState(false)
   const toast = useToast()
   const [rowState, setRowState] = useState<Record<string, RowState>>({})
-  const [notice, setNotice] = useState('')
   const { items, counts, message, refresh, dismiss, restore, recheck } = useUnanswered(days, dismissed)
-  const [hideProgress, setHideProgress] = useState(false)
-  /** The job is done: mark the rows whose re-check failed and reload the list (a resolved row leaves it). */
+  const view = { label: 'View', onClick: () => navigate('/app/unanswered') }
+  /** The job is done: mark the rows whose re-check failed, reload the list (a resolved row leaves it), and show the result. */
   const finishRecheckAll = (finished: Job) => {
-    if (!finished.result) return
+    if (finished.state === 'failed') return // the effect below shows it
+    if (!finished.result) return void toast.show({ variant: 'info', title: 'Re-check all finished.', actions: [view] })
     setRowState((s) => ({ ...s, ...Object.fromEntries(finished.result!.failed.map((id) => [id, 'error' as const])) }))
     refresh()
     if (finished.result.resolved > 0) onChanged?.()
+    toast.show({
+      variant: 'info',
+      title: `Re-checked ${finished.total} ${finished.total === 1 ? 'question' : 'questions'}`,
+      detail: `${finished.result.resolved} now answered, ${finished.result.failed.length} failed.`,
+      actions: [view],
+    })
   }
   const { job, running, lost, start } = useRecheckAllJob(finishRecheckAll)
   const checkRow = async (item: UnansweredItem) => {
-    setNotice('')
     setRowState((s) => ({ ...s, [item.id]: 'busy' }))
     const result = await recheck(item.id)
     setRowState((s) => {
@@ -335,19 +331,33 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
       return next
     })
     if (result?.resolved) {
-      setNotice(`Now answered: "${item.question}" (${result.document_title})`)
+      toast.show({ variant: 'info', title: `'${item.question}' is now answered`, detail: `Answered from '${result.document_title}'.`, actions: [view] })
       onChanged?.()
     }
   }
   const restoreAndRefresh = async (id: string) => {
     if (await restore(id)) onChanged?.()
   }
-  const progress = hideProgress ? '' : progressText(job, lost)
+  // Dismiss, restore and load failures arrive as one message from the hook: "<what failed>. Try again."
+  useEffect(() => {
+    if (message) toast.show({ variant: 'error', key: 'unanswered-error', title: message.replace(/ Try again\.$/, ''), detail: 'Try again.' })
+  }, [message, toast])
+  // The job failed, or starting or polling it failed. One key, so showing it again only updates it.
+  const stopped = lost || job?.state === 'failed'
+  useEffect(() => {
+    if (stopped)
+      toast.show({
+        variant: 'error',
+        key: 'recheck-all-stopped',
+        title: 'Re-check all stopped',
+        detail: 'Some questions may not have been checked.',
+        actions: [{ label: 'Try again', onClick: () => { setRowState({}); void start(days) } }],
+      })
+  }, [stopped, days, start, toast])
   return (
     <UnansweredView
       items={items}
       counts={counts}
-      message={message}
       days={days}
       onDays={setDays}
       onDismiss={async (item, body) => {
@@ -363,19 +373,14 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
       dismissed={dismissed}
       onDismissed={setDismissed}
       onRestore={restoreAndRefresh}
-      onRecheck={(item) => {
-        setHideProgress(true)
-        checkRow(item)
-      }}
+      onRecheck={checkRow}
       onRecheckAll={() => {
-        setHideProgress(false)
         setRowState({})
         start(days)
       }}
-      progress={progress}
+      progress={progressText(job)}
       running={running}
       rowState={rowState}
-      notice={notice}
     />
   )
 }
