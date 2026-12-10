@@ -168,9 +168,14 @@ const defaultComponents = memoizeMarkdownComponents({
   ),
   a: ({ className, ...props }) => {
     // a citation chip: remarkCitationChips marks its link with data-citation
-    const number = (props as { "data-citation"?: number })["data-citation"];
-    return number != null ? (
-      <CitationChip href={props.href ?? ""} number={number} />
+    const chip = props as { "data-citation"?: number; "data-title"?: string; "data-locator"?: string };
+    return chip["data-citation"] != null ? (
+      <CitationChip
+        href={props.href ?? ""}
+        number={chip["data-citation"]}
+        title={chip["data-title"] ?? ""}
+        locator={chip["data-locator"] ?? ""}
+      />
     ) : (
       <a
         className={cn(

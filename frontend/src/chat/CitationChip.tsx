@@ -1,5 +1,6 @@
-/** A `[cN]` marker as a small numbered link to its source card. */
-export function CitationChip({ href, number }: { href: string; number: number }) {
+/** A `[cN]` marker as a small numbered link to its source card. `title` and `locator` name the source: unused
+ *  until #213's tooltip wraps the chip, which then shows "<title> · <locator>" from these props. */
+export function CitationChip({ href, number }: { href: string; number: number; title: string; locator: string }) {
   return (
     <a
       href={href}

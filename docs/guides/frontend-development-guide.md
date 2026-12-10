@@ -179,7 +179,7 @@ a card with nothing to expand, and adds "Source no longer indexed" when
 (`chat/citationView.ts`), which `AssistantMessage` provides through
 `CitationContext`. If any citation has an `id` (`id != null`, as restore sends
 `null`), `remarkCitationChips` turns each `[cN]` that matches a citation into a
-numbered chip (numbers by first use) linking to `#source-<message id>-<n>`, and
+numbered chip (numbers by first use, counted in the same pass, so a marker in code claims none; the link carries `data-citation`, the source title and locator, and a plain `#source-` link is not a chip) linking to `#source-<message id>-<n>`, and
 a marker with no match stays plain text. If none has an `id`, the markers are
 removed and the cards show title and locator only, without a number. A card is a
 `<button aria-expanded>` when it has a passage, and a plain row otherwise. Activating a chip doesn't navigate (the app routes by URL): it opens its

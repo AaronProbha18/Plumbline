@@ -9,14 +9,19 @@ import type { Citation } from './adapter'
  * chip number (1, 2, ... in order of first use); it is null when no citation has an id (a chat saved
  * before passages were kept), where markers are hidden and the cards are not expandable.
  */
-export type CitationView = { messageId: string; numbers: Map<string, number> | null }
+export type CitationView = {
+  messageId: string
+  numbers: Map<string, number> | null
+  /** Title and locator by chip number, handed to the chip as props (for its tooltip, #213). */
+  sources: Map<number, { title: string; locator: string }>
+}
 
 /** No view (a text rendered outside an answer): markers stay as written. */
 export const CitationContext = createContext<CitationView | null>(null)
 
 export function citationView(text: string, citations: Citation[], messageId: string): CitationView {
   // restore sends `id: null` (not absent) for these chats, hence `!= null`
-  if (!citations.some((c) => c.id != null)) return { messageId, numbers: null }
+  if (!citations.some((c) => c.id != null)) return { messageId, numbers: null, sources: new Map() }
   const known = new Set(citations.map((c) => c.id))
   const numbers = new Map<string, number>()
   // the rendering pass itself, over the same parse, so a marker in code claims no number
@@ -29,7 +34,12 @@ export function citationView(text: string, citations: Citation[], messageId: str
     },
     (n) => ({ type: 'text', value: String(n) }),
   )
-  return { messageId, numbers }
+  const sources = new Map<number, { title: string; locator: string }>()
+  for (const c of citations) {
+    const n = c.id ? numbers.get(c.id) : undefined
+    if (n) sources.set(n, { title: c.title, locator: c.locator })
+  }
+  return { messageId, numbers, sources }
 }
 
 /** The DOM id of source card `n`: the chip's link target. Per message, as a thread holds many answers. */
@@ -83,7 +93,7 @@ export const remarkCitationChips = (view: CitationView) => () => (tree: Node) =>
       type: 'link',
       url: `#${sourceDomId(view, n)}`,
       // data-citation marks the link as a chip: the markdown `a` override keys on it, not on the href
-      data: { hProperties: { dataCitation: n } },
+      data: { hProperties: { dataCitation: n, dataTitle: view.sources.get(n)?.title, dataLocator: view.sources.get(n)?.locator } },
       children: [{ type: 'text', value: String(n) }],
     }),
   )
