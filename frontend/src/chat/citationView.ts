@@ -1,4 +1,7 @@
 import { createContext } from 'react'
+import remarkGfm from 'remark-gfm'
+import remarkParse from 'remark-parse'
+import { unified } from 'unified'
 import type { Citation } from './adapter'
 
 /**
@@ -11,14 +14,21 @@ export type CitationView = { messageId: string; numbers: Map<string, number> | n
 /** No view (a text rendered outside an answer): markers stay as written. */
 export const CitationContext = createContext<CitationView | null>(null)
 
-const MARKER = /\[(c\d+)\]/g
-
 export function citationView(text: string, citations: Citation[], messageId: string): CitationView {
   // restore sends `id: null` (not absent) for these chats, hence `!= null`
   if (!citations.some((c) => c.id != null)) return { messageId, numbers: null }
   const known = new Set(citations.map((c) => c.id))
   const numbers = new Map<string, number>()
-  for (const [, id] of text.matchAll(MARKER)) if (known.has(id) && !numbers.has(id)) numbers.set(id, numbers.size + 1)
+  // the rendering pass itself, over the same parse, so a marker in code claims no number
+  rewriteMarkers(
+    parser.parse(text) as Node,
+    (id) => {
+      if (!known.has(id)) return undefined
+      if (!numbers.has(id)) numbers.set(id, numbers.size + 1)
+      return numbers.get(id)
+    },
+    (n) => ({ type: 'text', value: String(n) }),
+  )
   return { messageId, numbers }
 }
 
@@ -27,21 +37,24 @@ export const sourceDomId = (view: CitationView, n: number) => `source-${view.mes
 
 type Node = { type: string; value?: string; url?: string; children?: Node[]; data?: unknown }
 
-/** Remark plugin: a known marker becomes a link node to its card, a hidden one is dropped with the space before it. */
-export const remarkCitationChips = (view: CitationView) => () => {
+const parser = unified().use(remarkParse).use(remarkGfm)
+
+/**
+ * Rewrites the `[cN]` markers in a tree's text nodes (never code, never inside a link). `resolve(id)`
+ * gives the chip number, `null` hides the marker with the space before it, `undefined` leaves it as written.
+ */
+function rewriteMarkers(tree: Node, resolve: (id: string) => number | null | undefined, chip: (n: number) => Node) {
   const split = (node: Node): Node[] => {
     const out: Node[] = []
     let last = 0
     const text = node.value ?? ''
-    // the optional leading space only matters when markers are hidden
     for (const m of text.matchAll(/(\s?)\[(c\d+)\]/g)) {
-      const n = view.numbers?.get(m[2])
-      if (view.numbers && n == null) continue // invented: stays as written
+      const n = resolve(m[2])
+      if (n === undefined) continue // invented: stays as written
       if (m.index > last) out.push({ type: 'text', value: text.slice(last, m.index) })
-      if (n != null) {
+      if (n !== null) {
         if (m[1]) out.push({ type: 'text', value: m[1] }) // a hidden marker takes its space away, a chip keeps it
-        // data-citation marks the link as a chip: the markdown `a` override keys on it, not on the href
-        out.push({ type: 'link', url: `#${sourceDomId(view, n)}`, data: { hProperties: { dataCitation: n } }, children: [{ type: 'text', value: String(n) }] })
+        out.push(chip(n))
       }
       last = m.index + m[0].length
     }
@@ -57,5 +70,21 @@ export const remarkCitationChips = (view: CitationView) => () => {
       return [child]
     })
   }
-  return walk
+  walk(tree)
+}
+
+/** Remark plugin: a known marker becomes a link node to its card, a hidden one is dropped. */
+export const remarkCitationChips = (view: CitationView) => () => (tree: Node) => {
+  const { numbers } = view
+  rewriteMarkers(
+    tree,
+    numbers ? (id) => numbers.get(id) : () => null,
+    (n) => ({
+      type: 'link',
+      url: `#${sourceDomId(view, n)}`,
+      // data-citation marks the link as a chip: the markdown `a` override keys on it, not on the href
+      data: { hProperties: { dataCitation: n } },
+      children: [{ type: 'text', value: String(n) }],
+    }),
+  )
 }

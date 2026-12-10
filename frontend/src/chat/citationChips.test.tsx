@@ -104,4 +104,24 @@ describe('citation chips', () => {
     expect(html).not.toMatch(/aria-label="Source[^"]*"[^>]*>the handbook/)
     expect(chips(html)).toEqual([['1', '1']]) // only the real marker is a chip
   })
+
+  it('does not let a marker inside code claim a number', () => {
+    const text = 'Write `[c1]` like so [c2].\n\n```\n[c1]\n```\n\nThen [c1].'
+    const citations = [cite('c1'), cite('c2')]
+    const html = render(text, citations)
+
+    // c2 is the first real use, so it is Source 1 and c1 (used later in prose) Source 2
+    expect(chips(html)).toEqual([
+      ['1', '1'],
+      ['2', '2'],
+    ])
+    expect(html.match(/href="#source-m1-1"/g)).toHaveLength(1)
+    expect(citationView(text, citations, 'm1').numbers).toEqual(new Map([['c2', 1], ['c1', 2]]))
+  })
+
+  it('numbers a source cited only inside code after the cited ones, as an uncited source', () => {
+    const view = citationView('Only `[c1]` here, and [c2].', [cite('c1'), cite('c2')], 'm1')
+
+    expect([...view.numbers!]).toEqual([['c2', 1]])
+  })
 })
