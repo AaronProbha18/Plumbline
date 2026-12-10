@@ -117,4 +117,20 @@ function CutOffTooltip({
   )
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, WithTooltip, CutOffTooltip }
+/**
+ * `children` (one button) with the `reason` it is disabled, if it is. A disabled button gets no hover or focus, so while there
+ * is a reason the tooltip sits on a focusable wrapper around it; the button's `disabled:pointer-events-none` lets the pointer through.
+ */
+function DisabledReason({ reason, children }: { reason?: string; children: ReactElement }) {
+  if (!reason) return children
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span role="group" aria-label={reason} tabIndex={0} className="inline-flex rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring" />}>
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>{reason}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, WithTooltip, CutOffTooltip, DisabledReason }

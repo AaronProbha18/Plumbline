@@ -8,7 +8,7 @@ Execution starts after #215 (#209) merges and `main` is merged into this branch 
 
 - [x] 2.1 Icon-only buttons from #213's table, plus sidebar collapse in both states and `ThemeToggle.tsx` (name stays "Dark theme" while the tooltip is open). Tests
 - [x] 2.2 Cut-off text (chat titles, chat header title, document titles, starter-question text and source): a tooltip only when cut off. Tests for cut off and fits
-- [ ] 2.3 Disabled reasons: confirm where Send's disabled state comes from; make the trigger receive hover and focus while disabled (a focusable wrapper, or `aria-disabled`); Send and Re-check all texts. Tests that hover and focus reach the disabled control
+- [x] 2.3 Disabled reasons: confirm where Send's disabled state comes from; make the trigger receive hover and focus while disabled (a focusable wrapper, or `aria-disabled`); Send and Re-check all texts. Tests that hover and focus reach the disabled control
 - [ ] 2.4 Model status pill and starter-question source: a tooltip in place of the native `title`. Tests
 - [ ] 2.5 Conditional: citation chip `<document title> · <locator>` (values passed in, not looked up) if #208 is on `main`; toast × "Dismiss" if #212 is. Skipped items are recorded in `verification.md`
 

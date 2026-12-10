@@ -6,7 +6,7 @@
 
 import { MarkdownText } from "@/components/assistant-ui/elements/markdown-text";
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
-import { CutOffTooltip } from "@/components/ui/tooltip";
+import { CutOffTooltip, DisabledReason } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import {
   ActionBarPrimitive,
@@ -212,22 +212,26 @@ const Composer: FC = () => {
 };
 
 const ComposerAction: FC = () => {
+  // ComposerPrimitive.Send is disabled when the composer cannot send (empty), the thread is disabled, or it is running (then Stop shows instead).
+  const canSend = useAuiState((s) => s.composer.canSend);
   return (
     <div className="aui-composer-action-wrapper relative flex items-center justify-end">
       <AuiIf condition={(s) => !s.composer.canCancel}>
-        <ComposerPrimitive.Send asChild>
-          <TooltipIconButton
-            tooltip="Send message"
-            side="bottom"
-            type="button"
-            variant="default"
-            size="icon"
-            className="aui-composer-send size-7 rounded-full"
-            aria-label="Send message"
-          >
-            <ArrowUpIcon className="aui-composer-send-icon size-4" />
-          </TooltipIconButton>
-        </ComposerPrimitive.Send>
+        <DisabledReason reason={canSend ? undefined : "Type a question to send"}>
+          <ComposerPrimitive.Send asChild>
+            <TooltipIconButton
+              tooltip="Send message"
+              side="bottom"
+              type="button"
+              variant="default"
+              size="icon"
+              className="aui-composer-send size-7 rounded-full"
+              aria-label="Send message"
+            >
+              <ArrowUpIcon className="aui-composer-send-icon size-4" />
+            </TooltipIconButton>
+          </ComposerPrimitive.Send>
+        </DisabledReason>
       </AuiIf>
       <AuiIf condition={(s) => s.composer.canCancel}>
         <ComposerPrimitive.Cancel asChild>

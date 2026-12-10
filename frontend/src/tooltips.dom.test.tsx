@@ -10,6 +10,7 @@ import { ScopedChat } from './chat/ScopedChat'
 import { RowMenu } from './collections/RowMenu'
 import { ChatRowView } from './conversations/ChatList'
 import { DocumentList } from './documents/DocumentList'
+import { UnansweredView } from './unanswered/UnansweredPage'
 import { Sidebar } from './shell/Sidebar'
 import { SidebarDrawer } from './shell/SidebarDrawer'
 import { ThemeToggle } from './shell/ThemeToggle'
@@ -34,6 +35,20 @@ const tipOf = (name: string | RegExp) => {
   const shown = popup()
   act(() => button.blur())
   return shown
+}
+
+// A mouse resting on the element for longer than the delay.
+const hoverFor500 = (el: HTMLElement) => {
+  vi.useFakeTimers()
+  act(() => {
+    fireEvent.pointerEnter(el, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(el)
+    fireEvent.pointerMove(el, { pointerType: 'mouse' })
+    fireEvent.mouseMove(el)
+  })
+  act(() => void vi.advanceTimersByTime(500))
+  vi.useRealTimers()
+  return popup()
 }
 
 const chat = { conversation_id: 'conv_A', title: 'Refund window', updated_at: '2026-11-02T10:00:00Z' }
@@ -137,19 +152,6 @@ describe('cut-off text', () => {
     document.getElementById('clip')?.remove()
   })
 
-  // A mouse resting on the element for longer than the delay.
-  const hoverFor500 = (el: HTMLElement) => {
-    vi.useFakeTimers()
-    act(() => {
-      fireEvent.pointerEnter(el, { pointerType: 'mouse' })
-      fireEvent.mouseEnter(el)
-      fireEvent.pointerMove(el, { pointerType: 'mouse' })
-      fireEvent.mouseMove(el)
-    })
-    act(() => void vi.advanceTimersByTime(500))
-    vi.useRealTimers()
-    return popup()
-  }
   const row = (title: string) => <ChatRowView {...rowProps} chat={{ ...chat, title }} mode="idle" />
 
   it('shows a cut-off chat title in full on hover and on keyboard focus, and none when it fits', () => {
@@ -211,6 +213,71 @@ describe('cut-off text', () => {
 
       expect(hoverFor500(button.querySelector('.aui-thread-welcome-suggestion-text-1')!)).toBeNull()
       expect(hoverFor500(button.querySelector('.aui-thread-welcome-suggestion-text-2')!)).toBeNull()
+    })
+  })
+})
+
+describe('disabled controls say why', () => {
+  const item = { id: 'uq_1', dismissal_reason: null, question: 'What is the refund window?', count: 3, last_asked_at: '2026-11-20T10:00:00Z', reason: 'not_in_documents', feedback_reason: null, dismissed_at: null, count_since_dismissed: 0, may_be_answered: false } as const
+  const view = (props: { items: (typeof item)[]; running?: boolean }) => (
+    <UnansweredView
+      {...props}
+      counts={{ open: props.items.length, dismissed: 0 }}
+      message=""
+      days={30}
+      onDays={noop}
+      onDismiss={noop}
+      dismissed={false}
+      onDismissed={noop}
+      onRestore={noop}
+      onRecheck={noop}
+    />
+  )
+
+  it('Re-check all says "No open questions" on hover and on focus, while the button stays disabled', () => {
+    ui(view({ items: [] }))
+    const wrapper = screen.getByRole('group', { name: 'No open questions' })
+    expect((screen.getByRole('button', { name: 'Re-check all' }) as HTMLButtonElement).disabled).toBe(true)
+
+    expect(hoverFor500(wrapper)).toBe('No open questions')
+    act(() => fireEvent.mouseLeave(wrapper))
+    cleanup()
+    ui(view({ items: [] }))
+    focus(screen.getByRole('group', { name: 'No open questions' }))
+    expect(popup()).toBe('No open questions')
+  })
+
+  it('Re-check all says "A re-check is already running" while one runs', () => {
+    ui(view({ items: [item], running: true }))
+    expect(hoverFor500(screen.getByRole('group', { name: 'A re-check is already running' }))).toBe('A re-check is already running')
+  })
+
+  it('Re-check all has no wrapper and no reason when it can run', () => {
+    ui(view({ items: [item] }))
+    expect(screen.queryByRole('group', { name: /re-check|open questions/i })).toBeNull()
+    expect((screen.getByRole('button', { name: 'Re-check all' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  describe('Send', () => {
+    beforeEach(() => {
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('/starter-questions') ? new Response('{"questions":[]}') : new Response('event: done\ndata: {}\n\n'))))
+    })
+
+    it('says "Type a question to send" on hover and on focus of its wrapper, and nothing once there is a question', () => {
+      ui(<ScopedChat title="t" documentCount={1} onConversation={noop} />)
+      const send = screen.getByRole('button', { name: 'Send message' }) as HTMLButtonElement
+      expect(send.disabled).toBe(true)
+      const wrapper = screen.getByRole('group', { name: 'Type a question to send' })
+
+      expect(hoverFor500(wrapper)).toBe('Type a question to send')
+      act(() => fireEvent.mouseLeave(wrapper))
+      focus(wrapper)
+      expect(popup()).toBe('Type a question to send')
+      act(() => wrapper.blur())
+
+      fireEvent.change(screen.getByRole('textbox', { name: 'Ask a question about your documents' }), { target: { value: 'What is the refund window?' } })
+      expect(screen.queryByRole('group', { name: 'Type a question to send' })).toBeNull()
+      expect((screen.getByRole('button', { name: 'Send message' }) as HTMLButtonElement).disabled).toBe(false)
     })
   })
 })
