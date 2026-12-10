@@ -13,6 +13,7 @@ import type { EmbeddingStatus, ModelStatus } from './health'
 import { navigate, type Page } from './route'
 import { Sidebar } from './Sidebar'
 import { SidebarDrawer } from './SidebarDrawer'
+import { Toaster } from '../toast/Toaster'
 
 type Props = {
   page: Page
@@ -132,6 +133,7 @@ export function AppShell({
           </div>
         )}
       </div>
+      <Toaster />
     </div>
   )
 }

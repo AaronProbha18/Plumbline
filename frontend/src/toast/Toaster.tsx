@@ -1,0 +1,81 @@
+import { Toast } from '@base-ui/react/toast'
+import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon, XIcon, type LucideIcon } from 'lucide-react'
+import { manager, type ToastData, type Variant } from './useToast'
+
+const VARIANTS: Record<Variant, { icon: LucideIcon; chip: string }> = {
+  success: { icon: CircleCheckIcon, chip: 'text-success' },
+  info: { icon: InfoIcon, chip: 'text-card-foreground' },
+  warning: { icon: TriangleAlertIcon, chip: 'bg-warning-muted text-warning' },
+  error: { icon: CircleAlertIcon, chip: 'bg-destructive-muted text-destructive' },
+}
+const BUTTON =
+  'inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-small font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring'
+
+function Item({ toast }: { toast: Toast.Root.ToastObject<ToastData> }) {
+  const variant = (toast.type ?? 'info') as Variant
+  const { icon: Icon, chip } = VARIANTS[variant]
+  const { mono, actions } = toast.data ?? {}
+  return (
+    <Toast.Root
+      toast={toast}
+      className={`flex rounded-[14px] border bg-card py-3.5 pr-3.5 pl-4 shadow-lg outline-none focus-visible:ring-3 focus-visible:ring-ring ${variant === 'warning' ? 'border-warning-border' : 'border-border'}`}
+    >
+      <Toast.Content role={variant === 'error' ? 'alert' : 'status'} className="flex min-w-0 grow gap-3">
+        <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${chip}`}>
+          <Icon aria-hidden="true" className="size-4" />
+        </span>
+        <div className="flex min-w-0 grow flex-col gap-1.5 text-card-foreground">
+          <Toast.Title render={<p />} className="text-sm leading-[1.4] font-semibold" />
+          <Toast.Description render={<p />} className="text-small leading-normal text-muted-foreground empty:hidden" />
+          {mono && <code className="max-w-full self-start rounded-md bg-muted px-1.5 py-px font-mono text-xs break-all text-foreground">{mono}</code>}
+          {actions && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {actions.map(
+                (a, i) =>
+                  a && (
+                    <button
+                      key={a.label}
+                      type="button"
+                      onClick={() => {
+                        a.onClick() // first: a held delete's Undo must run before the close below
+                        manager.close(toast.id)
+                      }}
+                      className={`${BUTTON} ${i === 0 ? 'bg-primary text-primary-foreground hover:opacity-90' : 'border border-border bg-card text-card-foreground hover:bg-muted'}`}
+                    >
+                      {a.label}
+                    </button>
+                  ),
+              )}
+            </div>
+          )}
+        </div>
+        <Toast.Close
+          aria-label="Dismiss"
+          aria-hidden={false}
+          className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring"
+        >
+          <XIcon aria-hidden="true" className="size-[15px]" />
+        </Toast.Close>
+      </Toast.Content>
+    </Toast.Root>
+  )
+}
+
+function List() {
+  const { toasts } = Toast.useToastManager<ToastData>()
+  // Base UI keeps the toasts over the limit in the list, marked `limited`: they are not drawn.
+  return toasts.filter((t) => !t.limited).map((t) => <Item key={t.id} toast={t} />)
+}
+
+/** The "Notifications" region. Mounted once, in `AppShell`; toasts come from `useToast`. */
+export function Toaster() {
+  return (
+    <Toast.Provider toastManager={manager} limit={3}>
+      <Toast.Portal>
+        <Toast.Viewport className="fixed right-6 bottom-6 z-50 flex w-[400px] max-w-[calc(100vw-3rem)] flex-col gap-2 outline-none focus-visible:ring-3 focus-visible:ring-ring max-sm:inset-x-3 max-sm:bottom-32 max-sm:w-auto max-sm:max-w-none">
+          <List />
+        </Toast.Viewport>
+      </Toast.Portal>
+    </Toast.Provider>
+  )
+}

@@ -29,7 +29,8 @@ const PAIRS: [text: string, background: string][] = [
   ['--destructive', '--card'], // the card's Unavailable status
   ['--destructive', '--background'], // errors, Below bar, not-current note
   ['--warning', '--warning-muted'], // the embedding model toast's title and icon
-  ['--destructive', '--destructive-muted'], // danger text on its soft surface: the destructive button, the thread error
+  ['--destructive', '--destructive-muted'], // danger text on its soft surface: the destructive button, the thread error, the error toast's icon
+  ['--card-foreground', '--card'], // toast title and the info toast's icon
 ]
 
 /** Non-text parts of the UI that must reach 3:1 (WCAG 1.4.11): field edges and the focus ring. */
@@ -163,6 +164,16 @@ describe('design tokens', () => {
     // Dismiss question (default), Dismiss and Restore (outline), Cancel (ghost, hover)
     for (const pair of [['--primary-foreground', '--primary'], ['--foreground', '--background'], ['--foreground', '--muted']])
       expect(PAIRS).toContainEqual(pair)
+  })
+
+  it('measures every text colour the toasts use, on the surface each sits on', () => {
+    const source = readFileSync(fileURLToPath(new URL('./toast/Toaster.tsx', import.meta.url)), 'utf-8')
+    const colours = [...source.matchAll(/(?<![\w-])text-([a-z-]+)\b/g)].map((m) => m[1]).filter((c) => !/^(xs|sm|base|lg|xl|small|caption)$/.test(c))
+    // title and info icon, detail, success icon, warning chip, error chip, mono line, primary action
+    const surface: Record<string, string> = { 'card-foreground': 'card', 'muted-foreground': 'card', success: 'card', warning: 'warning-muted', destructive: 'destructive-muted', foreground: 'muted', 'primary-foreground': 'primary' }
+
+    expect(colours.length).toBeGreaterThan(0)
+    for (const c of new Set(colours)) expect(PAIRS, `text-${c} is not measured`).toContainEqual([`--${c}`, `--${surface[c]}`])
   })
 
   it.each([

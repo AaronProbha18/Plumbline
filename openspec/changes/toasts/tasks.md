@@ -2,7 +2,7 @@ Execution starts after #215 (#209) merges and `main` is merged into this branch 
 
 ## 1. Toast foundation
 
-- [ ] 1.1 `Toaster` region ("Notifications") mounted in `AppShell`, and the `useToast` hook on Base UI Toast: variants, icons, tokens, roles, a "Dismiss" button, F6 landmark, 6 s / 10 s timing, pause on hover and focus, sticky warnings and errors, limit 3, key dedupe and counted failures. The variants' #209 colour pairs go into the contrast test (`scripts/check_contrast.py`) in both themes. Tests for each, which also confirm the UNVERIFIED Base UI behaviour
+- [x] 1.1 `Toaster` region ("Notifications") mounted in `AppShell`, and the `useToast` hook on Base UI Toast: variants, icons, tokens, roles, a "Dismiss" button, F6 landmark, 6 s / 10 s timing, pause on hover and focus, sticky warnings and errors, limit 3, key dedupe and counted failures. The variants' #209 colour pairs go into the contrast test (`scripts/check_contrast.py`) in both themes. Tests for each, which also confirm the UNVERIFIED Base UI behaviour
 - [ ] 1.2 `holdDelete`: hide now, send after 10 s, Undo cancels; in-app navigation sends early (except the move a delete causes); a toast that's closed or pushed out sends; `pagehide` sends with `keepalive`; a failed send unhides, with one "Try again" toast per item and 404 counted as done. Tests, including four deletes and failing twice
 
 ## 2. Deletes and Undo
