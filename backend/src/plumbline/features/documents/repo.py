@@ -40,6 +40,23 @@ def fill_unrecorded_model(conn: psycopg.Connection, model: str) -> int:
     ).rowcount
 
 
+def clear_saved_passages(conn: psycopg.Connection, public_id: str) -> None:
+    """Remove `text` from every saved citation of this document; the rest stays, in order."""
+    conn.execute(
+        """
+        UPDATE answers
+        SET citations = (
+          SELECT jsonb_agg(
+            CASE WHEN e->>'document_id' = %(doc)s THEN e - 'text' ELSE e END
+            ORDER BY n)
+          FROM jsonb_array_elements(citations) WITH ORDINALITY AS t(e, n)
+        )
+        WHERE citations @> jsonb_build_array(jsonb_build_object('document_id', %(doc)s::text))
+        """,
+        {"doc": public_id},
+    )
+
+
 def delete_document(conn: psycopg.Connection, public_id: str) -> bool:
     """Delete by public id; chunks go via ON DELETE CASCADE. False if absent."""
     return (

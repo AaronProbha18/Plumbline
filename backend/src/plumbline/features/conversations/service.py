@@ -62,9 +62,11 @@ def get(conn: psycopg.Connection, public_id: str) -> dict:
                 "scope": t.scope,
                 "citations": [
                     {
+                        "id": c.get("id"),
                         "document_id": c["document_id"],
                         "title": c["title"],
                         "locator": c["locator"],
+                        "text": c.get("text"),
                         "indexed": c["document_id"] in indexed,
                     }
                     for c in t.citations

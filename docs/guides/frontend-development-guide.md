@@ -169,10 +169,13 @@ feedback controls know not to appear.
 
 A restored answer (`chat/restore.ts`) carries the same `metadata.custom`, so
 its citations and feedback controls render through the same components. Saved
-citations keep only `document_id`, `title`, `locator` and `indexed`: no `id` and
-no quoted `text`. `Citations` shows such a citation as `title — locator` with
-nothing to expand, and adds "Source no longer indexed" when `indexed` is
-false; the inline `[c3]` markers in a restored answer have no matching label.
+citations keep `id` and the quoted `text` along with `document_id`, `title` and
+`locator`, and carry `indexed`, so a restored citation with text expands like a
+live one. `id` and `text` are `null` for answers saved before passages were
+kept, and `text` is `null` once its document is deleted; `Citations` then shows
+`title — locator` with nothing to expand, and adds "Source no longer indexed"
+when `indexed` is false. The inline `[c3]` markers in an answer saved before
+passages were kept have no matching label.
 
 **2.3 Failures throw**, so assistant-ui marks the message as failed rather
 than showing partial text:
