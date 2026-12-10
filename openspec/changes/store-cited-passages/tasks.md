@@ -14,4 +14,4 @@
 ## 4. Data model and docs
 
 - [x] 4.1 Update the `answers.citations` description in `datamodel/models/plumbline/domains/rag/tables/answers.yaml`; `make validate test` in `datamodel/` passes
-- [ ] 4.2 Update `docs/run/privacy.md` and `docs/run/your-data.md`: deleting a document also removes its quoted passages from saved answers
+- [x] 4.2 Update `docs/run/privacy.md` and `docs/run/your-data.md`: deleting a document also removes its quoted passages from saved answers
