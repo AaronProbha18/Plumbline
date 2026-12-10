@@ -30,6 +30,8 @@ press ++enter++. ++escape++ cancels.
 ## Delete a chat
 
 Choose the trash icon on the chat, then **Delete** to confirm. If it was open,
-Plumbline starts a new chat. The answers and ratings from the deleted chat
+Plumbline starts a new chat. A message offers **Undo** for 10 seconds; the
+chat is deleted when it goes away, or when you leave the page or close the
+tab. The answers and ratings from the deleted chat
 stay, so questions they added to
 [Unanswered questions](unanswered.md) stay there.

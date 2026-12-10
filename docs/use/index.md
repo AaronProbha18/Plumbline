@@ -12,6 +12,20 @@ in order. If Plumbline isn't running yet, start with
 - [The quality page](quality.md): how well Plumbline answers, kind of document by kind of document.
 - [Giving feedback](feedback.md): rate an answer and say what went wrong.
 
+## Messages and Undo
+
+Plumbline reports results in a small message at the bottom right, such as
+"Renamed the chat" or "Couldn't delete 'Q3 notes'". Success and info messages
+go away on their own after a few seconds; warnings and errors stay until you
+close them with the x. Point at a message to keep it open.
+
+Deleting a chat or a collection is held for 10 seconds. The item disappears
+at once, and the message offers **Undo**. If you don't undo, the delete is
+sent when the message goes away. It is also sent early if you go to another
+page, close the message, or close the tab, so closing the tab doesn't undo
+a delete. Dismissing an unanswered question also offers **Undo** for 10
+seconds. Deleting a document has no Undo.
+
 ## Switch between light and dark
 
 Every page has a sun and moon switch at the right of its header. Select it to

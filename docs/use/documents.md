@@ -44,8 +44,8 @@ documents.
 - **New collection** asks for a name of 1 to 100 characters. Two
   collections can't share a name.
 - With a collection selected, **Rename** changes its name and **Delete**
-  removes it after you confirm. Its documents stay; any left in no
-  collection show as Unsorted.
+  removes it after you confirm. A message offers **Undo** for 10 seconds.
+  Its documents stay; any left in no collection show as Unsorted.
 - On a document's row, the menu with the three dots lists your
   collections as tick boxes under "Add to collections". Tick or untick to
   add the document to a collection or remove it. **New collection** there
