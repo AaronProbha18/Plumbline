@@ -20,6 +20,7 @@ const PAIRS: [text: string, background: string][] = [
   ['--primary-foreground', '--primary'], // primary buttons, incl. Upload documents on the first-run screen
   ['--secondary-foreground', '--secondary'], // secondary buttons
   ['--accent-foreground', '--accent'], // hovered items
+  ['--foreground', '--accent'], // a citation chip hovered: text-foreground on bg-accent
   ['--popover-foreground', '--popover'], // menus
   ['--muted-foreground', '--popover'], // the menu's "Add to collections" heading
   ['--background', '--foreground'], // tooltips
