@@ -235,3 +235,27 @@ test('dropping a file on the strip uploads it like the picker does', async () =>
   expect(await screen.findByText('Uploaded Guide')).toBeTruthy()
   expect(screen.getByText('Sample Policy')).toBeTruthy()
 })
+
+test('dropping a rejected type shows exactly the error the picker shows, with and without the connector list', async () => {
+  const exts = [{ name: 'pdf', extensions: ['.pdf'] }, { name: 'docx', extensions: ['.docx'] }]
+  const bad = () => new File(['x'], 'notes.txt', { type: 'text/plain' })
+  const shown = async (how: 'pick' | 'drop') => {
+    stubApi([doc('doc_1', 'Sample Policy')], [], exts)
+    const user = userEvent.setup({ applyAccept: false })
+    render(<App />)
+    await screen.findByText('Sample Policy')
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/connectors'))
+    await new Promise((r) => setTimeout(r, 0)) // let the list land in state
+    if (how === 'pick') await user.upload(screen.getByLabelText('Upload a PDF or Word document'), bad())
+    else fireEvent.drop(screen.getByText(/Drop a PDF or Word document here/), { dataTransfer: { files: [bad()] } })
+    const message = (await screen.findByText(/notes\.txt wasn't added/)).textContent
+    cleanup()
+    vi.unstubAllGlobals()
+    return message
+  }
+
+  const picked = await shown('pick')
+
+  expect(picked).toBe("notes.txt wasn't added. Plumbline reads .docx and .pdf files.")
+  expect(await shown('drop')).toBe(picked)
+})
