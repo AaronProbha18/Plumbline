@@ -320,7 +320,7 @@ A conversation is a title plus the `answers` rows that point at it, in
    stale-runner path in `submit`, `recover_interrupted`), `infra/jobs.prune_finished`
    runs in the same transaction and keeps the 20 most recent finished rows of that
    kind (`KEEP_FINISHED`, by `finished_at`). Queued and running rows are never deleted.
-4. The page polls the job every second while it runs (a failed poll is retried after 1 s, 2 s, then 4 s; a 404 or a fourth failure in a row stops it), keeping the id in
+4. The page polls the job every second while it runs (a failed poll is retried after 1 s, 2 s, then 4 s; a fourth failure in a row stops it, with an error; a 404 means the job row is gone, so the stored id is dropped with no error), keeping the id in
    `sessionStorage` for the tab, so leaving the page stops polling, not the job,
    and coming back in the same tab resumes its progress. A second tab, or a
    browser without the stored id, shows nothing until Re-check all is clicked,
