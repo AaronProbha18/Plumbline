@@ -10,9 +10,11 @@ It replaces the frontend guide's rule "dark mode follows the OS" (§6).
 The tokens were shadcn neutrals as `oklch()` values, with dark mode only
 through `@media (prefers-color-scheme: dark)` and no switch. The guide
 told contributors not to add a `.dark` class toggle without an ADR. A spike
-measured three failures against that palette: the field edge on the page at
-1.26:1 (light), destructive text on `destructive/10` at 4.39:1 (light) and on
-`destructive/20` at 3.16:1 (dark). The design board "Theme" supplies a new
+measured the field edge on the page at 1.26:1 (light) and destructive text on
+`destructive/10` at 4.39:1 (light) and on `destructive/20` at 3.16:1 (dark).
+Those two danger figures blended in linear light. A browser blends in
+gamma-encoded sRGB, which gives 3.99:1 in light (a failure) and 5.30:1 in dark
+(a pass). The design board "Theme" supplies a new
 palette and asks for a switch between light and dark.
 
 ## Decision
