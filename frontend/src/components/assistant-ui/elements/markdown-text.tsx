@@ -10,12 +10,14 @@ import {
   useIsMarkdownCodeBlock,
 } from "@assistant-ui/react-markdown";
 import remarkGfm from "remark-gfm";
-import { type FC, memo, useMemo, useState } from "react";
+import { type FC, memo, useContext, useMemo, useState } from "react";
 import type { TextMessagePartProps } from "@assistant-ui/react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
+import { CitationChip } from "@/chat/CitationChip";
+import { CitationContext, remarkCitationChips } from "@/chat/citationView";
 import { cn } from "@/lib/utils";
 
 type MarkdownTextProps = Partial<TextMessagePartProps> & {
@@ -57,9 +59,15 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
     };
   }, [stableComponents]);
 
+  const view = useContext(CitationContext);
+  const remarkPlugins = useMemo(
+    () => (view ? [remarkGfm, remarkCitationChips(view)] : [remarkGfm]),
+    [view],
+  );
+
   return (
     <MarkdownTextPrimitive
-      remarkPlugins={[remarkGfm]}
+      remarkPlugins={remarkPlugins}
       className="aui-md"
       components={markdownComponents}
       componentsByLanguage={stableComponentsByLanguage}
@@ -158,15 +166,19 @@ const defaultComponents = memoizeMarkdownComponents({
       {...props}
     />
   ),
-  a: ({ className, ...props }) => (
-    <a
-      className={cn(
-        "aui-md-a text-primary hover:text-primary/80 underline underline-offset-2",
-        className,
-      )}
-      {...props}
-    />
-  ),
+  a: ({ className, ...props }) =>
+    // a citation chip: remarkCitationChips links it to its card, `#source-<message>-<n>`
+    props.href?.startsWith("#source-") ? (
+      <CitationChip {...props} />
+    ) : (
+      <a
+        className={cn(
+          "aui-md-a text-primary hover:text-primary/80 underline underline-offset-2",
+          className,
+        )}
+        {...props}
+      />
+    ),
   blockquote: ({ className, ...props }) => (
     <blockquote
       className={cn(
