@@ -5,7 +5,7 @@
 
 ## 2. Clear on delete
 
-- [ ] 2.1 Document delete clears `text` from that document's saved citations and deletes the document in one transaction; repo test on Postgres covers D's text cleared with title/locator and order kept, E's citation in the same answer untouched, and answers citing only other documents keep every passage
+- [x] 2.1 Document delete clears `text` from that document's saved citations and deletes the document in one transaction; repo test on Postgres covers D's text cleared with title/locator and order kept, E's citation in the same answer untouched, and answers citing only other documents keep every passage
 
 ## 3. Frontend
 
