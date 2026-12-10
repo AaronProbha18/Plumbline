@@ -6,3 +6,5 @@ Execution starts after #215 and #219 merge and `main` is merged into this branch
   - Note (#218): restore returns `id` as `null` (not absent) for answers saved before passages were kept, so "no citation has an `id`" must test `c.id == null`.
 - [ ] 1.2 Source cards (number, title, locator, chevron) replace the `<details>` list in `Citations.tsx`. A card expands to its passage with `aria-expanded`, a text-less card doesn't expand, and `indexed === false` shows "Source no longer indexed". Tests for each
 - [ ] 1.3 Activating a chip opens its card and scrolls it into view. Test, plus a keyboard-only pass over chips and cards
+
+If #213 has merged, the chip gets its tooltip "<document title> · <locator>" (e.g. "Handbook · p. 2"), with both values passed into the chip, not looked up in the tooltip.
