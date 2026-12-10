@@ -9,7 +9,7 @@ Backend first. The frontend tasks (group 3) wait on #212. Add `status:blocked` o
 ## 2. Backend behaviour
 
 - [x] 2.1 Retrieval filter on `d.embedding_model = <configured>`; status adds `pending_documents` and `re_embed_job_id`. Tests for a mixed corpus and for the status fields
-- [ ] 2.2 Filtered abstention: the reply says "N documents use another embedding model and weren't searched", and no unanswered entry is logged. Tests
+- [x] 2.2 Filtered abstention: the reply says "N documents use another embedding model and weren't searched", and no unanswered entry is logged. Tests
 - [ ] 2.3 `POST /documents/re-embed` (202 with the job id, the running job's id if one is active, 409 on dimension mismatch). OpenAPI fixture and `test_response_bytes.py`
 - [ ] 2.4 Eval: confirm how `plumbline-eval` indexes its corpus, write `evals/re_embed_harness.py` (index with A, switch to B, stop the job about halfway, run the golden set, finish, run again; reusing the runner's scoring), then direct-B twice (noise margin = larger of the spread and 0.02), mid-run, and re-embedded, against the pass rule in `eval-plan.md`. Results in `eval-report.md` with model names, corpus size and hardware. If the runner already indexes with a given model, drop the harness and say so
 

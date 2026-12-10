@@ -32,12 +32,24 @@ def count_unrecorded(conn: psycopg.Connection) -> int:
     ).fetchone()[0]
 
 
-def count_not_on_model(conn: psycopg.Connection, model: str) -> int:
+def count_not_on_model(
+    conn: psycopg.Connection,
+    model: str,
+    collection_ids: tuple[int, ...] | None = None,
+) -> int:
     """Documents not recorded under `model` (unknown included): the ones retrieval
-    leaves out."""
+    leaves out. With `collection_ids`, only those in one of the collections."""
+    where, args = "", (model,)
+    if collection_ids is not None:
+        where = (
+            " AND id IN (SELECT document_id FROM document_collections"
+            " WHERE collection_id = ANY(%s))"
+        )
+        args += (list(collection_ids),)
     return conn.execute(
-        "SELECT count(*) FROM documents WHERE embedding_model IS DISTINCT FROM %s",
-        (model,),
+        "SELECT count(*) FROM documents WHERE embedding_model IS DISTINCT FROM %s"
+        + where,
+        args,
     ).fetchone()[0]
 
 

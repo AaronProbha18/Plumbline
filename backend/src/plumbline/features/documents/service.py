@@ -11,6 +11,7 @@ import psycopg
 import plumbline.features.collections.service as collections_service
 from plumbline.core.errors import Conflict, NotFound, safe_parse_message
 from plumbline.core.protocols import JobRunner
+from plumbline.core.retrieval import Scope
 from plumbline.features.documents import repo
 from plumbline.ingest import ParseError
 from plumbline.ingest.pipeline import (
@@ -187,6 +188,16 @@ def re_embed(
             log.exception("re-embedding failed for document %s", pending.pk)
             failed.append(pending.public_id)
         done += 1
+
+
+def count_not_searched(
+    conn: psycopg.Connection, model: str | None, scope: Scope
+) -> int:
+    """Documents in `scope` that retrieval leaves out because they are not on `model`.
+    0 when no model is configured: retrieval filters nothing then."""
+    if not model:
+        return 0
+    return repo.count_not_on_model(conn, model, scope.collection_ids)
 
 
 def list_documents(conn: psycopg.Connection) -> list[dict]:

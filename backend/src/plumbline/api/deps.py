@@ -96,6 +96,13 @@ def get_retriever(
     return make_retriever(conn, embeddings, settings.embeddings)
 
 
+def get_left_out(conn: Conn, settings: Cfg):
+    """How many documents in a search scope the model filter leaves out."""
+    return lambda scope: documents_service.count_not_searched(
+        conn, settings.embeddings, scope
+    )
+
+
 def get_chat_status(settings: Cfg, refresh: bool = False) -> dict[str, str | None]:
     # Called through the module at request time, never `from ... import chat_status`:
     # tests patch and spy on `model_status.chat_status`, and a bound name would miss them.

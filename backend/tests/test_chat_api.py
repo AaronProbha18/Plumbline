@@ -6,7 +6,13 @@ from fastapi.testclient import TestClient
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
 from plumbline.api.app import app
-from plumbline.api.deps import get_llm, get_recorder, get_retriever, get_scoper
+from plumbline.api.deps import (
+    get_left_out,
+    get_llm,
+    get_recorder,
+    get_retriever,
+    get_scoper,
+)
 from plumbline.core.retrieval import RetrievedChunk, Scope
 
 ANSWER = "Refunds take 14 days [c1]. Footwear gets 30 days [c2]."
@@ -68,8 +74,10 @@ def chat(monkeypatch, recorder):
         scope=None,
         scoper=None,
         retriever=None,
+        left_out=0,
     ):
         llm = llm or RecordingLLM()
+        app.dependency_overrides[get_left_out] = lambda: lambda scope: left_out
         app.dependency_overrides[get_retriever] = lambda: (
             retriever or FakeRetriever(chunks)
         )
@@ -167,6 +175,7 @@ def test_invalid_request_422(messages, recorder):
     app.dependency_overrides[get_scoper] = lambda: lambda ids: None
     app.dependency_overrides[get_llm] = RecordingLLM
     app.dependency_overrides[get_recorder] = lambda: recorder
+    app.dependency_overrides[get_left_out] = lambda: lambda scope: 0
     try:
         r = TestClient(app).post("/chat", json={"messages": messages})
     finally:
@@ -233,6 +242,7 @@ def test_unknown_conversation_is_404_before_answering(recorder):
     app.dependency_overrides[get_scoper] = lambda: lambda ids: None
     app.dependency_overrides[get_llm] = lambda: llm
     app.dependency_overrides[get_recorder] = lambda: recorder
+    app.dependency_overrides[get_left_out] = lambda: lambda scope: 0
     try:
         r = TestClient(app).post(
             "/chat",
@@ -338,3 +348,15 @@ def test_unscoped_refusal_keeps_the_default_message_and_null_scope(chat, recorde
 
     assert events[0][1]["message"] == "I can't answer that from the indexed documents."
     assert recorder.scopes == [None]
+
+
+def test_refusal_with_documents_left_out_names_how_many_and_is_not_unanswered(
+    chat, recorder
+):
+    events, _ = chat([_chunk(1, 0.1)], left_out=2)
+
+    assert events[0] == (
+        "abstain",
+        {"message": "2 documents use another embedding model and weren't searched."},
+    )
+    assert recorder.calls[0][1]["not_searched"] == 2

@@ -6,7 +6,9 @@ from fake_embeddings import FakeEmbeddings
 from fake_jobs import FakeJobRunner
 
 from plumbline.core.errors import Conflict
+from plumbline.core.retrieval import Scope
 from plumbline.features.documents import repo, service
+from plumbline.features.feedback.service import record_answer
 
 pytestmark = pytest.mark.db
 
@@ -253,3 +255,60 @@ def test_a_document_with_no_model_recorded_is_taken(conn):
 
     assert _run(conn, FakeEmbeddings()) == {"re_embedded": 1, "failed": []}
     assert _state(conn)["doc_a"][0] == B
+
+
+def _collection(conn, public_id, *doc_publics):
+    (cid,) = conn.execute(
+        "INSERT INTO collections (public_id, name) VALUES (%s, %s) RETURNING id",
+        (public_id, public_id),
+    ).fetchone()
+    for d in doc_publics:
+        conn.execute(
+            "INSERT INTO document_collections (collection_id, document_id)"
+            " SELECT %s, id FROM documents WHERE public_id = %s",
+            (cid, d),
+        )
+    return cid
+
+
+def test_documents_left_out_are_counted_in_scope(conn):
+    _doc(conn, "doc_a", ["x"], model=A)
+    _doc(conn, "doc_b", ["x"], model=B)
+    _doc(conn, "doc_c", ["x"], model=A)
+    only_b = _collection(conn, "col_b", "doc_b")
+    mixed = _collection(conn, "col_m", "doc_a", "doc_b")
+
+    def count(scope, model=B):
+        return service.count_not_searched(conn, model, scope)
+
+    assert count(Scope()) == 2
+    assert count(Scope((only_b,))) == 0
+    assert count(Scope((mixed,))) == 1
+    assert count(Scope(())) == 0
+    assert count(Scope(), model=None) == 0  # no model configured: nothing is left out
+
+
+def _record(conn, result):
+    return record_answer(
+        conn,
+        "Q?",
+        {"answer": "x", "citations": [], **result},
+        chat_model="m",
+        embedding_model=B,
+        threshold=0.3,
+    )
+
+
+def test_an_abstention_for_left_out_documents_saves_the_answer_not_an_unanswered_row(
+    conn,
+):
+    _record(conn, {"abstained": True, "not_searched": 2})
+
+    assert conn.execute("SELECT count(*) FROM answers").fetchone() == (1,)
+    assert conn.execute("SELECT count(*) FROM unanswered_questions").fetchone() == (0,)
+
+
+def test_a_plain_abstention_is_still_unanswered(conn):
+    _record(conn, {"abstained": True})
+
+    assert conn.execute("SELECT count(*) FROM unanswered_questions").fetchone() == (1,)

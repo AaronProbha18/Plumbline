@@ -668,5 +668,6 @@ def test_embedding_status(client, db, spy, monkeypatch):
     r = check(client, "GET", "/models/embeddings/status", status)
 
     assert r.content == (
-        b'{"status":"mismatch","configured":"fake:b","indexed":["fake:a"],"unrecorded":2}'
+        b'{"status":"mismatch","configured":"fake:b","indexed":["fake:a"],"unrecorded":2,'
+        b'"pending_documents":3,"re_embed_job_id":null}'
     )

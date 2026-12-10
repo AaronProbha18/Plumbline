@@ -11,10 +11,20 @@ from plumbline.features.chat.schemas import ChatRequest
 log = logging.getLogger(__name__)
 
 
+def _not_searched(n: int) -> str:
+    if n == 1:
+        return "1 document uses another embedding model and wasn't searched."
+    return f"{n} documents use another embedding model and weren't searched."
+
+
 def answer(
-    request: ChatRequest, *, search, llm, recorder, scoper, threshold: float
+    request: ChatRequest, *, search, llm, recorder, scoper, left_out, threshold: float
 ) -> list[tuple[str, dict]]:
-    """The (event, data) pairs of the stream, in order. Raises NotFound before anything runs."""
+    """The (event, data) pairs of the stream, in order. Raises NotFound before anything runs.
+
+    `left_out(scope)` counts the documents in scope that retrieval skipped because they
+    use another embedding model. An abstention with any of those says so, and is not
+    logged as unanswered: the question may be answerable once they are re-embedded."""
     if request.conversation_id and not recorder.resolve(request.conversation_id):
         raise NotFound("Conversation not found")
     scope = scoper(request.scope)
@@ -34,7 +44,12 @@ def answer(
             {"question": question, "scope": where}
         )
         # An answer that can't be recorded can't be rated, so it is not streamed.
-        if scope is not None and result["abstained"]:
+        if result["abstained"] and (skipped := left_out(where)):
+            result["answer"] = _not_searched(skipped)
+            result["not_searched"] = (
+                skipped  # record_answer: not an unanswered question
+            )
+        elif scope is not None and result["abstained"]:
             names = ", ".join(s["name"] for s in scope["scope"])
             result["answer"] = f"I can't answer that from {names}."
         answer_id, conversation_id = recorder(
