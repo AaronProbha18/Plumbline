@@ -16,3 +16,5 @@ Execution starts after #215 (#209) merges and `main` is merged into this branch 
 
 - [ ] 3.1 Guard tests: every icon-only `<button>` has a tooltip matching its `aria-label`, and no rendered element has a `title` attribute
 - [ ] 3.2 Frontend guide (`docs/guides/frontend-development-guide.md`, AGENTS.md rule 7): use the shared tooltip, never a native `title=`; the 500 ms delay with instant hand-off; a disabled control gets a tooltip saying why; what the two guard tests catch. `python scripts/check_links.py` passes
+
+If #222 has merged, its collapsed scope switcher is an icon-only button: give it the tooltip "Search scope: All documents" (the same words as its `aria-label`).
