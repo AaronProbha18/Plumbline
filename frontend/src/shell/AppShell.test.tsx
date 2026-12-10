@@ -80,7 +80,7 @@ describe('AppShell', () => {
   it('keeps the chat mounted but hidden on the Documents page', () => {
     const html = render('documents')
 
-    expect(html).toContain('<h1 class="text-[22px] font-semibold tracking-tight">Documents</h1>')
+    expect(html).toContain('<h1 class="text-title font-semibold tracking-tight">Documents</h1>')
     const hidden = html.indexOf('<div hidden=""')
     expect(hidden).toBeGreaterThanOrEqual(0)
     expect(html.indexOf(THREAD)).toBeGreaterThan(hidden)
@@ -134,6 +134,7 @@ describe('AppShell', () => {
       const html = render('chat', { ...empty, message: "Couldn't load documents. Try again." })
       expect(html).not.toContain(HEADLINE)
       expect(html).toContain(THREAD)
+      expect(html).toContain('Answers cite the passage they came from') // unknown count reads like "has documents"
     })
 
     it('does not show first-run on the Documents page', () => {

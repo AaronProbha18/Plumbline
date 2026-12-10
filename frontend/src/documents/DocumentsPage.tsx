@@ -8,6 +8,7 @@ import { CollectionsPanel, type Selection } from '../collections/CollectionsPane
 import { Icon } from '../collections/Icon'
 import { NewCollectionDialog } from '../collections/NewCollectionDialog'
 import { useCollections } from '../collections/useCollections'
+import { useConnectors } from '../connectors/useConnectors'
 import { type UploadOutcome, uploadDocument } from '../upload/api'
 import type { DocumentSummary } from './api'
 import { DocumentList } from './DocumentList'
@@ -38,6 +39,7 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
   const [outcome, setOutcome] = useState<UploadOutcome | null>(null)
   const [pending, setPending] = useState<DocumentSummary | null>(null)
   const { collections, message: collectionsMessage, refresh: refreshCollections } = useCollections()
+  const { connectors } = useConnectors()
   const [newFor, setNewFor] = useState<DocumentSummary | null>(null)
   const [actionMessage, setActionMessage] = useState('')
   const [chosen, setChosen] = useState<Selection>('all')
@@ -50,7 +52,7 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
     if (!file) return
     setBusy(true)
     const inCollection = selected === 'all' || selected === 'unsorted' ? undefined : selected
-    setOutcome(await uploadAndRefresh(file, reloadBoth, uploadDocument, inCollection))
+    setOutcome(await uploadAndRefresh(file, reloadBoth, (f, c) => uploadDocument(f, c, connectors?.flatMap((k) => k.extensions)), inCollection))
     setBusy(false)
     input.value = '' // allow re-uploading the same file
   }
@@ -79,6 +81,7 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
 
   const inSelection = filterBySelection(documents, selected)
   const shown = filterDocuments(inSelection, query, type)
+  const emptyCollection = collections.find((c) => c.id === selected && inSelection.length === 0 && !query.trim())
   const failed = !busy && outcome !== null && FAILED.includes(outcome.kind)
 
   return (
@@ -162,8 +165,19 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
             </div>
           </div>
 
-          {documents.length > 0 && shown.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No documents match.</p>
+          {emptyCollection ? (
+            <p className="text-sm text-muted-foreground">
+              No documents in {emptyCollection.name} yet. Add them from All documents with the collection button.
+            </p>
+          ) : documents.length > 0 && shown.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No documents match.{' '}
+              {query && (
+                <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setQuery('')}>
+                  Clear search
+                </Button>
+              )}
+            </p>
           ) : (
             <DocumentList
               documents={shown}

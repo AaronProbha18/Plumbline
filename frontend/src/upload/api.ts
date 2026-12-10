@@ -3,8 +3,12 @@ export type UploadOutcome = {
   message: string
 }
 
-/** POST /documents, optionally into a collection, and turn the response into user-facing feedback (contract: task 5.4). */
-export async function uploadDocument(file: File, collectionId?: string): Promise<UploadOutcome> {
+const types = (extensions?: string[]) =>
+  extensions?.length ? new Intl.ListFormat('en', { type: 'conjunction' }).format([...extensions].sort()) : 'PDF and Word (.docx)'
+
+/** POST /documents, optionally into a collection, and turn the response into user-facing feedback (contract: task 5.4).
+ * `extensions` are the accepted types from GET /connectors, named in the unsupported-file message; omit until loaded. */
+export async function uploadDocument(file: File, collectionId?: string, extensions?: string[]): Promise<UploadOutcome> {
   const form = new FormData()
   form.append('file', file)
   if (collectionId) form.append('collection_id', collectionId)
@@ -21,7 +25,7 @@ export async function uploadDocument(file: File, collectionId?: string): Promise
     case 200:
       return { kind: 'already-indexed', message: `"${body.title}" is already indexed.` }
     case 415:
-      return { kind: 'unsupported', message: body.detail }
+      return { kind: 'unsupported', message: `${file.name} wasn't added. Plumbline reads ${types(extensions)} files.` }
     case 422:
       return { kind: 'unreadable', message: `Couldn't read this file: ${body.detail}` }
     case 409:
