@@ -4,12 +4,9 @@ import {
   CircleHelpIcon,
   FileTextIcon,
   MessageSquarePlusIcon,
-  MonitorIcon,
-  MoonIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   PlugIcon,
-  SunIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
 import type { ReactElement } from 'react'
@@ -19,7 +16,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { DOCS_URL } from '@/lib/docsSite'
 import type { ModelStatus } from './health'
 import { isPlainClick, navigate, type Page } from './route'
-import { useTheme } from './theme'
 
 const item =
   'flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring'
@@ -39,9 +35,6 @@ type Props = {
   onShowEmbeddingMismatch?: () => void // the marker's click: reopen the toast
 }
 
-const themeLabel = { system: 'System', light: 'Light', dark: 'Dark' } as const
-const themeIcon = { system: MonitorIcon, light: SunIcon, dark: MoonIcon } as const
-
 const statusText = { checking: 'Checking', active: 'Active', unavailable: 'Unavailable' } as const
 const statusColor = { checking: 'text-muted-foreground', active: 'text-success', unavailable: 'text-destructive' } as const
 
@@ -53,21 +46,6 @@ function Tip({ label, show, children }: { label: string; show: boolean; children
       <TooltipTrigger render={children} />
       <TooltipContent side="right">{label}</TooltipContent>
     </Tooltip>
-  )
-}
-
-/** Cycles system, light, dark. A component of its own: it holds the hook, and Sidebar stays callable as a plain function in tests. */
-function ThemeControl({ row, collapsed }: { row: string; collapsed: boolean }) {
-  const [theme, cycle] = useTheme()
-  const Icon = themeIcon[theme]
-  const text = `Theme: ${themeLabel[theme]}`
-  return (
-    <Tip label={text} show={collapsed}>
-      <button type="button" onClick={cycle} className={`w-full ${row}`}>
-        <Icon aria-hidden="true" className="size-4 shrink-0" />
-        <span className={collapsed ? 'sr-only' : undefined}>{text}</span>
-      </button>
-    </Tip>
   )
 }
 
@@ -191,14 +169,13 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
             </p>
           )}
           {embeddingMismatch && (collapsed || !chatModel) && marker}
-          <div className={`border-t border-border pt-2.5 ${stack ?? ''}`}>
+          <div className="border-t border-border pt-2.5">
             <Tip label="Docs" show={collapsed}>
               <a href={DOCS_URL} target="_blank" rel="noreferrer" className={row}>
                 <BookOpenIcon aria-hidden="true" className="size-4 shrink-0" />
                 <span className={label}>Docs</span>
               </a>
             </Tip>
-            <ThemeControl row={row} collapsed={collapsed} />
           </div>
         </div>
       </nav>

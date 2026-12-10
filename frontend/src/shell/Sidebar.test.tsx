@@ -42,18 +42,6 @@ describe('Sidebar Docs link', () => {
   })
 })
 
-describe('Sidebar theme control', () => {
-  it('sits after Docs and names the current choice, System by default', () => {
-    const html = render()
-
-    expect(html.indexOf('Docs<')).toBeLessThan(html.indexOf('Theme: System'))
-    expect(html).toMatch(/<button[^>]*type="button"[^>]*>(?:(?!<\/button>).)*Theme: System/)
-  })
-
-  it('keeps its name as screen-reader text when collapsed', () => {
-    expect(render('chat', true)).toMatch(/<span class="sr-only">Theme: System<\/span>/)
-  })
-})
 describe('Sidebar Chats section', () => {
   it('is hidden when there are no chats, and when the sidebar is collapsed', () => {
     expect(render('chat', false, undefined)).not.toContain('Chats<')
@@ -150,7 +138,7 @@ describe('Sidebar', () => {
   it('has tooltips on the icon-only items, and only when collapsed', () => {
     const triggers = (html: string) => html.match(/data-slot="tooltip-trigger"/g)?.length ?? 0
 
-    expect(triggers(render('chat', true))).toBe(7) // expand, New chat, Documents, Unanswered, Connectors and quality, Docs, Theme
+    expect(triggers(render('chat', true))).toBe(6) // expand, New chat, Documents, Unanswered, Connectors and quality, Docs
     expect(triggers(render('chat', false))).toBe(0)
   })
 

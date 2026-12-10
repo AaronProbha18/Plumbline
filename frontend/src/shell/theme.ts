@@ -1,58 +1,69 @@
-import { useState } from 'react'
+import { useSyncExternalStore } from 'react'
 
 const KEY = 'plumbline.theme'
 
-export type Theme = 'system' | 'light' | 'dark'
+export type Theme = 'light' | 'dark'
 
-// The order the sidebar control cycles through.
-export const THEMES: readonly Theme[] = ['system', 'light', 'dark']
-
-type Store = Pick<Storage, 'getItem' | 'setItem'>
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 // Storage can be missing or throw (private windows, blocked site data), even on access to
-// `window.localStorage`, so callers pass a getter. The theme then follows the OS.
-export function readTheme(storage: () => Store): Theme {
+// `window.localStorage`, so callers pass a getter. No stored theme means: follow the OS.
+export function readTheme(storage: () => Store): Theme | null {
   try {
     const value = storage().getItem(KEY)
-    return THEMES.find((t) => t === value) ?? 'system'
+    return value === 'light' || value === 'dark' ? value : null
   } catch {
-    return 'system'
+    return null
   }
 }
 
-export function writeTheme(storage: () => Store, value: Theme): void {
+export function writeTheme(storage: () => Store, value: Theme | null): void {
   try {
-    storage().setItem(KEY, value)
+    if (value) storage().setItem(KEY, value)
+    else storage().removeItem(KEY)
   } catch {
     // not persisted; ignore
   }
 }
 
-export const nextTheme = (theme: Theme): Theme => THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]
+/** Stores `next` unless it is what the OS already shows, in which case the key is removed. Returns whether the choice is pinned. */
+export function saveTheme(storage: () => Store, next: Theme, os: Theme): boolean {
+  const pinned = next !== os
+  writeTheme(storage, pinned ? next : null)
+  return pinned
+}
 
-// index.html's inline script sets both attributes before first paint and follows OS changes while
-// `data-theme-choice` is system. This applies a later choice the same way.
-export function applyTheme(theme: Theme): void {
+const osTheme = (): Theme => (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+
+// index.html's inline script sets `data-theme` before first paint and follows OS changes until
+// `data-theme-pinned` is present. The attribute, not storage, says whether the OS is followed, so it also
+// holds for a session whose storage is blocked.
+export function applyTheme(theme: Theme, pinned: boolean): void {
   const root = document.documentElement
-  root.dataset.themeChoice = theme
-  root.dataset.theme = theme === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme
+  root.dataset.theme = theme
+  if (pinned) root.dataset.themePinned = ''
+  else delete root.dataset.themePinned
 }
 
 const local = () => window.localStorage
 
-// The attribute is the choice for this session, so it still holds when storage is blocked.
-const current = (): Theme => {
-  const set = typeof document === 'undefined' ? undefined : document.documentElement.dataset.themeChoice
-  return THEMES.find((t) => t === set) ?? readTheme(local)
+function subscribe(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange)
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  return () => observer.disconnect()
 }
 
+/** The theme on `<html>`: every toggle on the page, and an OS change, read the same attribute. */
 export function useTheme(): [Theme, () => void] {
-  const [theme, setTheme] = useState(current)
-  const cycle = () => {
-    const next = nextTheme(theme)
-    writeTheme(local, next)
-    applyTheme(next)
-    setTheme(next)
+  const dark = useSyncExternalStore(
+    subscribe,
+    () => document.documentElement.dataset.theme === 'dark',
+    () => false,
+  )
+  const theme: Theme = dark ? 'dark' : 'light'
+  const toggle = () => {
+    const next: Theme = dark ? 'light' : 'dark'
+    applyTheme(next, saveTheme(local, next, osTheme()))
   }
-  return [theme, cycle]
+  return [theme, toggle]
 }

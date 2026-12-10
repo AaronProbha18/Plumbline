@@ -9,19 +9,14 @@
       ;(function () {
         var root = document.documentElement
         var os = window.matchMedia('(prefers-color-scheme: dark)')
-        var choice = 'system'
+        var stored = null
         try {
-          var stored = window.localStorage.getItem('plumbline.theme')
-          if (stored === 'light' || stored === 'dark') choice = stored
+          stored = window.localStorage.getItem('plumbline.theme')
         } catch (e) {}
-        function apply() {
-          var c = root.dataset.themeChoice
-          root.dataset.theme = c === 'system' ? (os.matches ? 'dark' : 'light') : c
-        }
-        root.dataset.themeChoice = choice
-        apply()
+        if (stored === 'light' || stored === 'dark') root.dataset.themePinned = ''
+        root.dataset.theme = root.dataset.themePinned === undefined ? (os.matches ? 'dark' : 'light') : stored
         os.addEventListener('change', function () {
-          if (root.dataset.themeChoice === 'system') apply()
+          if (root.dataset.themePinned === undefined) root.dataset.theme = os.matches ? 'dark' : 'light'
         })
       })()
     </script>
