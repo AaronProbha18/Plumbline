@@ -146,6 +146,27 @@ def test_delete_document_204_removes_document_and_chunks(client, database_url):
     assert _chunk_count(database_url) == kept["chunks"]
 
 
+def test_delete_clears_the_documents_passages_from_saved_answers(client, database_url):
+    gone = _upload(client, "a.pdf", PDF).json()["document_id"]
+    kept = _upload(client, "b.docx", DOCX).json()["document_id"]
+    cites = [
+        {"id": "c1", "document_id": gone, "title": "A", "locator": "p. 1", "text": "x"},
+        {"id": "c2", "document_id": kept, "title": "B", "locator": "p. 2", "text": "y"},
+    ]
+    with psycopg.connect(database_url, autocommit=True) as c:
+        c.execute(
+            "INSERT INTO answers (public_id, question, answer, abstained, citations,"
+            " chat_model, embedding_model, abstain_threshold)"
+            " VALUES ('ans_x', 'q', 'a', false, %s::jsonb, 'm', 'e', 0.3)",
+            (json.dumps(cites),),
+        )
+
+        assert client.delete(f"/documents/{gone}").status_code == 204
+
+        (saved,) = c.execute("SELECT citations FROM answers").fetchone()
+    assert saved == [{k: v for k, v in cites[0].items() if k != "text"}, cites[1]]
+
+
 def test_delete_unknown_and_repeat_404(client):
     missing = client.delete("/documents/doc_" + "0" * 26)
     doc = _upload(client, "a.pdf", PDF).json()

@@ -8,7 +8,7 @@ columns:
   - {name: question, type: text, description: "The question that was asked."}
   - {name: answer, type: text, description: "The answer text, or the abstention message."}
   - {name: abstained, type: bool, description: "True when Plumbline said the documents do not cover the question."}
-  - {name: citations, type: jsonb, description: "Citations copied at answer time (document_id, title, filename, locator), so a later document delete does not lose them."}
+  - {name: citations, type: jsonb, description: "Citations copied at answer time (id, document_id, title, filename, locator, text), so a later document delete does not lose them. text is the passage the person saw; deleting a document removes text from its citations and keeps the rest. Answers saved before passages were kept have no id or text."}
   - {name: chat_model, type: text, description: "Chat model that produced the answer."}
   - {name: embedding_model, type: text, description: "Embedding model used for retrieval."}
   - {name: abstain_threshold, type: double precision, description: "Retrieval score threshold below which Plumbline abstains."}

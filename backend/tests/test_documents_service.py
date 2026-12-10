@@ -265,20 +265,47 @@ def test_list_merges_collections_and_defaults_to_empty(monkeypatch):
     ]
 
 
+class TxConn:
+    """Logs transaction entry and exit into the shared `events` list."""
+
+    def __init__(self, events):
+        self.events = events
+
+    def transaction(self):
+        return self
+
+    def __enter__(self):
+        self.events.append("begin")
+
+    def __exit__(self, *exc):
+        self.events.append("end")
+
+
+def _delete_repo(events, deleted):
+    def clear(c, i):
+        events.append(("clear", i))
+
+    def delete(c, i):
+        events.append(("delete", i))
+        return deleted
+
+    return SimpleNamespace(clear_saved_passages=clear, delete_document=delete)
+
+
 def test_delete_not_found_when_nothing_was_deleted(monkeypatch):
-    monkeypatch.setattr(
-        service, "repo", SimpleNamespace(delete_document=lambda c, i: False)
-    )
+    events = []
+    monkeypatch.setattr(service, "repo", _delete_repo(events, False))
 
     with pytest.raises(NotFound) as exc:
-        service.delete(None, "doc_nope")
+        service.delete(TxConn(events), "doc_nope")
 
     assert str(exc.value) == "Document not found"
+    assert events[-1] == "end"  # the exception leaves the transaction, so it rolls back
 
 
-def test_delete_returns_none_when_a_row_went(monkeypatch):
-    monkeypatch.setattr(
-        service, "repo", SimpleNamespace(delete_document=lambda c, i: True)
-    )
+def test_delete_clears_passages_then_deletes_in_one_transaction(monkeypatch):
+    events = []
+    monkeypatch.setattr(service, "repo", _delete_repo(events, True))
 
-    assert service.delete(None, "doc_1") is None
+    assert service.delete(TxConn(events), "doc_1") is None
+    assert events == ["begin", ("clear", "doc_1"), ("delete", "doc_1"), "end"]

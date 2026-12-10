@@ -176,6 +176,8 @@ def _turn(db, question, result, conversation_id=None, scope=None):
 
 def _citation(document_id):
     return {
+        "id": "c1",
+        "text": f"Passage of {document_id}",
         "document_id": document_id,
         "title": f"Title of {document_id}",
         "filename": "f.pdf",

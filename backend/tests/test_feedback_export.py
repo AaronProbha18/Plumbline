@@ -15,6 +15,8 @@ GOLDEN = sorted(
     (Path(__file__).parents[2] / "evals" / "connectors").glob("*/golden.yaml")
 )
 CITE = {
+    "id": "c1",
+    "text": "Employees get 25 days.",
     "document_id": "doc_1",
     "title": "Handbook",
     "filename": "employee-handbook.docx",

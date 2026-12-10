@@ -9,7 +9,8 @@ front of it). What is stored there:
 - For each document you add: its title, file name and the text of its
   passages, with the numbers Plumbline searches by. The original file isn't
   kept.
-- Your questions and the answers, with the citations and the models used.
+- Your questions and the answers, with the citations (including the passages
+  quoted in them) and the models used.
 - Your ratings of answers and any comments you wrote.
 - Notes on unanswered questions you dismissed.
 
@@ -57,4 +58,5 @@ docker compose up
     `docker compose down -v` removes the database volume.
 
 To delete one document, use the Documents page in Plumbline. That removes the document's
-passages; answers already given about it are kept.
+passages, including the ones quoted in saved answers; the answers themselves
+and each citation's title and location are kept.

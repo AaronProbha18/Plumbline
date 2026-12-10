@@ -1,13 +1,14 @@
 import type { ChatModelAdapter } from '@assistant-ui/react'
 import { parseSse } from './sse'
 
-/** A live citation has `id` and `text`; a restored one (saved without them) has `indexed` instead. */
+/** A live or restored citation has `id` and `text`; one restored without a passage (saved before
+ *  passages were kept, or its document was deleted) has them null. Restored ones also carry `indexed`. */
 export type Citation = {
-  id?: string
+  id?: string | null
   document_id: string
   title: string
   locator: string
-  text?: string
+  text?: string | null
   indexed?: boolean
 }
 
