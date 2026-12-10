@@ -19,6 +19,8 @@ const row = (id: string, question: string, reason: 'not_in_documents' | 'marked_
   may_be_answered: false,
 })
 
+const faults = { list: 0, restore: 0 } // how many of the next list / restore calls fail with a 500
+
 // A stateful stub of the unanswered API; an unknown request throws so a missed endpoint fails the test.
 function stubApi(items: ReturnType<typeof row>[], failDismiss = false, recheck: 'resolved' | 'still' | 'error' = 'still') {
   const dismissed: { id: string; body: unknown }[] = []
@@ -32,6 +34,7 @@ function stubApi(items: ReturnType<typeof row>[], failDismiss = false, recheck: 
     const path = new URL(url, 'http://x').pathname
     if (method === 'GET' && path === '/unanswered') {
       lists.n++
+      if (faults.list > 0) return faults.list-- && new Response(null, { status: 500 })
       const wantDismissed = new URL(url, 'http://x').searchParams.get('dismissed') === 'true'
       const isDismissed = (id: string) => dismissed.some((d) => d.id === id) && !restored.includes(id)
       const nDismissed = items.filter((i) => isDismissed(i.id)).length
@@ -52,6 +55,7 @@ function stubApi(items: ReturnType<typeof row>[], failDismiss = false, recheck: 
       return json({ resolved: false })
     }
     if (method === 'POST' && path.endsWith('/restore')) {
+      if (faults.restore > 0) return faults.restore-- && new Response(null, { status: 500 })
       restored.push(path.split('/')[2])
       return new Response(null, { status: 204 })
     }
@@ -74,6 +78,7 @@ beforeEach(() => {
   sessionStorage.clear()
 })
 afterEach(() => {
+  faults.list = faults.restore = 0
   cleanup()
   vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
@@ -153,9 +158,40 @@ test('a failed dismiss shows an error and does not refresh the lists or the side
 
   await user.click(screen.getByRole('button', { name: 'Dismiss: Refund window?' }))
 
-  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't update that question")
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't dismiss 'Refund window?'")
+  expect(screen.getByRole('button', { name: 'Try again', hidden: true })).toBeTruthy()
   expect(api.lists.n).toBe(before)
   expect(screen.getByText('Refund window?')).toBeTruthy()
+})
+
+test('a failed Undo restore is an error toast with Try again, which restores again; there is no inline message', async () => {
+  const api = stubApi([row('uq_1', 'Refund window?', 'not_in_documents')])
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Dismiss: Refund window?' }))
+  faults.restore = 1
+
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't restore 'Refund window?'")
+  expect(screen.queryByText(/Couldn't update that question/)).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Try again', hidden: true }))
+  await vi.waitFor(() => expect(api.restored).toEqual(['uq_1'])) // the failed call is not recorded by the stub
+  expect(await screen.findByText('Refund window?')).toBeTruthy()
+})
+
+test('a failed Restore from the Dismissed list is an error toast with Try again', async () => {
+  stubApi([row('uq_1', 'Refund window?', 'not_in_documents')])
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Dismiss: Refund window?' }))
+  await user.click(await screen.findByRole('button', { name: 'Dismissed 1' }))
+  await screen.findByText('Reason: Fixed')
+  faults.restore = 1
+
+  await user.click(screen.getByRole('button', { name: 'Restore: Refund window?' }))
+
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't restore 'Refund window?'")
 })
 
 test('Undo after a dismiss restores the question', async () => {

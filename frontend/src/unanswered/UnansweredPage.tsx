@@ -335,8 +335,28 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
       onChanged?.()
     }
   }
-  const restoreAndRefresh = async (id: string) => {
-    if (await restore(id)) onChanged?.()
+  const restoreAndRefresh = async (id: string, question: string) => {
+    if (await restore(id)) return onChanged?.()
+    toast.show({
+      variant: 'error',
+      key: `unanswered-restore-failed:${id}`,
+      title: `Couldn't restore '${question}'`,
+      detail: 'Check the connection and try again.',
+      actions: [{ label: 'Try again', onClick: () => void restoreAndRefresh(id, question) }],
+    })
+  }
+  const dismissAndShow = async (item: UnansweredItem, body: Parameters<typeof dismiss>[1]) => {
+    if (!(await dismiss(item.id, body))) {
+      return void toast.show({
+        variant: 'error',
+        key: `unanswered-dismiss-failed:${item.id}`,
+        title: `Couldn't dismiss '${item.question}'`,
+        detail: 'Check the connection and try again.',
+        actions: [{ label: 'Try again', onClick: () => void dismissAndShow(item, body) }],
+      })
+    }
+    toast.show({ variant: 'success', title: `Dismissed '${item.question}'`, hold: true, actions: [{ label: 'Undo', onClick: () => void restoreAndRefresh(item.id, item.question) }] })
+    onChanged?.()
   }
   // Dismiss, restore and load failures arrive as one message from the hook: "<what failed>. Try again."
   useEffect(() => {
@@ -360,20 +380,10 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
       counts={counts}
       days={days}
       onDays={setDays}
-      onDismiss={async (item, body) => {
-        if (await dismiss(item.id, body)) {
-          toast.show({
-            variant: 'success',
-            title: `Dismissed '${item.question}'`,
-            hold: true,
-            actions: [{ label: 'Undo', onClick: () => void restoreAndRefresh(item.id) }],
-          })
-          onChanged?.()
-        }
-      }}
+      onDismiss={dismissAndShow}
       dismissed={dismissed}
       onDismissed={setDismissed}
-      onRestore={restoreAndRefresh}
+      onRestore={(id) => void restoreAndRefresh(id, items.find((i) => i.id === id)?.question ?? 'the question')}
       onRecheck={checkRow}
       onRecheckAll={() => {
         setRowState({})

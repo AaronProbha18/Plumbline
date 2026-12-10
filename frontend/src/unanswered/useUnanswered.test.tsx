@@ -30,9 +30,9 @@ describe('loadUnanswered with dismissed', () => {
 })
 
 describe('changeUnanswered', () => {
-  it('is empty on success and a generic message on any failure', async () => {
-    expect(await changeUnanswered(async () => {})).toBe('')
-    expect(await changeUnanswered(() => Promise.reject(new Error('dismiss failed (500)')))).toBe("Couldn't update that question. Try again.")
+  it('is true on success and false on any failure', async () => {
+    expect(await changeUnanswered(async () => {})).toBe(true)
+    expect(await changeUnanswered(() => Promise.reject(new Error('dismiss failed (500)')))).toBe(false)
   })
 })
 
