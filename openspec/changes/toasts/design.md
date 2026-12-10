@@ -60,7 +60,9 @@ type ToastInput = {
   detail?: string          // one line: what it means or what to do; never raw server text
   mono?: string            // optional monospace line (e.g. a model id)
   actions?: [ToastAction, ToastAction?]
+  hold?: boolean           // an undo window: the toast stays 10 s instead of 6
   key?: string             // same key updates the existing toast (dedupe, counted failures)
+  onClose?: () => void     // the toast went away by any route: timer, Dismiss, swipe, Escape, or pushed out by the limit
 }
 function useToast(): { show(t: ToastInput): string; update(id: string, t: Partial<ToastInput>): void; dismiss(id: string): void }
 
@@ -69,7 +71,9 @@ function holdDelete(opts: {
   key: string                       // e.g. "chat:cnv_…"
   url: string                       // DELETE target, also used for keepalive
   hide: () => void; unhide: () => void
-  title: string                     // toast title
+  title: string                     // success toast title
+  failedTitle: string               // error toast title when the send fails
+  onDeleted?: () => void            // after the request succeeded, so the caller can reload what the delete changed
 }): void
 ```
 
