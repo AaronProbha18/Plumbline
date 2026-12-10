@@ -8,15 +8,6 @@ type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 // Storage can be missing or throw (private windows, blocked site data), even on access to
 // `window.localStorage`, so callers pass a getter. No stored theme means: follow the OS.
-export function readTheme(storage: () => Store): Theme | null {
-  try {
-    const value = storage().getItem(KEY)
-    return value === 'light' || value === 'dark' ? value : null
-  } catch {
-    return null
-  }
-}
-
 export function writeTheme(storage: () => Store, value: Theme | null): void {
   try {
     if (value) storage().setItem(KEY, value)

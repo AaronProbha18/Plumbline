@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readTheme, saveTheme, writeTheme } from './theme'
+import { saveTheme, writeTheme } from './theme'
 
 const memory = () => {
   const data = new Map<string, string>()
@@ -16,32 +16,22 @@ const blocked = () => {
 const broken = { getItem: blocked, setItem: blocked, removeItem: blocked }
 
 describe('theme storage', () => {
-  it('round-trips light and dark, and reads nothing as no choice', () => {
+  it('stores light and dark, and removes the key for no choice', () => {
     const store = memory()
-    expect(readTheme(() => store)).toBeNull()
     writeTheme(() => store, 'dark')
-    expect(readTheme(() => store)).toBe('dark')
+    expect(store.data.get('plumbline.theme')).toBe('dark')
     writeTheme(() => store, 'light')
-    expect(readTheme(() => store)).toBe('light')
+    expect(store.data.get('plumbline.theme')).toBe('light')
     writeTheme(() => store, null)
-    expect(readTheme(() => store)).toBeNull()
     expect(store.data.size).toBe(0)
   })
 
-  it('treats a value it does not know as no choice', () => {
-    const store = memory()
-    store.setItem('plumbline.theme', 'system')
-    expect(readTheme(() => store)).toBeNull()
-  })
-
   it('swallows an error thrown while reaching storage itself', () => {
-    expect(readTheme(blocked)).toBeNull()
     expect(() => writeTheme(blocked, 'dark')).not.toThrow()
     expect(() => writeTheme(blocked, null)).not.toThrow()
   })
 
   it('swallows storage errors', () => {
-    expect(readTheme(() => broken)).toBeNull()
     expect(() => writeTheme(() => broken, 'dark')).not.toThrow()
     expect(() => writeTheme(() => broken, null)).not.toThrow()
   })
