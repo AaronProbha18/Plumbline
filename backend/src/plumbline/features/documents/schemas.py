@@ -30,6 +30,10 @@ class SamplesResponse(BaseModel):
     failed: list[FailedSample]
 
 
+class ReEmbedResponse(BaseModel):
+    job_id: str
+
+
 class DocumentCollection(BaseModel):
     id: str
     name: str

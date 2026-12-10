@@ -12,6 +12,7 @@ from plumbline.api.deps import (
 from plumbline.features.documents import service
 from plumbline.features.documents.schemas import (
     DocumentResponse,
+    ReEmbedResponse,
     SamplesResponse,
     UploadResponse,
 )
@@ -70,6 +71,24 @@ def index_samples(
         settings.embeddings,
         runner,
     )
+
+
+@router.post(
+    "/documents/re-embed",
+    status_code=202,
+    response_model=ReEmbedResponse,
+    response_model_exclude_unset=True,
+)
+def re_embed_documents(
+    conn: Conn,
+    embeddings: Annotated[object, Depends(get_embeddings)],
+    runner: Runner,
+    response: Response,
+) -> dict:
+    job_id, created = service.start_re_embed(conn, runner, embeddings)
+    if not created:
+        response.status_code = 200  # the running job, not a new one
+    return {"job_id": job_id}
 
 
 @router.get(

@@ -895,6 +895,19 @@
         "title": "QualityModels",
         "type": "object"
       },
+      "ReEmbedResponse": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "ReEmbedResponse",
+        "type": "object"
+      },
       "RecheckAllRequest": {
         "properties": {
           "days": {
@@ -1778,6 +1791,24 @@
           }
         },
         "summary": "Upload Document"
+      }
+    },
+    "/documents/re-embed": {
+      "post": {
+        "operationId": "re_embed_documents_documents_re_embed_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReEmbedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Re Embed Documents"
       }
     },
     "/documents/samples": {

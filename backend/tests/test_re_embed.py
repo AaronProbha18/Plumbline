@@ -1,10 +1,16 @@
 """Re-embedding: the dimension probe and the `re_embed` job, on a real database."""
 
+import threading
+import time
+
 import psycopg
 import pytest
 from fake_embeddings import FakeEmbeddings
 from fake_jobs import FakeJobRunner
+from fastapi.testclient import TestClient
 
+from plumbline.api.app import app
+from plumbline.api.deps import get_conn, get_embeddings, get_job_runner
 from plumbline.core.errors import Conflict
 from plumbline.core.retrieval import Scope
 from plumbline.features.documents import repo, service
@@ -312,3 +318,74 @@ def test_a_plain_abstention_is_still_unanswered(conn):
     _record(conn, {"abstained": True})
 
     assert conn.execute("SELECT count(*) FROM unanswered_questions").fetchone() == (1,)
+
+
+@pytest.fixture
+def api(conn, database_url, job_runner, job_handlers):
+    job_handlers["re_embed"] = lambda c, payload, progress: service.re_embed(
+        c, payload, embeddings=FakeEmbeddings(), model=B, progress=progress
+    )
+
+    def request_conn():
+        with psycopg.connect(database_url, autocommit=True) as c:
+            yield c
+
+    app.dependency_overrides[get_conn] = request_conn
+    app.dependency_overrides[get_embeddings] = FakeEmbeddings
+    app.dependency_overrides[get_job_runner] = lambda: job_runner
+    yield TestClient(app, raise_server_exceptions=False)
+    app.dependency_overrides.clear()
+
+
+def _finished(runner, job_id):
+    deadline = time.monotonic() + 5
+    while (job := runner.status(job_id))["state"] in ("queued", "running"):
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    return job
+
+
+def test_post_re_embed_is_202_and_the_job_re_embeds_the_documents(
+    api, conn, job_runner
+):
+    _doc(conn, "doc_a", ["one"])
+
+    r = api.post("/documents/re-embed")
+
+    assert r.status_code == 202
+    job = _finished(job_runner, r.json()["job_id"])
+    assert (job["kind"], job["state"]) == ("re_embed", "succeeded")
+    assert job["result"] == {"re_embedded": 1, "failed": []}
+    assert _state(conn)["doc_a"][0] == B
+
+
+def test_post_re_embed_while_running_is_200_with_the_same_job(
+    api, conn, job_runner, job_handlers
+):
+    release = threading.Event()
+    job_handlers["re_embed"] = lambda c, payload, progress: (
+        release.wait(5) and {"re_embedded": 0, "failed": []}
+    )
+
+    first = api.post("/documents/re-embed")
+    second = api.post("/documents/re-embed")
+    release.set()
+    _finished(job_runner, first.json()["job_id"])
+
+    assert first.status_code == 202
+    assert (second.status_code, second.json()) == (200, first.json())
+
+
+def test_post_re_embed_with_another_dimension_is_409_and_creates_no_job(api, conn):
+    app.dependency_overrides[get_embeddings] = lambda: FakeEmbeddings(dim=4)
+    _doc(conn, "doc_a", ["one"])
+
+    r = api.post("/documents/re-embed")
+
+    assert r.status_code == 409
+    assert r.json() == {
+        "detail": "The configured embedding model makes 4-dimension vectors, but the"
+        " index stores 8. Changing the dimension needs a migration."
+    }
+    assert conn.execute("SELECT count(*) FROM jobs").fetchone() == (0,)
+    assert _state(conn)["doc_a"] == (A, [(_state(conn)["doc_a"][1][0][0], OLD)])
