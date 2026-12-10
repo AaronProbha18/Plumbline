@@ -195,6 +195,22 @@ describe('design tokens', () => {
     expect(below.filter((b) => b.ratio < 4.5).map((b) => `${b.line}: ${b.ratio.toFixed(2)}`)).toEqual([])
   })
 
+  it.each([
+    ['light', light],
+    ['dark', dark],
+  ] as const)('keeps the destructive button text at 4.5:1 resting and on hover in %s mode', (_, block) => {
+    const source = readFileSync(fileURLToPath(new URL('./components/ui/button.tsx', import.meta.url)), 'utf-8')
+    const variant = /destructive:\s*"([^"]*)"/.exec(source)?.[1] ?? ''
+    // resting: the opaque soft surface; hover: destructive/20 over what the button sits on. No dark: surface variants.
+    expect(variant).toMatch(/(?<![\w-])bg-destructive-muted\b/)
+    expect(variant).toMatch(/(?<![\w:-])hover:bg-destructive\/20\b/)
+    expect(variant).not.toMatch(/(?<![\w-])dark:(hover:)?bg-destructive/)
+
+    const t = tokens(block)
+    expect(contrast(t['--destructive'], t['--destructive-muted'])).toBeGreaterThanOrEqual(4.5)
+    for (const bg of ['--background', '--card'])
+      expect(contrast(t['--destructive'], over(t['--destructive'], 0.2, t[bg])), `hover over ${bg}`).toBeGreaterThanOrEqual(4.5)
+  })
   it('lists every bg-destructive/<n> surface in src, so none goes unmeasured', () => {
     const dir = fileURLToPath(new URL('.', import.meta.url))
     const files = (readdirSync(dir, { recursive: true }) as string[]).filter(
