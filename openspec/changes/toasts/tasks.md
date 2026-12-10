@@ -19,7 +19,7 @@ Execution starts after #215 (#209) merges and `main` is merged into this branch 
 
 ## 4. Guard
 
-- [ ] 4.1 A test that fails on any hand-made `role="status"` outside the allowlist (#212's "stays" rows and "Stays inline" list)
+- [x] 4.1 A test that fails on any hand-made `role="status"` outside the allowlist (#212's "stays" rows and "Stays inline" list)
 - [ ] 4.2 Docs (AGENTS.md rule 7): `docs/use/index.md` gets a short section on toasts, saying Undo lasts 10 s and closing the tab sends a pending delete. `docs/guides/frontend-development-guide.md` gets the `useToast` interface, when to use a toast and when to keep a message inline (the design's split), and how to add a `role="status"` exception to the guard's allowlist. `docs/adr/0007-toasts-and-held-deletes.md` records one toast hook app-wide and held deletes with Undo (ADRs 0003 and 0006 set the precedent for app-wide UI patterns). `python scripts/check_links.py` passes
 
 If #213 has merged, the toast × uses its tooltip ("Dismiss"), not a native `title=`.
