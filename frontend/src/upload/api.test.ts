@@ -48,7 +48,11 @@ describe('uploadDocument', () => {
     const notes = new File(['x'], 'notes.txt')
 
     const outcome = await uploadDocument(notes, undefined, ['.pdf', '.docx']) // not sorted: the message sorts them
-    expect(outcome).toEqual({ kind: 'unsupported', message: "notes.txt wasn't added. Plumbline reads .docx and .pdf files." })
+    expect(outcome).toEqual({
+      kind: 'unsupported',
+      message: "notes.txt wasn't added. Plumbline reads .docx and .pdf files.",
+      detail: 'Plumbline reads .docx and .pdf files.',
+    })
   })
 
   it('falls back to PDF and Word (.docx) until the connector list has loaded', async () => {

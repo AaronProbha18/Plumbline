@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '@/App'
+import { toasts } from '../toast/useToast'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const doc = (id: string, title: string) => ({ document_id: id, title, connector: 'pdf', created_at: '2026-01-01T00:00:00Z', collections: [] as { id: string; name: string }[] })
 
 // A stateful stub of the documents API; an unknown request throws so a missed endpoint fails the test.
-function stubApi(documents: ReturnType<typeof doc>[], collections: { id: string; name: string; document_count: number }[] = [], connectors: unknown[] | null = null, failDeletes = 0) {
+function stubApi(documents: ReturnType<typeof doc>[], collections: { id: string; name: string; document_count: number }[] = [], connectors: unknown[] | null = null, failDeletes = 0, failUploads = 0) {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }) // jsdom has none
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
@@ -21,6 +22,7 @@ function stubApi(documents: ReturnType<typeof doc>[], collections: { id: string;
       return json({ detail: "unsupported file type '.txt'; supported: .docx, .pdf" }, 415)
     }
     if (method === 'POST' && path === '/documents') {
+      if (failUploads-- > 0) return json({}, 500)
       documents.unshift(doc('doc_new', 'Uploaded Guide'))
       return json({ title: 'Uploaded Guide', chunks: 3 }, 201)
     }
@@ -39,6 +41,7 @@ function stubApi(documents: ReturnType<typeof doc>[], collections: { id: string;
 
 beforeEach(() => window.history.replaceState(null, '', '/app/documents'))
 afterEach(() => {
+  act(() => toasts.dismiss('upload-failed')) // closing it resets the failure count, which is module state
   cleanup()
   vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
@@ -56,6 +59,7 @@ test('upload adds the document to the list and the sidebar count', async () => {
   )
 
   expect(await screen.findByText('Uploaded Guide')).toBeTruthy()
+  expect(await screen.findByText("Added 'guide.pdf'")).toBeTruthy()
   expect(screen.getByText('Sample Policy')).toBeTruthy()
   expect((await screen.findAllByRole('link', { name: 'Documents (2)' })).length).toBeGreaterThan(0)
 })
@@ -197,7 +201,7 @@ test('a search inside an empty collection says no documents match, not that the 
   expect(screen.getByRole('button', { name: 'Clear search' })).toBeTruthy()
 })
 
-test('an unsupported upload shows the file name and the connector types inline, not the backend detail', async () => {
+test('an unsupported upload shows the file name and the connector types in an error toast, not the backend detail', async () => {
   stubApi([doc('doc_1', 'Sample Policy')], [], [{ name: 'pdf', extensions: ['.pdf'] }, { name: 'docx', extensions: ['.docx'] }])
   const user = userEvent.setup({ applyAccept: false })
   render(<App />)
@@ -207,7 +211,9 @@ test('an unsupported upload shows the file name and the connector types inline, 
 
   await user.upload(screen.getByLabelText('Upload a PDF or Word document'), new File(['x'], 'notes.txt', { type: 'text/plain' }))
 
-  expect(await screen.findByText("notes.txt wasn't added. Plumbline reads .docx and .pdf files.")).toBeTruthy()
+  expect(await screen.findByText("'notes.txt' wasn't added")).toBeTruthy()
+  expect(screen.getByText('Plumbline reads .docx and .pdf files.')).toBeTruthy()
+  expect(screen.getByRole('alert')).toBeTruthy()
   expect(screen.queryByText(/unsupported file type/)).toBeNull()
 })
 
@@ -219,5 +225,38 @@ test('an unsupported upload falls back to PDF and Word (.docx) while the connect
 
   await user.upload(screen.getByLabelText('Upload a PDF or Word document'), new File(['x'], 'notes.txt', { type: 'text/plain' }))
 
-  expect(await screen.findByText("notes.txt wasn't added. Plumbline reads PDF and Word (.docx) files.")).toBeTruthy()
+  expect(await screen.findByText('Plumbline reads PDF and Word (.docx) files.')).toBeTruthy()
+})
+
+test('several failed uploads become one toast with a count', async () => {
+  stubApi([doc('doc_1', 'Sample Policy')])
+  const user = userEvent.setup({ applyAccept: false })
+  render(<App />)
+  await screen.findByText('Sample Policy')
+  const input = screen.getByLabelText('Upload a PDF or Word document')
+
+  for (const name of ['a.txt', 'b.txt', 'c.txt']) {
+    await user.upload(input, new File(['x'], name, { type: 'text/plain' }))
+    await waitFor(() => expect(screen.queryByText('Uploading…')).toBeNull())
+  }
+
+  expect(await screen.findByText("3 files weren't added")).toBeTruthy()
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+})
+
+test('a failed upload (server error) offers Try again, which uploads the same file', async () => {
+  stubApi([doc('doc_1', 'Sample Policy')], [], null, 0, 1)
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText('Sample Policy')
+
+  await user.upload(screen.getByLabelText('Upload a PDF or Word document'), new File(['%PDF-1.4 synthetic'], 'guide.pdf', { type: 'application/pdf' }))
+
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't upload 'guide.pdf'")
+  expect(screen.queryByText(/Upload failed/)).toBeNull()
+
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByText("Added 'guide.pdf'")).toBeTruthy()
+  expect(await screen.findByText('Uploaded Guide')).toBeTruthy()
 })

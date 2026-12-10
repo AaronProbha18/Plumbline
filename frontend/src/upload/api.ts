@@ -1,6 +1,8 @@
 export type UploadOutcome = {
   kind: 'indexed' | 'already-indexed' | 'unsupported' | 'unreadable' | 'embedding-mismatch' | 'error'
   message: string
+  /** The accepted types, for the toast's detail line. Only for an unsupported file. */
+  detail?: string
 }
 
 const types = (extensions?: string[]) =>
@@ -24,8 +26,10 @@ export async function uploadDocument(file: File, collectionId?: string, extensio
       return { kind: 'indexed', message: `Indexed "${body.title}" (${body.chunks} sections).` }
     case 200:
       return { kind: 'already-indexed', message: `"${body.title}" is already indexed.` }
-    case 415:
-      return { kind: 'unsupported', message: `${file.name} wasn't added. Plumbline reads ${types(extensions)} files.` }
+    case 415: {
+      const detail = `Plumbline reads ${types(extensions)} files.`
+      return { kind: 'unsupported', message: `${file.name} wasn't added. ${detail}`, detail }
+    }
     case 422:
       return { kind: 'unreadable', message: `Couldn't read this file: ${body.detail}` }
     case 409:

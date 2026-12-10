@@ -238,6 +238,6 @@ test('an upload with All documents selected sends no collection_id', async () =>
     new File(['%PDF-1.4 synthetic'], 'guide.pdf', { type: 'application/pdf' }),
   )
 
-  await screen.findByText(/Indexed "X"/)
+  await screen.findByText("Added 'guide.pdf'")
   expect(bodies[0].has('collection_id')).toBe(false)
 })

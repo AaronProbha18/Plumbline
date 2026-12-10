@@ -9,12 +9,12 @@ import { Icon } from '../collections/Icon'
 import { NewCollectionDialog } from '../collections/NewCollectionDialog'
 import { useCollections } from '../collections/useCollections'
 import { useConnectors } from '../connectors/useConnectors'
-import { type UploadOutcome, uploadDocument } from '../upload/api'
+import { uploadDocument } from '../upload/api'
 import type { DocumentSummary } from './api'
 import { DocumentList } from './DocumentList'
 import { type TypeFilter, description, filterBySelection, filterDocuments, uploadAndRefresh } from './pageLogic'
+import { showUploadResult } from './uploadToast'
 
-const FAILED: UploadOutcome['kind'][] = ['unsupported', 'unreadable', 'embedding-mismatch', 'error']
 const TYPES: [TypeFilter, string][] = [
   ['all', 'All'],
   ['pdf', 'PDF'],
@@ -36,7 +36,6 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
   const [type, setType] = useState<TypeFilter>('all')
   const [busy, setBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
-  const [outcome, setOutcome] = useState<UploadOutcome | null>(null)
   const [pending, setPending] = useState<DocumentSummary | null>(null)
   const { collections, message: collectionsMessage, refresh: refreshCollections } = useCollections()
   const { connectors } = useConnectors()
@@ -50,11 +49,16 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
     const input = event.currentTarget
     const file = input.files?.[0]
     if (!file) return
-    setBusy(true)
     const inCollection = selected === 'all' || selected === 'unsorted' ? undefined : selected
-    setOutcome(await uploadAndRefresh(file, reloadBoth, (f, c) => uploadDocument(f, c, connectors?.flatMap((k) => k.extensions)), inCollection))
-    setBusy(false)
     input.value = '' // allow re-uploading the same file
+    await upload(file, inCollection)
+  }
+
+  async function upload(file: File, inCollection?: string) {
+    setBusy(true)
+    const outcome = await uploadAndRefresh(file, reloadBoth, (f, c) => uploadDocument(f, c, connectors?.flatMap((k) => k.extensions)), inCollection)
+    setBusy(false)
+    showUploadResult(file, outcome, () => void upload(file, inCollection))
   }
 
   function reloadBoth() {
@@ -82,7 +86,6 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
   const inSelection = filterBySelection(documents, selected)
   const shown = filterDocuments(inSelection, query, type)
   const emptyCollection = collections.find((c) => c.id === selected && inSelection.length === 0 && !query.trim())
-  const failed = !busy && outcome !== null && FAILED.includes(outcome.kind)
 
   return (
     <>
@@ -133,12 +136,8 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
             </label>
             <p className="text-sm text-muted-foreground">PDF or DOCX. Plumbline answers only from indexed documents.</p>
           </div>
-          <p
-            role="status"
-            aria-live="polite"
-            className={`mt-1 min-h-5 text-sm ${failed ? 'text-destructive' : 'text-muted-foreground'}`}
-          >
-            {busy ? 'Uploading…' : (outcome?.message ?? '')}
+          <p role="status" aria-live="polite" className="mt-1 min-h-5 text-sm text-muted-foreground">
+            {busy ? 'Uploading…' : ''}
           </p>
 
           <div className="my-4 flex flex-wrap items-center gap-3">
