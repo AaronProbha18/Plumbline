@@ -3,6 +3,7 @@ import { Select } from '@base-ui/react/select'
 import { CheckIcon, ChevronDownIcon, RefreshCwIcon, Undo2Icon, UploadIcon, XIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { DisabledReason } from '@/components/ui/tooltip'
 import { REASONS } from '../feedback/reasons'
 import { PageBody, PageHeader } from '../shell/PageHeader'
 import { isPlainClick, navigate } from '../shell/route'
@@ -188,10 +189,12 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
             ))}
           </nav>
           {!dismissed && (
-            <Button type="button" variant="outline" disabled={running || items.length === 0} onClick={onRecheckAll} className="min-h-9 px-3">
-              <RefreshCwIcon aria-hidden="true" className="size-3.5 shrink-0" />
-              Re-check all
-            </Button>
+            <DisabledReason reason={running ? 'A re-check is already running' : items.length === 0 ? 'No open questions' : undefined}>
+              <Button type="button" variant="outline" disabled={running || items.length === 0} onClick={onRecheckAll} className="min-h-9 px-3">
+                <RefreshCwIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                Re-check all
+              </Button>
+            </DisabledReason>
           )}
           {/* The label also names the select's hidden form input; the trigger keeps its own aria-label. */}
           <label>

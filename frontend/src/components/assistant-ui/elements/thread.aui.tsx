@@ -6,7 +6,7 @@
 
 import { MarkdownText } from "@/components/assistant-ui/elements/markdown-text";
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
-import { Button } from "@/components/ui/button";
+import { CutOffTooltip, DisabledReason } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import {
   ActionBarPrimitive,
@@ -167,14 +167,15 @@ const ThreadSuggestionItem: FC = () => {
           className="aui-thread-welcome-suggestion group hover:bg-muted focus-visible:ring-ring flex min-h-14 w-full items-start gap-3.5 rounded-xl px-4 py-3.5 text-start transition-colors outline-none focus-visible:ring-2 motion-reduce:transition-none"
         >
           <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <SuggestionPrimitive.Title className="aui-thread-welcome-suggestion-text-1 text-foreground line-clamp-2 text-lead leading-snug font-medium" />
-            <span
-              title={source}
-              className="aui-thread-welcome-suggestion-text-2 text-muted-foreground flex min-w-0 items-center gap-1.5 text-small empty:hidden"
-            >
-              <FileTextIcon aria-hidden className="size-3.5 shrink-0" />
-              <SuggestionPrimitive.Description className="truncate" />
-            </span>
+            <CutOffTooltip label={question}>
+              <SuggestionPrimitive.Title className="aui-thread-welcome-suggestion-text-1 text-foreground line-clamp-2 text-lead leading-snug font-medium" />
+            </CutOffTooltip>
+            <CutOffTooltip label={source}>
+              <span className="aui-thread-welcome-suggestion-text-2 text-muted-foreground flex min-w-0 items-center gap-1.5 text-small empty:hidden">
+                <FileTextIcon aria-hidden className="size-3.5 shrink-0" />
+                <SuggestionPrimitive.Description className="truncate" />
+              </span>
+            </CutOffTooltip>
           </span>
           <span
             aria-hidden
@@ -211,26 +212,32 @@ const Composer: FC = () => {
 };
 
 const ComposerAction: FC = () => {
+  // ComposerPrimitive.Send is disabled when the composer cannot send (empty), the thread is disabled, or it is running (then Stop shows instead).
+  const canSend = useAuiState((s) => s.composer.canSend);
   return (
     <div className="aui-composer-action-wrapper relative flex items-center justify-end">
       <AuiIf condition={(s) => !s.composer.canCancel}>
-        <ComposerPrimitive.Send asChild>
-          <TooltipIconButton
-            tooltip="Send message"
-            side="bottom"
-            type="button"
-            variant="default"
-            size="icon"
-            className="aui-composer-send size-7 rounded-full"
-            aria-label="Send message"
-          >
-            <ArrowUpIcon className="aui-composer-send-icon size-4" />
-          </TooltipIconButton>
-        </ComposerPrimitive.Send>
+        <DisabledReason reason={canSend ? undefined : "Type a question to send"}>
+          <ComposerPrimitive.Send asChild>
+            <TooltipIconButton
+              tooltip="Send message"
+              side="bottom"
+              type="button"
+              variant="default"
+              size="icon"
+              className="aui-composer-send size-7 rounded-full"
+              aria-label="Send message"
+            >
+              <ArrowUpIcon className="aui-composer-send-icon size-4" />
+            </TooltipIconButton>
+          </ComposerPrimitive.Send>
+        </DisabledReason>
       </AuiIf>
       <AuiIf condition={(s) => s.composer.canCancel}>
         <ComposerPrimitive.Cancel asChild>
-          <Button
+          <TooltipIconButton
+            tooltip="Stop generating"
+            side="bottom"
             type="button"
             variant="default"
             size="icon"
@@ -238,7 +245,7 @@ const ComposerAction: FC = () => {
             aria-label="Stop generating"
           >
             <SquareIcon className="aui-composer-cancel-icon size-3.5 fill-current" />
-          </Button>
+          </TooltipIconButton>
         </ComposerPrimitive.Cancel>
       </AuiIf>
     </div>
