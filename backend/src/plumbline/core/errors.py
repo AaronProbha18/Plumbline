@@ -40,3 +40,21 @@ class EmbeddingModelMismatch(Conflict):
     """A stored document was embedded with a model other than the configured one."""
 
     code = "embedding_model_mismatch"
+
+
+class EmbeddingDimensionMismatch(Conflict):
+    """The configured model's vectors are a different length than the index stores."""
+
+    code = "embedding_dimension_mismatch"
+
+
+class EmbeddingProviderUnavailable(Unavailable):
+    """The embedding model could not be reached or is not configured."""
+
+    code = "embedding_provider_unavailable"
+
+
+class JobFailed(Exception):
+    """Raised by a job handler to end the job `failed` with this fixed, user-safe
+    reason as its `error`, instead of the generic `job failed`. Never put exception
+    text, paths or ids in it."""

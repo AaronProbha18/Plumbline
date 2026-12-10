@@ -6,10 +6,17 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+import httpx
 import psycopg
 
 import plumbline.features.collections.service as collections_service
-from plumbline.core.errors import Conflict, NotFound, safe_parse_message
+from plumbline.core.errors import (
+    EmbeddingDimensionMismatch,
+    EmbeddingProviderUnavailable,
+    JobFailed,
+    NotFound,
+    safe_parse_message,
+)
 from plumbline.core.protocols import JobRunner
 from plumbline.core.retrieval import Scope
 from plumbline.features.documents import repo
@@ -25,6 +32,10 @@ log = logging.getLogger(__name__)
 
 _PROBE = "dimension probe"
 _BATCH = 64  # chunk texts per embedding call
+# The provider is down, as starter_questions.service.UNREACHABLE defines it.
+_PROVIDER_DOWN = (ConnectionError, httpx.ConnectError, httpx.ConnectTimeout)
+_MAX_UNREACHABLE = 3  # in a row
+_UNREACHABLE = "embedding model unreachable"
 
 
 def _queue_starter_questions(runner: JobRunner) -> None:
@@ -131,12 +142,20 @@ def start_re_embed(
 ) -> tuple[str, bool]:
     """Submit a `re_embed` job after checking the configured model's vectors fit the
     `chunks.embedding` column. Returns `(job_id, created)`; `created` is False when one
-    is already running. Raises Conflict on a different dimension, before any job row
-    is created or vector written."""
-    got = len(embeddings.embed_query(_PROBE))
+    is already running. Raises EmbeddingDimensionMismatch (409) on a different dimension and
+    EmbeddingProviderUnavailable (503) when the probe fails, before any job row is created
+    or vector written."""
+    try:
+        got = len(embeddings.embed_query(_PROBE))
+    except Exception as exc:  # any provider failure, or no model set: one clear 503
+        log.exception("embedding probe failed")
+        raise EmbeddingProviderUnavailable(
+            "The embedding model could not be reached. Check PLUMBLINE_EMBEDDINGS"
+            " and that its service is running."
+        ) from exc
     stored = repo.column_dimension(conn)
     if got != stored:
-        raise Conflict(
+        raise EmbeddingDimensionMismatch(
             f"The configured embedding model makes {got}-dimension vectors, but the"
             f" index stores {stored}. Changing the dimension needs a migration."
         )
@@ -171,9 +190,11 @@ def re_embed(
     one transaction each. The list is read again before each document, so one uploaded
     or deleted meanwhile needs no reconciling. A document whose re-embed fails stays
     as it was, is counted in `failed` and skipped for the rest of the run; a re-run
-    picks it up. Returns `{"re_embedded", "failed": [public ids]}`.
+    picks it up. After `_MAX_UNREACHABLE` provider errors in a row (a success resets the
+    count) the job ends `failed` with a fixed reason (JobFailed): nothing else would
+    succeed either. Returns `{"re_embedded", "failed": [public ids]}`.
     `progress(done, total)` reports documents attempted of those seen so far."""
-    done = re_embedded = 0
+    done = re_embedded = unreachable = 0
     failed: list[str] = []
     attempted: list[int] = []
     while True:
@@ -184,20 +205,31 @@ def re_embed(
         attempted.append(pending.pk)
         try:
             re_embedded += _re_embed_document(conn, pending.pk, embeddings, model)
+            unreachable = 0
+        except _PROVIDER_DOWN:
+            log.exception("re-embedding failed for document %s", pending.pk)
+            failed.append(pending.public_id)
+            unreachable += 1
+            if unreachable >= _MAX_UNREACHABLE:
+                raise JobFailed(_UNREACHABLE) from None
         except Exception:
             log.exception("re-embedding failed for document %s", pending.pk)
             failed.append(pending.public_id)
+            unreachable = 0
         done += 1
 
 
 def count_not_searched(
     conn: psycopg.Connection, model: str | None, scope: Scope
 ) -> int:
-    """Documents in `scope` that retrieval leaves out because they are not on `model`.
-    0 when no model is configured: retrieval filters nothing then."""
+    """Documents in `scope` that retrieval leaves out because they are on another model.
+    Documents with no model recorded are searched, so they are not counted. 0 when no
+    model is configured: retrieval filters nothing then."""
     if not model:
         return 0
-    return repo.count_not_on_model(conn, model, scope.collection_ids)
+    return repo.count_not_on_model(
+        conn, model, scope.collection_ids, unknown_counts=False
+    )
 
 
 def list_documents(conn: psycopg.Connection) -> list[dict]:

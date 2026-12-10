@@ -10,6 +10,7 @@ from psycopg import Connection
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
+from plumbline.core.errors import JobFailed
 from plumbline.core.ids import new_public_id
 
 log = logging.getLogger(__name__)
@@ -124,6 +125,9 @@ class InProcessJobRunner:
                 result = self._handlers[kind](conn, payload, progress)
             except _Stopping:
                 return
+            except JobFailed as exc:
+                log.warning("job %s (%s) failed: %s", job_id, kind, exc)
+                self._finish(conn, job_id, "failed", None, str(exc))
             except Exception:
                 log.exception("job %s (%s) failed", job_id, kind)
                 self._finish(conn, job_id, "failed", None, FAILED)

@@ -85,15 +85,15 @@ Conn = Annotated[psycopg.Connection, Depends(get_conn)]
 
 
 def make_retriever(
-    conn: psycopg.Connection, embeddings: object, model: str | None = None
+    conn: psycopg.Connection, embeddings: object, *, model: str | None
 ) -> Retriever:
-    return PgVectorRetriever(conn, embeddings, model)
+    return PgVectorRetriever(conn, embeddings, model=model)
 
 
 def get_retriever(
     conn: Conn, embeddings: Annotated[object, Depends(get_embeddings)], settings: Cfg
 ):
-    return make_retriever(conn, embeddings, settings.embeddings)
+    return make_retriever(conn, embeddings, model=settings.embeddings)
 
 
 def get_left_out(conn: Conn, settings: Cfg):

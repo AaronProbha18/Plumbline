@@ -13,33 +13,34 @@ Since #187, `documents.embedding_model` records the model that made each documen
 
 ### Which documents the job takes
 
-- **Choice**: the job reads the list of documents to process once each loop round (`WHERE embedding_model IS DISTINCT FROM <configured>`), not as a snapshot in its payload. A document uploaded during a run is already on the configured model (uploads embed with it), so it's never selected. A document deleted mid-run disappears from the list; if it goes between being read and its transaction, it updates zero rows and is skipped.
+- **Choice**: the job reads the list of documents to process once each loop round (`WHERE embedding_model IS DISTINCT FROM <configured>`), not as a snapshot in its payload. Uploads are refused while any document is on another model (the existing `embedding_model_mismatch` check), a running re-embed included, so none arrives during a run. A document deleted mid-run disappears from the list; if it goes between being read and its transaction, it updates zero rows and is skipped.
 - **Why**: no stale ids, nothing to reconcile.
+- **Failures**: a document whose re-embed fails stays as it was, is listed in `failed` and skipped for the rest of the run. After 3 provider errors in a row (connection refused or timed out; a success or any other failure resets the count) the job ends `failed` with the fixed reason "embedding model unreachable" (`JobFailed`), so it never ends `succeeded` with everything failed.
 - **ADR**: none.
 
 ### Dimension check before anything changes
 
-- **Choice**: when the job is requested, embed one probe string with the configured model, and compare its length with the column's dimension, read from the catalogue (`SELECT atttypmod FROM pg_attribute WHERE attrelid = 'chunks'::regclass AND attname = 'embedding'`; UNVERIFIED that pgvector's typmod is the dimension; confirm by test on the real column. If it fails the test: `vector_dims(embedding)` on one row, and with no rows, the dimension parsed from `format_type` of the column type). A mismatch returns a 409 with the safe message "The configured embedding model makes N-dimension vectors, but the index stores M. Changing the dimension needs a migration." No job row is created.
+- **Choice**: when the job is requested, embed one probe string with the configured model, and compare its length with the column's dimension, read from the catalogue (`SELECT atttypmod FROM pg_attribute WHERE attrelid = 'chunks'::regclass AND attname = 'embedding'`; confirmed by test on the real column, with and without rows, so the `vector_dims()` and `format_type` fallbacks are not needed). If the probe fails (provider down, or no model set) the request returns 503 with `code: embedding_provider_unavailable` and creates no job. A mismatch returns a 409 with `code: embedding_dimension_mismatch` and the safe message "The configured embedding model makes N-dimension vectors, but the index stores M. Changing the dimension needs a migration." No job row is created.
 - **Alternatives**: trust `PLUMBLINE_EMBEDDING_DIM` (it's only read by the migration and may differ from the live column); let the first `UPDATE` fail (partial work, and a confusing error).
 - **Why**: refuse before any write, with a message that says what to do.
 - **ADR**: ADR 0002 already says a dimension change needs a migration.
 
 ### Retrieval reads only the configured model's vectors
 
-- **Choice**: `PgVectorRetriever.retrieve` adds `d.embedding_model = <configured>` to its `WHERE`, always.
+- **Choice**: `PgVectorRetriever.retrieve` adds `(d.embedding_model = <configured> OR d.embedding_model IS NULL)` to its `WHERE`, always. A document with no recorded model (left by an upgrade until the app fills it in at start) is taken to be on the configured model, as that fill does, so it is still searched. `model` is a required keyword-only argument of `PgVectorRetriever` and `make_retriever` (`str | None`; `None` means no model is configured and nothing is filtered), so a call site cannot forget it.
 - **Alternatives**: filter only while a run is active or unfinished, as asked in triage. That gives the same result whenever it matters. When every document is on the configured model, the filter excludes nothing; whenever some aren't, comparing their vectors with a query embedded by another model ranks by noise. So filtering always is simpler (no job-state check in retrieval) and never worse.
 - **Why**: a query vector is only meaningful against vectors from the same model. This is an answer-quality change, measured in the eval plan.
 - **ADR**: none.
 
 ### An abstention caused by the filter is not an unanswered question
 
-- **Choice**: when answering abstains and documents in scope were left out by the model filter, the reply is "N documents use another embedding model and weren't searched" in place of the abstain message, and `record_answer` skips `unanswered_service.ensure_row` for it. The answer row is still saved. The count comes from a small query in the answering service (documents in scope with `embedding_model` not the configured one), so the `Retriever` protocol doesn't change.
+- **Choice**: when answering abstains and documents in scope were left out by the model filter, the reply is "N documents use another embedding model and weren't searched" in place of the abstain message, and `record_answer` skips `unanswered_service.ensure_row` for it. The answer row is still saved. The count comes from a small query in the answering service (documents in scope recorded under another model; a document with no model recorded is searched, so it isn't counted), so the `Retriever` protocol doesn't change.
 - **Why**: those questions may well be answerable once the run finishes; logging them would fill the Unanswered page with false entries.
 - **ADR**: none.
 
 ### Status says what retrieval leaves out
 
-- **Choice**: `GET /models/embeddings/status` adds `pending_documents` (the count not on the configured model) and the active `re_embed` job's id, if there is one. The mismatch notice uses it: "2 documents are still being re-embedded" during a run, and "2 documents use another embedding model and aren't searched" when no run is active.
+- **Choice**: `GET /models/embeddings/status` adds `pending_documents` (the count not on the configured model; documents with no model recorded count, since re-embedding sets theirs) and the active `re_embed` job's id, if there is one. The mismatch notice uses it: "2 documents are still being re-embedded" during a run, and "2 documents use another embedding model and aren't searched" when no run is active.
 - **ADR**: none.
 
 ### Job kind and the one-active rule
@@ -47,15 +48,24 @@ Since #187, `documents.embedding_model` records the model that made each documen
 - **Choice**: migration `0012` drops `jobs_kind_check` and adds it back with `'re_embed'`. The unique partial index is on the `kind` column with no list of values, so it covers `re_embed` with no change. A test submits two re-embed jobs and gets the running one's id back, as Re-check all does. `datamodel/.../jobs.yaml` describes the new kind in the same task.
 - **ADR**: none.
 
+### Uploads during a run
+
+- **Choice**: the mismatch check is not relaxed: an upload is refused while any document is on another model, a running re-embed included. Only the message changes when a `re_embed` job is active: "Re-embedding is in progress (3 of 12). Upload again when it finishes." (the job's `done` and `total`; the counts are left out until the job has counted). With no active job the existing message stays. The error keeps `code: embedding_model_mismatch`.
+- **Alternatives**: allow uploads while a run is active (an upload could land on the configured model between rounds, but a mixed library would then stay mismatched, and the check's meaning changes).
+- **Why**: the person is told why and what to do, and the rule stays the one rule.
+- **ADR**: none.
+
 ### Entry point (after #212)
 
-- **Choice**: "Re-embed documents" is the action on the embedding-mismatch toast and a button in the sidebar marker's details panel. Both call `POST /documents/re-embed`, which returns the job id, or 409 for a dimension mismatch. While it runs, the details panel and the marker show "Re-embedding 3 of 12". When it ends, a result toast reports "Re-embedded 12 documents", or the number that failed with "Try again". Polling and resuming follow Re-check all.
+- **Choice**: "Re-embed documents" is the action on the embedding-mismatch toast and a button in the sidebar marker's details panel. Both call `POST /documents/re-embed`, which returns the job id, 409 `embedding_dimension_mismatch`, or 503 `embedding_provider_unavailable`. While it runs, the details panel and the marker show "Re-embedding 3 of 12". When it ends, a result toast reports "Re-embedded 12 documents", or the number that failed with "Try again". Polling and resuming follow Re-check all.
 - **ADR**: none.
 
 ## Interfaces
 
 ```python
-# POST /documents/re-embed -> 202 {"job_id": "job_..."} | 409 {"detail": "..."}  (dimension mismatch)
+# POST /documents/re-embed -> 202 {"job_id": "job_..."}  (200 with the running job's id)
+#                           | 409 {"detail": "...", "code": "embedding_dimension_mismatch"}
+#                           | 503 {"detail": "...", "code": "embedding_provider_unavailable"}
 # GET  /models/embeddings/status adds:
 class EmbeddingModelStatusResponse(BaseModel):
     ...                           # existing fields unchanged
@@ -64,6 +74,7 @@ class EmbeddingModelStatusResponse(BaseModel):
 
 # job result
 {"re_embedded": int, "failed": [str]}   # failed: document public ids
+# or state "failed" with error "embedding model unreachable" (3 provider errors in a row)
 ```
 
 ## Data

@@ -110,7 +110,13 @@ While a re-embed runs, chat searches only documents already on the new
 model, so answers can miss sources until it finishes. A question that gets
 no answer because documents were left out says how many ("2 documents use
 another embedding model and weren't searched") and is not added to
-Unanswered. Uploads stay refused until the run ends.
+Unanswered. Uploads stay refused until the run ends; the message says
+"Re-embedding is in progress (3 of 12). Upload again when it finishes."
+
+If Plumbline can't reach the embedding model when you start the run, it
+answers 503 and starts nothing. If the model becomes unreachable during the
+run (three documents in a row fail), the job ends as failed with "embedding
+model unreachable"; start the model service and send the request again.
 
 The model ids are compared as exact text. If the toast names
 `ollama:nomic-embed-text` and `ollama:nomic-embed-text:latest`, they are

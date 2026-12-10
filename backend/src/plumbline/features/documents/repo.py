@@ -36,9 +36,14 @@ def count_not_on_model(
     conn: psycopg.Connection,
     model: str,
     collection_ids: tuple[int, ...] | None = None,
+    *,
+    unknown_counts: bool = True,
 ) -> int:
-    """Documents not recorded under `model` (unknown included): the ones retrieval
-    leaves out. With `collection_ids`, only those in one of the collections."""
+    """Documents not recorded under `model`. `unknown_counts` says whether documents
+    with no model recorded count (the status: they are still to be re-embedded) or not
+    (retrieval searches them, so they are not left out). With `collection_ids`, only
+    those in one of the collections."""
+    differs = "IS DISTINCT FROM" if unknown_counts else "<>"
     where, args = "", (model,)
     if collection_ids is not None:
         where = (
@@ -47,8 +52,7 @@ def count_not_on_model(
         )
         args += (list(collection_ids),)
     return conn.execute(
-        "SELECT count(*) FROM documents WHERE embedding_model IS DISTINCT FROM %s"
-        + where,
+        f"SELECT count(*) FROM documents WHERE embedding_model {differs} %s" + where,
         args,
     ).fetchone()[0]
 

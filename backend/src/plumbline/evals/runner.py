@@ -113,7 +113,7 @@ def _eval_connector(
             if progress:
                 progress.advance(step)
         graph = build_graph(
-            PgVectorRetriever(conn, embeddings, settings.embeddings),
+            PgVectorRetriever(conn, embeddings, model=settings.embeddings),
             llm,
             threshold,
             top_k,

@@ -241,7 +241,7 @@ def test_deleted_document_is_never_retrieved_or_cited(client, database_url):
     assert [n for n, _ in after] == ["abstain", "done"]
     assert llm.calls == 1  # best remaining score is below the threshold
     with psycopg.connect(database_url) as conn:
-        hits = PgVectorRetriever(conn, KeywordEmbeddings()).retrieve(
+        hits = PgVectorRetriever(conn, KeywordEmbeddings(), model=None).retrieve(
             "zebra", Scope(), 5
         )
     assert zebra["document_id"] not in {h.document_id for h in hits}

@@ -8,7 +8,9 @@ from plumbline.core.errors import (
     INTERNALS,
     PARSE_FALLBACK,
     Conflict,
+    EmbeddingDimensionMismatch,
     EmbeddingModelMismatch,
+    EmbeddingProviderUnavailable,
     InvalidInput,
     PlumblineError,
     Unavailable,
@@ -91,6 +93,20 @@ def test_embedding_model_mismatch_409_carries_its_code():
 
     assert r.status_code == 409
     assert r.json() == {"detail": "indexed with a", "code": "embedding_model_mismatch"}
+
+
+@pytest.mark.parametrize(
+    ("error", "status", "code"),
+    [
+        (EmbeddingDimensionMismatch, 409, "embedding_dimension_mismatch"),
+        (EmbeddingProviderUnavailable, 503, "embedding_provider_unavailable"),
+    ],
+)
+def test_embedding_errors_carry_their_codes(error, status, code):
+    r = _raising_app(error("x")).get("/boom")
+
+    assert r.status_code == status
+    assert r.json() == {"detail": "x", "code": code}
 
 
 @pytest.mark.parametrize("error", ERROR_STATUS)

@@ -2,7 +2,7 @@
 
 ### Requirement: Retrieval reads only the configured model's vectors
 
-Retrieval SHALL rank only chunks of documents whose recorded embedding model is the configured one. The embeddings status SHALL report how many documents are left out and the active re-embed job, and the mismatch notice SHALL say so ("2 documents are still being re-embedded" during a run).
+Retrieval SHALL rank only chunks of documents whose recorded embedding model is the configured one, or is not recorded yet (taken to be the configured one until the app fills it in). The embeddings status SHALL report how many documents are left out and the active re-embed job, and the mismatch notice SHALL say so ("2 documents are still being re-embedded" during a run).
 
 #### Scenario: Mixed corpus
 
@@ -10,9 +10,15 @@ Retrieval SHALL rank only chunks of documents whose recorded embedding model is 
 - **WHEN** a question is asked
 - **THEN** only B documents' chunks are ranked, and the status reports the number of A documents
 
+#### Scenario: Upgrade with documents that have no model recorded
+
+- **GIVEN** documents with no recorded embedding model
+- **WHEN** a question is asked
+- **THEN** their chunks are still searched, and the status still counts them as not on the configured model
+
 ### Requirement: Filtered abstentions are not unanswered
 
-When answering abstains and documents in scope were left out by the model filter, the reply SHALL say "N documents use another embedding model and weren't searched", and the question SHALL NOT be logged as unanswered.
+When answering abstains and documents in scope were left out by the model filter (documents with no recorded model are searched, so they aren't left out), the reply SHALL say "N documents use another embedding model and weren't searched", and the question SHALL NOT be logged as unanswered.
 
 #### Scenario: Abstains because documents were left out
 

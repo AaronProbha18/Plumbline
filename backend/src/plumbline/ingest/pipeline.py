@@ -68,7 +68,7 @@ def ingest(
     """`embedding_model` is the configured id, recorded on the document. None means none
     is configured: nothing is checked and the document records NULL (unknown). Raises
     EmbeddingModelMismatch before parsing or embedding when documents were indexed with
-    another model."""
+    another model; while a re-embed job is active the message says so, with its progress."""
     content_hash = hashlib.sha256(data).hexdigest()
     if existing := _existing(conn, content_hash):
         return existing
@@ -84,6 +84,15 @@ def ingest(
     if embedding_model and is_mismatch(
         indexed := indexed_models(conn), embedding_model
     ):
+        if job := conn.execute(
+            "SELECT done, total FROM jobs"
+            " WHERE kind = 're_embed' AND state IN ('queued', 'running')"
+        ).fetchone():
+            raise EmbeddingModelMismatch(
+                "Re-embedding is in progress"
+                + (f" ({job[0]} of {job[1]})" if job[1] else "")
+                + ". Upload again when it finishes."
+            )
         raise EmbeddingModelMismatch(
             f"Documents are indexed with {', '.join(indexed)}, but PLUMBLINE_EMBEDDINGS is"
             f" {embedding_model}. Switch PLUMBLINE_EMBEDDINGS back to the indexed model,"
