@@ -1,6 +1,6 @@
 import { Menu } from '@base-ui/react/menu'
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { WithTooltip } from '@/components/ui/tooltip'
 import type { Collection } from './api'
 import { Icon } from './Icon'
 
@@ -20,12 +20,11 @@ const item =
 export function RowMenu({ title, collections, memberOf, onToggle, onNew }: Props) {
   return (
     <Menu.Root>
-      <Tooltip>
-        <TooltipTrigger render={<Menu.Trigger render={<Button variant="ghost" size="icon-lg" aria-label={`Collections for ${title}`} />} />}>
+      <WithTooltip label={`Collections for ${title}`}>
+        <Menu.Trigger render={<Button variant="ghost" size="icon-lg" aria-label={`Collections for ${title}`} />}>
           <Icon name="more" />
-        </TooltipTrigger>
-        <TooltipContent>{`Collections for ${title}`}</TooltipContent>
-      </Tooltip>
+        </Menu.Trigger>
+      </WithTooltip>
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={4}>
           <Menu.Popup className="min-w-48 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg">

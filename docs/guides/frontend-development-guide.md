@@ -327,9 +327,21 @@ for an empty list, so abstentions show no sources without a special case:
   `views` array and fails when an icon-only `<button>` there has no tooltip
   matching its name (its `aria-label`, or the sr-only text of `TooltipIconButton`),
   or when any rendered element has a `title` attribute. It cannot see a button no
-  listed view renders: add a view when you add an icon-only button. The 11 views are the sidebar (expanded and collapsed), the menu button, a chat row (idle and being renamed), a document row, the collections menu, the embedding toast, the chat header, a new chat and a saved chat with an answer. The call sites
-  are in `tooltips.dom.test.tsx` and the timing, hand-off and touch rules in
-  `components/ui/tooltip.dom.test.tsx`.
+  listed view renders: add a view when you add an icon-only button. The 11 views:
+  - the sidebar, expanded
+  - the sidebar, collapsed
+  - the menu button
+  - a chat row
+  - a chat row being renamed
+  - a document row
+  - the collections menu
+  - the embedding toast
+  - the chat header
+  - a new chat
+  - a saved chat with an answer
+
+  The call sites are in `tooltips.dom.test.tsx` and the timing, hand-off and
+  touch rules in `components/ui/tooltip.dom.test.tsx`.
 - **Async results are announced:** the upload outcome on the Documents
   page lives in a `role="status"` / `aria-live="polite"` region.
 - **Focus is always visible:** controls use `focus-visible:` outline or

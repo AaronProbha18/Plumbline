@@ -5,7 +5,7 @@
 // A new view with an icon-only button goes in `views`. A control a view cannot show (for example one that needs a running answer) is not covered.
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { TooltipProvider } from '@/components/ui/tooltip'
+import { TooltipProvider, WithTooltip } from '@/components/ui/tooltip'
 import { ChatHeader } from './chat/ChatHeader'
 import { EmbeddingMismatchToast } from './chat/EmbeddingMismatchToast'
 import { ScopedChat } from './chat/ScopedChat'
@@ -87,6 +87,7 @@ function problems(): string[] {
     // A disabled button gets no focus: its tooltip is the reason, on the wrapper (DisabledReason) around it.
     const target = button.disabled ? button.closest<HTMLElement>('[role="group"][aria-label]') : button
     if (!target) {
+      // The scroll-to-bottom button is disabled and invisible at the bottom of the thread, so there is nothing to hover and no reason to give.
       if (!button.className.includes('disabled:invisible')) found.push(`${where} is disabled and has no reason tooltip`)
       continue
     }
@@ -119,5 +120,19 @@ describe('guards', () => {
 
     expect(problems().map((p) => p.replace(/ \(.*?\)/, ''))).toEqual(['<button> "Bare" shows null on focus, not "Bare"'])
     expect(document.querySelectorAll('[title]')).toHaveLength(1)
+  })
+
+  it('finds an icon-only button whose tooltip says something other than its name', () => {
+    render(
+      <TooltipProvider>
+        <WithTooltip label="Other">
+          <button type="button" aria-label="Mine">
+            <svg aria-hidden="true" />
+          </button>
+        </WithTooltip>
+      </TooltipProvider>,
+    )
+
+    expect(problems().map((p) => p.replace(/ \(.*?\)/, ''))).toEqual(['<button> "Mine" shows "Other" on focus, not "Mine"'])
   })
 })
