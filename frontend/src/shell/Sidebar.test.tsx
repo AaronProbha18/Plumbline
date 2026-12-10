@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { ChatsProps } from '../conversations/ChatList'
@@ -204,5 +204,29 @@ describe('Sidebar embedding model marker', () => {
 
   it('is absent without a mismatch', () => {
     expect(render('chat', false, undefined, 'ollama:m')).not.toContain('Embedding model mismatch')
+  })
+})
+
+describe('Sidebar type sizes', () => {
+  const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf-8')
+  const css = read('../index.css')
+  // The type scale's smallest step (--text-caption), in px.
+  const min = Number(/--text-caption:\s*([\d.]+)rem/.exec(css)?.[1]) * 16
+
+  it('uses no arbitrary text size below the scale minimum in Sidebar.tsx and ChatList.tsx', () => {
+    expect(min).toBe(12)
+    for (const file of ['./Sidebar.tsx', '../conversations/ChatList.tsx']) {
+      for (const m of read(file).matchAll(/text-\[([\d.]+)(px|rem)\]/g)) {
+        expect(Number(m[1]) * (m[2] === 'rem' ? 16 : 1), `${file}: ${m[0]}`).toBeGreaterThanOrEqual(min)
+      }
+    }
+  })
+
+  it('sets the group labels and the Chats heading in the scale step, not text-xs', () => {
+    const html = render('chat', false, chats)
+
+    for (const label of ['Knowledge', 'Chats']) {
+      expect(html).toMatch(new RegExp(`<(?:p|h2)[^>]*class="[^"]*\\btext-caption\\b[^"]*"[^>]*>${label}<`))
+    }
   })
 })

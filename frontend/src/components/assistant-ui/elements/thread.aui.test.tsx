@@ -44,10 +44,10 @@ const conversation = (status: 'complete' | 'running', custom: object = {}, answe
     },
   ] as unknown as ThreadMessage[]
 
-function Readonly({ status, custom, answer }: { status: 'complete' | 'running'; custom?: object; answer?: string }) {
+function Readonly({ status, custom, answer, messages }: { status: 'complete' | 'running'; custom?: object; answer?: string; messages?: ThreadMessage[] }) {
   return (
     <AssistantRuntimeProvider runtime={useLocalRuntime(createChatAdapter())}>
-      <ReadonlyThreadProvider messages={conversation(status, custom, answer)}>
+      <ReadonlyThreadProvider messages={messages ?? conversation(status, custom, answer)}>
         <Thread />
       </ReadonlyThreadProvider>
     </AssistantRuntimeProvider>
@@ -109,6 +109,17 @@ describe('thread controls have accessible names', () => {
       expect(html).toContain('Good answer')
       expect(html).toContain('Bad answer')
     }
+  })
+
+  it('shows Copy, Regenerate and feedback on every completed answer, not only the last', () => {
+    const [question, answer] = conversation('complete', { citations: [], abstained: false, answerId: 'ans_1' })
+    const earlier = { ...answer, id: 'a0', content: [{ type: 'text', text: 'Earlier answer.' }] }
+    const messages = [question, earlier, { ...question, id: 'u2' }, { ...answer, id: 'a2' }] as ThreadMessage[]
+    const html = renderToStaticMarkup(<Readonly status="complete" messages={messages} />)
+    const count = (name: string) => html.match(new RegExp(button(name).source, 'g'))?.length ?? 0
+
+    expect(html).toContain('Earlier answer.')
+    for (const name of ['Copy', 'Regenerate', 'Good answer', 'Bad answer']) expect(count(name)).toBe(2)
   })
 
   it('links a recorded refusal to Unanswered, and an answer does not', () => {

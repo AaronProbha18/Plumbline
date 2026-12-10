@@ -113,6 +113,16 @@ describe('ChatRowView modes', () => {
     expect(html).not.toContain('href=')
   })
 
+  it('delete: gives the confirmation its own padded block, the question above the buttons', () => {
+    const html = row('delete')
+    const group = html.match(/<div role="group"[^>]*>/)?.[0] ?? ''
+
+    expect(group).toContain('aria-label="Delete Refund window"')
+    expect(group).toMatch(/\bflex-col\b/)
+    expect(group).toMatch(/\bp-2\.5\b/)
+    expect(html.indexOf('Delete this chat?')).toBeLessThan(html.indexOf('>Delete<'))
+  })
+
   it('Delete in the confirmation calls onConfirmDelete; Cancel calls onCancel', () => {
     const onConfirmDelete = vi.fn()
     const onCancel = vi.fn()

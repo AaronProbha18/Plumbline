@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '@/App'
@@ -201,4 +201,81 @@ test('an unsupported upload falls back to PDF and Word (.docx) while the connect
   await user.upload(screen.getByLabelText('Upload a PDF or Word document'), new File(['x'], 'notes.txt', { type: 'text/plain' }))
 
   expect(await screen.findByText("notes.txt wasn't added. Plumbline reads PDF and Word (.docx) files.")).toBeTruthy()
+})
+
+test('there is one upload entry: the Upload button opens the only file input, and no second picker is shown', async () => {
+  stubApi([doc('doc_1', 'Sample Policy')])
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText('Sample Policy')
+  const input = screen.getByLabelText('Upload a PDF or Word document') as HTMLInputElement
+  const open = vi.spyOn(input, 'click')
+
+  // Keyboard only: Tab reaches the header button, Enter opens the picker. The input is not a tab stop of its own.
+  const button = screen.getByRole('button', { name: 'Upload' })
+  await user.tab()
+  while (document.activeElement !== button && document.activeElement !== document.body) await user.tab()
+  expect(document.activeElement).toBe(button)
+  await user.keyboard('{Enter}')
+
+  expect(open).toHaveBeenCalledTimes(1)
+  expect(document.querySelectorAll('input[type="file"]')).toHaveLength(1)
+  expect(screen.queryByText('Browse files')).toBeNull()
+  expect(input.tabIndex).toBe(-1)
+})
+
+test('dropping a file on the strip uploads it like the picker does', async () => {
+  stubApi([doc('doc_1', 'Sample Policy')])
+  render(<App />)
+  await screen.findByText('Sample Policy')
+  const strip = screen.getByText(/Drop a PDF or Word document here/)
+
+  fireEvent.drop(strip, { dataTransfer: { files: [new File(['%PDF-1.4 synthetic'], 'guide.pdf', { type: 'application/pdf' })] } })
+
+  expect(await screen.findByText('Uploaded Guide')).toBeTruthy()
+  expect(screen.getByText('Sample Policy')).toBeTruthy()
+})
+
+test('dropping a rejected type shows exactly the error the picker shows, with and without the connector list', async () => {
+  const exts = [{ name: 'pdf', extensions: ['.pdf'] }, { name: 'docx', extensions: ['.docx'] }]
+  const bad = () => new File(['x'], 'notes.txt', { type: 'text/plain' })
+  const shown = async (how: 'pick' | 'drop') => {
+    stubApi([doc('doc_1', 'Sample Policy')], [], exts)
+    const user = userEvent.setup({ applyAccept: false })
+    render(<App />)
+    await screen.findByText('Sample Policy')
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/connectors'))
+    await new Promise((r) => setTimeout(r, 0)) // let the list land in state
+    if (how === 'pick') await user.upload(screen.getByLabelText('Upload a PDF or Word document'), bad())
+    else fireEvent.drop(screen.getByText(/Drop a PDF or Word document here/), { dataTransfer: { files: [bad()] } })
+    const message = (await screen.findByText(/notes\.txt wasn't added/)).textContent
+    cleanup()
+    vi.unstubAllGlobals()
+    return message
+  }
+
+  const picked = await shown('pick')
+
+  expect(picked).toBe("notes.txt wasn't added. Plumbline reads .docx and .pdf files.")
+  expect(await shown('drop')).toBe(picked)
+})
+
+// "Duplicate upload feedback" (chat-ui spec): an already-indexed file says so, whichever way it arrives.
+test('an already-indexed file says it is already indexed, from the drop strip and from the Upload button', async () => {
+  stubApi([doc('doc_1', 'Sample Policy')])
+  const inner = fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) =>
+    init?.method === 'POST' && new URL(url, 'http://x').pathname === '/documents' ? json({ title: 'Sample Policy', chunks: 3 }, 200) : inner(url, init),
+  )
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText('Sample Policy', { selector: 'span' })
+  const file = () => new File(['%PDF-1.4 synthetic'], 'policy.pdf', { type: 'application/pdf' })
+
+  fireEvent.drop(screen.getByText(/Drop a PDF or Word document here/), { dataTransfer: { files: [file()] } })
+  expect(await screen.findByText('"Sample Policy" is already indexed.')).toBeTruthy()
+
+  // Clear the message by uploading through the button's input, then check it appears again.
+  await user.upload(screen.getByLabelText('Upload a PDF or Word document'), new File(['x'], 'other.pdf', { type: 'application/pdf' }))
+  expect(await screen.findByText('"Sample Policy" is already indexed.')).toBeTruthy()
 })

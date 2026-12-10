@@ -38,7 +38,6 @@ export function ConnectorsView({ connectors, connectorsMessage, quality, quality
       <PageBody>
         <div className="max-w-6xl space-y-6">
           <p className="flex flex-wrap items-center gap-2.5 text-sm">
-            <span aria-hidden="true" className="h-3.5 w-0.5 bg-foreground" />
             The bar is 0.80 on correctness, faithfulness and abstention. A connector below it still works, but its answers
             are less reliable.
             <a href={MEASURED_URL} target="_blank" rel="noreferrer" className={link}>
