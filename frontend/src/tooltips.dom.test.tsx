@@ -281,3 +281,30 @@ describe('disabled controls say why', () => {
     })
   })
 })
+
+describe('model status', () => {
+  const card = (reason: string | null) => (
+    <Sidebar page="chat" documentCount={1} unansweredCount={0} collapsed={false} onNewChat={noop} chatModel="fake:chat" modelStatus={{ status: 'unavailable', reason }} />
+  )
+
+  it('shows its reason in a tooltip on hover and on focus, and no native title', () => {
+    ui(card('Model server not reachable'))
+    const status = screen.getByRole('status', { name: 'Unavailable: Model server not reachable' })
+
+    expect(hoverFor500(status)).toBe('Model server not reachable')
+    act(() => fireEvent.mouseLeave(status))
+    cleanup()
+    ui(card('Model server not reachable'))
+    focus(screen.getByRole('status', { name: 'Unavailable: Model server not reachable' }))
+    expect(popup()).toBe('Model server not reachable')
+    expect(document.querySelector('[title]')).toBeNull()
+  })
+
+  it('has no tooltip and no tab stop without a reason', () => {
+    ui(card(null))
+    const status = screen.getByRole('status', { name: 'Unavailable' })
+
+    expect(status.hasAttribute('tabindex')).toBe(false)
+    expect(hoverFor500(status)).toBeNull()
+  })
+})

@@ -162,7 +162,9 @@ describe('Sidebar chat model footer', () => {
     expect(show({ status: 'active', reason: null })).toContain('>Active<')
     const down = show({ status: 'unavailable', reason: 'Model server not reachable' })
     expect(down).toContain('Unavailable')
-    expect(down).toContain('title="Model server not reachable"')
+    expect(down).not.toContain('title=') // the reason is a tooltip on the status, not a native title
+    expect(down.match(/data-slot="tooltip-trigger"/g)).toHaveLength(2) // the collapse button and the status
+    expect(show({ status: 'active', reason: null }).match(/data-slot="tooltip-trigger"/g)).toHaveLength(1)
     expect(down).toContain('aria-label="Unavailable: Model server not reachable"')
   })
 

@@ -91,6 +91,18 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
       </button>
     </Tip>
   )
+  // The status in words, with its reason (if any) in a tooltip. It takes focus only then, so the keyboard reaches the reason.
+  const status = (
+    <span
+      role="status"
+      aria-label={modelStatus.reason ? `${statusText[modelStatus.status]}: ${modelStatus.reason}` : statusText[modelStatus.status]}
+      tabIndex={modelStatus.reason ? 0 : undefined}
+      className={`flex items-center gap-1.5 rounded-sm normal-case tracking-normal outline-none focus-visible:ring-3 focus-visible:ring-ring ${statusColor[modelStatus.status]}`}
+    >
+      <span aria-hidden="true" className="size-2 rounded-full bg-current" />
+      {statusText[modelStatus.status]}
+    </span>
+  )
   return (
     <nav
       aria-label="Main"
@@ -149,15 +161,7 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
           <p className="flex flex-col gap-1.5 rounded-[10px] border border-border bg-card px-3 py-2.5 text-sm font-semibold">
             <span className="flex items-center justify-between text-caption font-semibold uppercase tracking-wider text-muted-foreground">
               Model
-              <span
-                role="status"
-                aria-label={modelStatus.reason ? `${statusText[modelStatus.status]}: ${modelStatus.reason}` : statusText[modelStatus.status]}
-                title={modelStatus.reason ?? undefined}
-                className={`flex items-center gap-1.5 normal-case tracking-normal ${statusColor[modelStatus.status]}`}
-              >
-                <span aria-hidden="true" className="size-2 rounded-full bg-current" />
-                {statusText[modelStatus.status]}
-              </span>
+              {modelStatus.reason ? <WithTooltip label={modelStatus.reason}>{status}</WithTooltip> : status}
             </span>
             <span className="truncate">{chatModel}</span>
             {embeddingMismatch && marker}
