@@ -14,12 +14,16 @@ Plumbline stores this in its own database, on the machine that runs it:
 - your ratings of answers and the comments you wrote;
 - the notes you wrote when dismissing an unanswered question.
 
-Plumbline has no retention limit yet. Questions, answers, ratings and notes
-stay until you delete the database. Deleting a document removes its
+Plumbline keeps this until you delete it; nothing expires. To remove your
+history, open **Settings** and use **Delete everything** in the Your data
+section: it deletes your chats and answers (with the passages quoted in them),
+your ratings and comments, unanswered questions and re-check history, and
+optionally your documents too. Deleting a single document removes its
 passages, including the ones quoted in saved answers, but keeps the answers
-already given about it. See
-[Your data](your-data.md) for where the database lives and how to back it
-up or delete it.
+already given about it. The list of finished background jobs is also trimmed
+automatically to the 20 most recent per kind. See
+[Your data](your-data.md) for exactly what is deleted and kept, where the
+database lives, and how to back it up or delete it.
 
 ## Where your text goes
 

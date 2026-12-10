@@ -11,13 +11,14 @@ page at a time: the chat, a Documents page, a Connectors page and an Unanswered 
 
 ```mermaid
 flowchart LR
-  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}; GET /quality; GET /models/chat/status; GET /models/embeddings/status; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck; POST /unanswered/recheck-all; GET /starter-questions; GET /jobs/{job_id}| API[FastAPI create_app in api/app.py]
+  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}; GET /quality; GET /models/chat/status; GET /models/embeddings/status; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck; POST /unanswered/recheck-all; GET /starter-questions; GET /jobs/{job_id}; POST /data/delete-everything| API[FastAPI create_app in api/app.py]
   API --> DOCS[features/documents: service -> repo] --> DB
   DOCS --> ING[ingest.pipeline.ingest]
   API --> G[answering.graph.build_graph]
   API --> CONV[features/conversations: service -> repo] --> DB
   API --> UNA[features/unanswered: service -> repo] --> DB
   API --> SQ[features/starter_questions: service -> repo] --> DB
+  API --> DATA[features/data: service -> repo] --> DB
   API --> JOBS[features/jobs: service -> JobRunner] --> RUN[infra/jobs: worker thread] --> DB
   DOCS -->|submit starter_questions| JOBS
   RUN -->|sweep| SQ
@@ -56,6 +57,7 @@ goes:
 | the unanswered list (refused and wrong-marked questions), dismiss and restore | `backend/src/plumbline/features/unanswered/`: `routes.py` calls `service.py` (days, reason and not-found rules, the re-check, `ensure_row`), which calls `repo.py` (SQL), for `GET /unanswered` and `POST /unanswered/{id}/dismiss`, `/restore` and `/recheck`, and `POST /unanswered/recheck-all` (starts the Re-check all job); the Unanswered page and the sidebar count use them; `features/feedback/service.py` creates each question's row when it writes |
 | starter questions (written per document by a job, served per scope) | `backend/src/plumbline/features/starter_questions/`: `service.py` (passage choice, the model's reply parsed and checked, the retrieval check, `sweep`, `list_questions`) calls `repo.py` (SQL); `routes.py` serves `GET /starter-questions`; `create_app()` registers the `starter_questions` job handler; `features/documents/service.py` submits the job after a new document. Tables `starter_questions` and `starter_question_runs` |
 | collections (create, rename, delete, membership) | `backend/src/plumbline/features/collections/`: `routes.py` calls `service.py` (name rules, not-found and duplicate errors), which calls `repo.py` (SQL). `POST /documents` and `GET /documents` call `service.py`, and `api/deps.py` calls its `resolve_scope` |
+| delete everything (history, optionally documents) | `backend/src/plumbline/features/data/`: `routes.py` serves `POST /data/delete-everything`, `service.py` (the phrase check and the one transaction) calls `repo.py` (one bulk `DELETE` per table). The Settings page calls it |
 | answer feedback and its export | `backend/src/plumbline/features/feedback/`: `routes.py` calls `service.py` (`record_answer`, `save_feedback`, `export_candidates`), which calls `repo.py` (SQL); `cli.py` is `plumbline-feedback-export` |
 | public ids (`new_public_id`) and the request error bases (`PlumblineError`, `NotFound`, `Conflict`, `InvalidInput`, `Unsupported`) | `backend/src/plumbline/core/` (`ids.py`, `errors.py`); the bottom layer ([ADR 0005](../adr/0005-backend-feature-packages.md)) |
 | an eval set | `evals/connectors/<name>/{corpus/,golden.yaml}` |
@@ -314,6 +316,10 @@ A conversation is a title plus the `answers` rows that point at it, in
    `succeeded` or `failed`; an unknown id is **404** `Job not found`. A failed
    job's `error` is always the fixed text `job failed` (the exception is
    logged) or `interrupted by restart`, never exception text or a path.
+   **Pruning:** wherever a job becomes `succeeded` or `failed` (`_finish`, the
+   stale-runner path in `submit`, `recover_interrupted`), `infra/jobs.prune_finished`
+   runs in the same transaction and keeps the 20 most recent finished rows of that
+   kind (`KEEP_FINISHED`, by `finished_at`). Queued and running rows are never deleted.
 4. The page polls the job every second while it runs (a failed poll is retried after 1 s, 2 s, then 4 s; a 404 or a fourth failure in a row stops it), keeping the id in
    `sessionStorage` for the tab, so leaving the page stops polling, not the job,
    and coming back in the same tab resumes its progress. A second tab, or a
@@ -403,6 +409,34 @@ A conversation is a title plus the `answers` rows that point at it, in
    later upload can push a source chunk out of the top 5; stored questions are not
    re-checked.
 
+### Delete everything: `POST /data/delete-everything`
+
+1. The body is JSON `{"confirm": "delete everything", "include_documents": false}`.
+   `confirm` must equal the phrase exactly (no trimming, case-sensitive); any other
+   value, a missing body or field, or a body not sent as `Content-Type: application/json`
+   is **422** and nothing is deleted. FastAPI (checked on the installed 0.163.1) reads a
+   `text/plain` body as a string and returns 422, so a plain HTML form or a "simple"
+   cross-site `fetch` cannot trigger the action; `tests/test_data_api.py` pins this.
+   The app adds no CORS headers, so a preflight gets no `Access-Control-Allow-Origin`
+   (tested against the server; not checked in a browser).
+2. `service.delete_everything` runs, in one transaction (`conn.transaction()`), the deletes in this order:
+   `feedback`, `answers`, `conversations`, `unanswered_questions`, finished
+   `jobs` (`succeeded` or `failed`), then, only with `include_documents`, `documents`, which
+   cascades to `chunks`, `document_collections`, `starter_questions` and
+   `starter_question_runs`. `collections` and queued or running jobs are never touched.
+   It returns `{conversations, answers, feedback, unanswered_questions, jobs, documents}`, counts only.
+3. A running job survives: a `recheck_all` job counts each question it can no longer find as
+   `failed` and goes on; a `starter_questions` sweep skips a deleted document
+   (`process_document` stores nothing when `lock_document` finds it gone). A new job of that kind
+   cannot start while it is active.
+4. The files on disk are not touched: Plumbline stores no uploaded files, and
+   `evals/feedback/candidates.yaml` is written only by the developer CLI.
+5. The UI is the Settings page (`/app/settings`, sidebar item above the Model card), "Your data" section.
+   "Delete everything" opens an alert dialog where the person types the phrase; on success the app opens an
+   empty new chat (so the scope resets to All documents), refreshes the Chats list, the Unanswered count and,
+   if documents were deleted, the documents, and shows a `role="status"` message (inline until the shared toast
+   of #212 exists).
+
 ### Review feedback: `plumbline-feedback-export`
 
 `features.feedback.service.export_candidates` turns every feedback row into a
@@ -456,7 +490,7 @@ The chat is at `/`, a saved conversation at `/app/chats/{id}`, Documents at
 under `/app/` so they cannot collide with an API path. In production,
 `api/app.py` serves `index.html` for `GET /app/{path}` when
 `PLUMBLINE_UI_DIR` is set, so a reload or a shared page link works; any
-other unknown path still gets the API's own 404. The Documents page uses the `/documents` and `/collections` routes, the Unanswered page uses `GET /unanswered`, and the
+other unknown path still gets the API's own 404. The Documents page uses the `/documents` and `/collections` routes, the Unanswered page uses `GET /unanswered`, the Settings page uses `POST /data/delete-everything`, and the
 Connectors page joins `/connectors`, `/quality` and `/documents` in the
 browser, by connector name. The
 chat stays in memory while the person moves between pages
@@ -533,7 +567,7 @@ fails CI.
 | `answers` | one row per answer or abstention `/chat` returned | `public_id` is `ans_<ULID>`. Holds the question, answer text, `abstained`, model ids and abstain threshold, and `citations` as JSONB (`id`, `document_id`, `title`, `filename`, `locator`, `text`) **copied** so a later document delete doesn't lose it; deleting a document removes `text` from its citations in the same transaction and keeps the rest. Answers saved before `id` and `text` were kept have neither. `scope` is JSONB `[{id, name}]` copied at answer time, null for All documents. `conversation_id` points at `conversations` with `ON DELETE SET NULL` (null for answers recorded before conversations existed, or after their chat was deleted). |
 | `conversations` | one row per saved chat | `scope` is the chat's current scope, same shape as `answers.scope`. `public_id` is `conv_<ULID>`. `title` is 1 to 200 characters (`CHECK`); `updated_at` is set when an answer is added or the chat is renamed. Created with the first answer, so there are no empty ones. |
 | `unanswered_questions` | one row per distinct refused or thumbs-down question | `public_id` is `uq_<ULID>`. `key` is unique: the question lower-cased with spaces collapsed, the same expression the list groups by. `dismissed_at`, `dismissal_reason` (`fixed`, `not_a_problem`, `other`) and `dismissal_note` (max 500) hold a dismissal; `CHECK`s enforce the allowed values and length. `resolved_at`, `resolved_document_id` (`ON DELETE SET NULL` from `documents`), `resolved_document_title` and `last_rechecked_at` hold the result of a re-check. |
-| `jobs` | one row per background job | `public_id` is `job_<ULID>`. `kind` is `recheck_all` or `starter_questions`, `state` is `queued`, `running`, `succeeded` or `failed` (`CHECK`s). `done` and `total` hold progress, `payload` the input (JSONB), `result` the output once it succeeded, `error` fixed text, `runner_id` (nullable text, a uuid4 per process start) the API process that queued it. A partial unique index on `kind` where `state` is `queued` or `running` allows one active job per kind. |
+| `jobs` | one row per background job | `public_id` is `job_<ULID>`; when a job ends only the 20 newest finished rows of its kind are kept (`prune_finished`, same transaction). `kind` is `recheck_all` or `starter_questions`, `state` is `queued`, `running`, `succeeded` or `failed` (`CHECK`s). `done` and `total` hold progress, `payload` the input (JSONB), `result` the output once it succeeded, `error` fixed text, `runner_id` (nullable text, a uuid4 per process start) the API process that queued it. A partial unique index on `kind` where `state` is `queued` or `running` allows one active job per kind. |
 | `starter_questions` | one starter question for a document | `question` is 1 to 300 characters (`CHECK`); `document_id` and `chunk_id` (the passage it was written from, never sent to clients) are `ON DELETE CASCADE`, so deleting a document deletes its questions. |
 | `starter_question_runs` | one row per document the job processed or failed on | `document_id` is unique and `ON DELETE CASCADE`; `processed_at` (NULL until processed), `generated` (questions that survived parsing), `kept` (those that passed the retrieval check) and `failed_attempts` (0 to 3). A document is processed when `processed_at` is set: a success (`kept = 0` is a valid result) or the third failed attempt (then `generated` and `kept` are 0). A document with no row, or a row with `processed_at` NULL, is unprocessed. |
 | `collections` | one row per named group of documents | `public_id` is `col_<ULID>`. `name` is trimmed, 1 to 100 characters (`CHECK`), unique on `lower(name)` (unique index). |
@@ -542,12 +576,12 @@ fails CI.
 
 The Unanswered list is still derived from `answers` and `feedback` on every call; `unanswered_questions` only adds each question's public id, its dismissal and its re-check result.
 
-**Stored locally:** every question asked and every answer is kept, with no
-retention limit, so nobody should type real personal data into the chat.
+**Stored locally:** every question asked and every answer is kept until the
+person deletes it (no expiry), so nobody should type real personal data into the chat.
 A conversation's title is its first question (or a name the person typed),
 so it carries the same text. Retention is decided (OQ-ANSWERS-001, closed): the data is kept
-until the user deletes it, and a delete-everything action is planned in
-[#191](https://github.com/AaronProbha18/Plumbline/issues/191). `unanswered_questions.key` (the normalised question) and
+until the user deletes it, with the delete-everything action
+([#191](https://github.com/AaronProbha18/Plumbline/issues/191), below). `unanswered_questions.key` (the normalised question) and
 `dismissal_note` (free text) are stored text too and follow the same decision, as do collection names.
 The exported candidates file holds the same text.
 

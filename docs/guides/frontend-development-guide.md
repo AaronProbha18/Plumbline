@@ -29,7 +29,7 @@ src/
   shell/  route.ts     useRoute(), navigate(): pages over the History API
           collapsed.ts sidebar collapse, kept in localStorage
           chatTarget.ts   what the chat pane shows: syncTarget, newChat, adopt
-          Sidebar.tsx  navigation: New chat, the Chats section, Documents, Unanswered (count), Connectors and quality, the Model card, docs link
+          Sidebar.tsx  navigation: New chat, the Chats section, Documents, Unanswered (count), Connectors and quality, Settings, the Model card, docs link
           health.ts    the chat model id from `/health` and `useModelStatus` (`GET /models/chat/status`: on load, every 60 s, `recheck` with `refresh=true`) and `useEmbeddingStatus` (`GET /models/embeddings/status`: on load and when the document count changes; null on failure, so no banner)
           SidebarDrawer.tsx  menu button + the sidebar as a drawer below md
           AppShell.tsx layout and page switch
@@ -75,6 +75,9 @@ src/
           useRecheckAllJob.ts   Re-check all as a server job: starts it, polls every second (a failed poll is retried after 1 s, 2 s, then 4 s; a 404 or the fourth failure in a row stops with "Re-check all stopped. Try again."), keeps the job id in sessionStorage, stops polling on unmount, resumes a stored id on mount
           useUnanswered.ts   the refused and wrong-marked groups for a range: fetched on mount, on a range change and after refresh
           UnansweredPage.tsx title, Date range select, rows (question, Asked N times, last date, reason text, Add a document link, dismissal date and asks since on dismissed rows), Open/Dismissed tabs with counts, empty state
+  settings/ api.ts     POST /data/delete-everything (`deleteEverything`, `CONFIRM_PHRASE`)
+          SettingsPage.tsx   the "Your data" section: danger card with the deleted and kept lists, "Also delete documents", the candidates-file line
+          DeleteEverything.tsx  the button and its alert dialog: type `delete everything` to enable it; Escape or Cancel sends nothing; a failure shows a generic message
   quality/ api.ts      GET /quality
           useQuality.ts      the latest eval result, fetched once in App and passed to the Connectors page
   components/
@@ -99,7 +102,7 @@ filesystems ignore case, and TypeScript then can't tell which file
 **1.4 Pages are URLs under `/app/`.** The chat is at `/`, a saved chat at
 `/app/chats/{id}` (`chatIdFor` reads the id; `replace(path)` changes the URL
 without a history entry), Documents at `/app/documents`, Connectors at
-`/app/connectors` and Unanswered at `/app/unanswered`. A client page never reuses an API path (`/documents`,
+`/app/connectors`, Unanswered at `/app/unanswered` and Settings at `/app/settings`. A client page never reuses an API path (`/documents`,
 `/connectors`, `/conversations` and `/unanswered` are the API), so the prefix can't collide with a route. Routing is the built-in
 `shell/route.ts`: `useRoute()` reads the path and `navigate(path)` pushes
 history; back and forward work through `popstate`. There is no router
@@ -301,6 +304,7 @@ for an empty list, so abstentions show no sources without a special case:
   `components/assistant-ui/elements/thread.aui.test.tsx`.
 - **The Unanswered page:** the Date range select is named by an `sr-only` label (a visible one is not needed because the options say what they are); each row's reason is text ("Not in your documents", "Marked wrong: wrong source"), never colour alone; each Add a document link is a real `<a href="/app/documents">` named with its question (plain click only is handled); each row has a Dismiss button named `Dismiss: <question>`; on a Marked wrong row it opens a modal dialog (base-ui `Dialog`, with its focus trap and Escape) holding a labelled form: a native `<fieldset>` of radios for the required reason with Fixed preselected, and an optional note. Focus moves to the first radio and Cancel returns it to Dismiss; a refused row dismisses at once, and either way a toast offers Undo for 8 seconds; an Open / Dismissed pair of `aria-pressed` buttons in a `<nav aria-label="Filter questions">` switches the list, and on Dismissed each row has a Restore button named `Restore: <question>` and its reason as text ("Reason: Fixed"); the empty state is text; a load, dismiss or restore failure is a `role="status"` line; Re-check all starts one server job and its progress ("Re-checking 2 of 5"), summary ("Re-checked 5 questions: 3 now answered, 1 failed") and "Re-check all stopped. Try again." (a 404 for the job, or the fourth failed poll in a row) are announced in the polite live region, in `text-foreground`, a pair the contrast test measures; each failed row shows its error state, and leaving the page stops polling, not the job. *Checked by* `unanswered/UnansweredPage.test.tsx`, `unanswered/unanswered.dom.test.tsx`, `unanswered/useRecheckAllJob.dom.test.tsx` and `shell/a11y.test.tsx`.
 - **"Added to Unanswered":** a real `<a href="/app/unanswered">` under a refusal, shown only once the refusal is recorded (it has an `answerId`); plain click only is handled. *Checked by* `chat/AddedToUnanswered.test.tsx` and `components/assistant-ui/elements/thread.aui.test.tsx`.
+- **Settings and Delete everything:** Settings is a real link in the sidebar above the Model card (`aria-current` there). The page has one `h1`, a "Your data" region, the deleted and kept lists as `<ul>`s under headings, and a labelled "Also delete documents" checkbox. Delete everything opens a base-ui alert dialog: focus starts in the labelled text field, the confirm button is disabled until the field equals `delete everything` exactly, Escape and Cancel close it with nothing sent, and a failure is a `role="status"` line with generic text. After a success the app opens an empty new chat and shows a `role="status"` message above the page (with Dismiss) until the shared toast of #212 replaces it. *Checked by* `settings/settings.dom.test.tsx`, `settings/delete-everything.dom.test.tsx`, `shell/Sidebar.test.tsx` and `shell/a11y.test.tsx`.
 - **Async results are announced:** the upload outcome on the Documents
   page lives in a `role="status"` / `aria-live="polite"` region.
 - **Focus is always visible:** controls use `focus-visible:` outline or

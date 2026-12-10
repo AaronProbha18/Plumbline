@@ -13,4 +13,4 @@
 
 ## 3. Docs
 
-- [ ] 3.1 `docs/run/privacy.md`, `docs/run/your-data.md`, the README retention sentence and `docs/architecture/overview.md`: keep-until-deleted, the Settings action and what it deletes, job pruning, and the candidates file. `mkdocs build --strict`, `scripts/check_links.py` and typos pass
+- [x] 3.1 `docs/run/privacy.md`, `docs/run/your-data.md`, the README retention sentence and `docs/architecture/overview.md`: keep-until-deleted, the Settings action and what it deletes, job pruning, and the candidates file. `mkdocs build --strict`, `scripts/check_links.py` and typos pass
