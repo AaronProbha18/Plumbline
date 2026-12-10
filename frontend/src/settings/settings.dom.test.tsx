@@ -16,6 +16,14 @@ test('has one section, "Your data", under the Settings title', () => {
   expect(screen.getByRole('region', { name: 'Your data' })).toBeTruthy()
 })
 
+test('the danger card has the board subtitle under its title, and no other intro', () => {
+  render(<SettingsPage />)
+
+  const title = screen.getByRole('heading', { level: 3, name: 'Delete everything' })
+  expect(title.nextElementSibling?.textContent).toBe("Removes your history from this install. It can't be undone.")
+  expect(screen.queryByText(/keeps your chats/)).toBeNull()
+})
+
 test('lists exactly what is deleted', () => {
   render(<SettingsPage />)
 
@@ -87,6 +95,17 @@ const confirmButton = () => within(screen.getByRole('alertdialog')).getByRole('b
 const field = () => within(screen.getByRole('alertdialog')).getByRole('textbox') as HTMLInputElement
 
 afterEach(() => vi.unstubAllGlobals())
+
+test('the dialog says there is no undo once, in its description only', async () => {
+  stubFetch()
+  const user = userEvent.setup()
+  render(<SettingsPage />)
+
+  const dialog = await openDialog(user)
+
+  expect(dialog.textContent?.match(/no undo|undone|can't be undone/gi)).toEqual(['no undo'])
+  expect(dialog.textContent).toContain('There is no undo.')
+})
 
 test('Delete everything opens an alert dialog with focus in the field, and nothing is sent', async () => {
   const fetchMock = stubFetch()

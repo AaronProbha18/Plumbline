@@ -30,9 +30,11 @@ export function SettingsPage({ onDeleted }: { onDeleted?: (includeDocuments: boo
           <h2 id="your-data" className="text-heading font-semibold">
             Your data
           </h2>
-          <p className="text-sm text-muted-foreground">Plumbline keeps your chats, feedback and re-check history until you delete them.</p>
           <div className="flex flex-col gap-4 rounded-xl border border-destructive/40 p-5">
-            <h3 className="text-lead font-semibold text-destructive">Delete everything</h3>
+            <div>
+              <h3 className="text-lead font-semibold text-destructive">Delete everything</h3>
+              <p className="mt-1 text-sm text-muted-foreground">Removes your history from this install. It can't be undone.</p>
+            </div>
             <div>
               <h4 className={heading}>Deleted</h4>
               <ul className={list}>

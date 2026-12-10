@@ -98,7 +98,8 @@ describe('shell sources', () => {
   })
 
   it.each(files)('%s uses tokens, never colour literals or palette classes', (f) => {
-    expect(source(f)).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|\boklch\(/)
+    const code = source(f).replace(/\/\*[\s\S]*?\*\//g, '') // a comment may name an issue, "#212"
+    expect(code).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|\boklch\(/)
     expect(source(f)).not.toMatch(/\b(text|bg|border|ring)-(red|amber|blue|green|gray|slate|zinc|neutral|stone|orange|yellow)-\d/)
   })
 })
