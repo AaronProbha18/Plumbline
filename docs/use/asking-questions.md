@@ -66,7 +66,8 @@ Unanswered** link. Follow it to see the question in
 The chat searches all your documents unless you narrow it. Above the chat,
 the header says what it searches, for example "Searching all 4 documents".
 To narrow it, open the menu at its right, which shows the current choice
-("All documents" at first):
+("All documents" at first). On a narrow screen the menu shows only its
+icon, and it opens the same choices:
 
 - **All documents** searches everything.
 - **Selected collections** searches only the collections you tick. A
