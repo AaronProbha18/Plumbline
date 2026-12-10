@@ -19,9 +19,11 @@ class ConversationSummaryResponse(BaseModel):
 
 
 class TurnCitation(BaseModel):
+    id: str | None = None  # "c1"...; absent on answers saved before passages were kept
     document_id: str
     title: str
     locator: str
+    text: str | None = None  # absent before passages were kept, or after delete
     indexed: bool
 
 

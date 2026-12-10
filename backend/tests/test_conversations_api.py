@@ -15,10 +15,12 @@ CITED = {
     "abstained": False,
     "citations": [
         {
+            "id": "c1",
             "document_id": "doc_1",
             "title": "Doc 1",
             "filename": "returns.pdf",
             "locator": "p. 1",
+            "text": "Returns are accepted within 14 days.",
         }
     ],
 }
@@ -121,6 +123,27 @@ def test_deleted_source_is_marked_and_the_answer_stays(client, db):
     assert turn["citations"][0]["indexed"] is False
 
 
+def test_restored_citation_carries_its_saved_passage(client, db):
+    _document(db)
+    _, conv = _ask(db)
+
+    (cite,) = client.get(f"/conversations/{conv}").json()["turns"][0]["citations"]
+
+    assert cite["id"] == "c1"
+    assert cite["text"] == "Returns are accepted within 14 days."
+
+
+def test_answer_saved_before_passages_were_kept_returns_neither(client, db):
+    _document(db)
+    _, conv = _ask(db)
+    db.execute("UPDATE answers SET citations = citations #- '{0,text}' #- '{0,id}'")
+
+    (cite,) = client.get(f"/conversations/{conv}").json()["turns"][0]["citations"]
+
+    assert cite["id"] is None and cite["text"] is None
+    assert cite["indexed"] is True
+
+
 def test_rename_updates_the_title(client, db):
     _, conv = _ask(db)
 
@@ -179,10 +202,10 @@ def test_delete_keeps_the_rated_answer(client, db):
 
 
 def _internal_ids(value, path="$"):
-    """Integer values and `id` keys that are not a public prefixed id, at any depth."""
+    """Integer values and `id` keys that are not a public id or a citation marker, at any depth."""
     if isinstance(value, dict):
         for k, v in value.items():
-            if k == "id" and not (isinstance(v, str) and v.startswith("col_")):
+            if k == "id" and not (isinstance(v, str) and re.match(r"col_|c\d+$", v)):
                 yield f"{path}.id"
             yield from _internal_ids(v, f"{path}.{k}")
     elif isinstance(value, list):
@@ -212,6 +235,6 @@ def test_responses_carry_no_internal_ids_at_any_depth(client, db):
 
     assert got["scope"] == scope and got["turns"][0]["scope"] == scope
     assert got["turns"][0]["citations"]
-    # `id` keys exist only in scope entries and hold public col_ ids; no integers anywhere.
+    # `id` keys exist only in scope entries (public col_ ids) and citations (c1 markers); no integers anywhere.
     for body in (listed, got, renamed):
         assert list(_internal_ids(body)) == []

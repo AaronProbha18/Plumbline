@@ -1,7 +1,7 @@
 ## 1. Store passages
 
 - [x] 1.1 `record_answer` copies `id` and `text` with each citation; test that a saved answer's `citations` holds both
-- [ ] 1.2 `TurnCitation` gains optional `id` and `text`, and restore returns them when saved; tests for a new answer and for one saved without them
+- [x] 1.2 `TurnCitation` gains optional `id` and `text`, and restore returns them when saved; tests for a new answer and for one saved without them
 
 ## 2. Clear on delete
 
