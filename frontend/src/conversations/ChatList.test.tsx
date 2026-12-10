@@ -32,6 +32,22 @@ function find(node: ReactNode, match: (el: ReactElement<Record<string, any>>) =>
   return match(el) ? el : find(el.props?.children, match)
 }
 
+describe('ChatList load failure', () => {
+  it('shows the failure inline with Try again, even with no chats', () => {
+    const html = renderToStaticMarkup(<ChatList chats={chats({ items: [], loadFailed: true, onRetry: () => {} })} />)
+
+    expect(html).toContain("Couldn&#x27;t load chats.")
+    expect(html).toContain('>Try again</button>')
+  })
+
+  it('keeps the chats it has above the failure', () => {
+    const html = renderToStaticMarkup(<ChatList chats={chats({ loadFailed: true, onRetry: () => {} })} />)
+
+    expect(html).toContain('Refund window')
+    expect(html).toContain("Couldn&#x27;t load chats.")
+  })
+})
+
 describe('ChatList', () => {
   it('renders nothing when there are no chats', () => {
     expect(renderToStaticMarkup(<ChatList chats={chats({ items: [] })} />)).toBe('')

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { getQuality, type Quality } from './api'
 
 /** Loads /quality; returns the data, or the message to show on any failure. */
@@ -6,7 +6,7 @@ export async function qualityOutcome(): Promise<{ quality: Quality } | { message
   try {
     return { quality: await getQuality() }
   } catch {
-    return { message: "Couldn't load quality. Try again." }
+    return { message: "Couldn't load quality." }
   }
 }
 
@@ -14,6 +14,8 @@ export async function qualityOutcome(): Promise<{ quality: Quality } | { message
 export function useQuality() {
   const [quality, setQuality] = useState<Quality | null>(null)
   const [message, setMessage] = useState('')
+  const [version, setVersion] = useState(0)
+  const retry = useCallback(() => setVersion((v) => v + 1), [])
 
   useEffect(() => {
     let stale = false
@@ -27,7 +29,7 @@ export function useQuality() {
     return () => {
       stale = true
     }
-  }, [])
+  }, [version])
 
-  return { quality, message }
+  return { quality, message, retry }
 }

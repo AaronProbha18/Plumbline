@@ -10,12 +10,14 @@ const json = (body: unknown, status = 200) =>
 const doc = (id: string, title: string) => ({ document_id: id, title, connector: 'pdf', created_at: '2026-01-01T00:00:00Z', collections: [] as { id: string; name: string }[] })
 
 // A stateful stub of the documents API; an unknown request throws so a missed endpoint fails the test.
+const faults = { documents: 0, collections: 0 } // how many of the next list calls fail with a 500
+
 function stubApi(documents: ReturnType<typeof doc>[], collections: { id: string; name: string; document_count: number }[] = [], connectors: unknown[] | null = null, failDeletes = 0, failUploads = 0) {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }) // jsdom has none
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const path = new URL(url, 'http://x').pathname
-    if (method === 'GET' && path === '/documents') return json(documents)
+    if (method === 'GET' && path === '/documents') return faults.documents-- > 0 ? json({}, 500) : json(documents)
     if (method === 'GET' && path === '/connectors') return connectors ? json(connectors) : json({}, 500)
     const uploaded = init?.body instanceof FormData ? init.body.get('file') : null
     if (path === '/documents' && uploaded instanceof File && uploaded.name.endsWith('.txt')) {
@@ -31,7 +33,7 @@ function stubApi(documents: ReturnType<typeof doc>[], collections: { id: string;
       documents.splice(documents.findIndex((d) => `/documents/${d.document_id}` === path), 1)
       return new Response(null, { status: 204 })
     }
-    if (method === 'GET' && path === '/collections') return json(collections)
+    if (method === 'GET' && path === '/collections') return faults.collections-- > 0 ? json({}, 500) : json(collections)
     if (method === 'GET' && path === '/conversations') return json([])
     if (method === 'GET' && path === '/unanswered') return json({ items: [], counts: { open: 0, dismissed: 0 } })
     if (method === 'GET' && path === '/quality') return json({ state: 'not_measured', eval_command: 'x' })
@@ -41,10 +43,39 @@ function stubApi(documents: ReturnType<typeof doc>[], collections: { id: string;
 
 beforeEach(() => window.history.replaceState(null, '', '/app/documents'))
 afterEach(() => {
+  faults.documents = faults.collections = 0
   act(() => toasts.dismiss('upload-failed')) // closing it resets the failure count, which is module state
   cleanup()
   vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
+})
+
+test('a failed documents load is inline with Try again, not a toast, and Try again loads the list', async () => {
+  stubApi([doc('doc_1', 'Sample Policy')])
+  faults.documents = 1
+  const user = userEvent.setup()
+  render(<App />)
+
+  expect(await screen.findByText("Couldn't load documents.")).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByText('Sample Policy')).toBeTruthy()
+  expect(screen.queryByText("Couldn't load documents.")).toBeNull()
+})
+
+test('a failed collections load is inline with Try again, and the documents still show', async () => {
+  stubApi([doc('doc_1', 'Sample Policy')], [{ id: 'col_a', name: 'HR Policies', document_count: 1 }])
+  faults.collections = 1
+  const user = userEvent.setup()
+  render(<App />)
+
+  expect(await screen.findByText("Couldn't load collections.")).toBeTruthy()
+  expect(screen.getByText('Sample Policy')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByRole('button', { name: 'HR Policies, 1 document' })).toBeTruthy()
 })
 
 test('upload adds the document to the list and the sidebar count', async () => {

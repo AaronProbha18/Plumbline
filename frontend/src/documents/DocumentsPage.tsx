@@ -1,5 +1,5 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PageBody, PageHeader } from '../shell/PageHeader'
 import { useToast } from '../toast/useToast'
@@ -46,11 +46,7 @@ export function DocumentsPage({ documents: loaded, message, refresh, remove }: P
   const documents = useMemo(() => loaded.map((d) => (d.collections.some((c) => held.has(c.id)) ? { ...d, collections: d.collections.filter((c) => !held.has(c.id)) } : d)), [loaded, held])
   const [newFor, setNewFor] = useState<DocumentSummary | null>(null)
   const toast = useToast()
-  // A failed load of the documents or the collections is one error toast.
-  const loadFailure = message || collectionsMessage
-  useEffect(() => {
-    if (loadFailure) toast.show({ variant: 'error', key: 'documents-load-failed', title: loadFailure.replace(/ Try again\.$/, ''), detail: 'Try again.' })
-  }, [loadFailure, toast])
+  const loadFailures = ([[message, refresh], [collectionsMessage, refreshCollections]] as [string, () => void][]).filter(([text]) => text)
   const [chosen, setChosen] = useState<Selection>('all')
   // A collection that no longer exists falls back to everything.
   const selected = collections.some((c) => c.id === chosen) || chosen === 'unsorted' ? chosen : 'all'
@@ -154,6 +150,15 @@ export function DocumentsPage({ documents: loaded, message, refresh, remove }: P
           <p role="status" aria-live="polite" className="mt-1 min-h-5 text-sm text-muted-foreground">
             {busy ? 'Uploading…' : ''}
           </p>
+          {/* A page that can't load its data says so here, with a way to try again: not a toast. */}
+          {loadFailures.map(([text, retry]) => (
+            <p key={text} role="status" className="mt-1 flex flex-wrap items-center gap-3 text-sm text-foreground">
+              {text}
+              <Button type="button" variant="outline" onClick={retry} className="min-h-9 px-3">
+                Try again
+              </Button>
+            </p>
+          ))}
 
           <div className="my-4 flex flex-wrap items-center gap-3">
             <label className="relative flex min-w-56 flex-1 items-center">

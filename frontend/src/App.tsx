@@ -48,6 +48,8 @@ export default function App() {
       onNewChat={startNewChat}
       chats={{
         items: conversations.conversations,
+        loadFailed: !!conversations.message,
+        onRetry: conversations.refresh,
         currentId: page === 'chat' ? next.id : undefined,
         onRename: (id, title) => void conversations.rename(id, title),
         onDelete: (id) => {

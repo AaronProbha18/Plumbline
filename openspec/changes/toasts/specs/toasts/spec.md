@@ -58,7 +58,7 @@ Success and info toasts SHALL hide after 6 s, or 10 s when they are an undo wind
 
 ### Requirement: Messages that become toasts
 
-These results SHALL show as toasts with the variant and actions listed in #212: upload finished or failed; chat, collection or document deleted; collection created or renamed; chat renamed; question dismissed; re-check and Re-check all finished (info, "View"); feedback sent; copied to clipboard; sample documents indexed; starter questions ready; a network or server failure on any action (error, "Try again"); and the embedding-model mismatch (warning). Form validation, per-row Unanswered state, empty and loading states, a failed answer in the chat, delete confirmations and the sidebar model status SHALL stay inline.
+These results SHALL show as toasts with the variant and actions listed in #212: upload finished or failed; chat, collection or document deleted; collection created or renamed; chat renamed; question dismissed; re-check and Re-check all finished (info, "View"); feedback sent; copied to clipboard; sample documents indexed; starter questions ready; a network or server failure on any action (error, "Try again"); and the embedding-model mismatch (warning). Form validation, per-row Unanswered state, empty and loading states, a page or list that cannot load its data (an empty state: "Couldn't load X." with a Try again button, never a toast), a failed answer in the chat, delete confirmations and the sidebar model status SHALL stay inline.
 
 #### Scenario: Each listed result
 

@@ -149,9 +149,12 @@ type ViewProps = {
   progress?: string
   running?: boolean
   rowState?: Record<string, RowState>
+  /** The list could not be loaded: shown in place of the empty state, with a button that loads it again. */
+  loadFailure?: string
+  onRetry?: () => void
 }
 
-export function UnansweredView({ items, counts, days, onDays, onDismiss, dismissed, onDismissed, onRestore, onRecheck, onRecheckAll, progress = '', running = false, rowState = {} }: ViewProps) {
+export function UnansweredView({ items, counts, days, onDays, onDismiss, dismissed, onDismissed, onRestore, onRecheck, onRecheckAll, progress = '', running = false, rowState = {}, loadFailure = '', onRetry }: ViewProps) {
   const total = dismissed ? counts.dismissed : counts.open
   return (
     <div className="flex min-h-full flex-col">
@@ -203,7 +206,16 @@ export function UnansweredView({ items, counts, days, onDays, onDismiss, dismiss
         <p role="status" aria-live="polite" className="min-h-5 text-sm text-foreground">
           {progress}
         </p>
+        {loadFailure && (
+          <p role="status" className="flex flex-wrap items-center gap-3 text-sm text-foreground">
+            {loadFailure}
+            <Button type="button" variant="outline" onClick={onRetry} className={`min-h-9 px-3 ${FOCUS}`}>
+              Try again
+            </Button>
+          </p>
+        )}
         {items.length === 0 ? (
+          loadFailure ? null : (
           <p className="text-sm text-muted-foreground">
             {dismissed ? (
               'No dismissed questions.'
@@ -218,6 +230,7 @@ export function UnansweredView({ items, counts, days, onDays, onDismiss, dismiss
               "Nothing here yet. Questions Plumbline can't answer, and answers marked wrong, will appear here."
             )}
           </p>
+          )
         ) : (
           <ul className="divide-y divide-border rounded-xl border border-border">
             {items.map((item) => (
@@ -358,10 +371,6 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
     toast.show({ variant: 'success', title: `Dismissed '${item.question}'`, hold: true, actions: [{ label: 'Undo', onClick: () => void restoreAndRefresh(item.id, item.question) }] })
     onChanged?.()
   }
-  // Dismiss, restore and load failures arrive as one message from the hook: "<what failed>. Try again."
-  useEffect(() => {
-    if (message) toast.show({ variant: 'error', key: 'unanswered-error', title: message.replace(/ Try again\.$/, ''), detail: 'Try again.' })
-  }, [message, toast])
   // The job failed, or starting or polling it failed. One key, so showing it again only updates it.
   const stopped = lost || job?.state === 'failed'
   useEffect(() => {
@@ -392,6 +401,8 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
       progress={progressText(job)}
       running={running}
       rowState={rowState}
+      loadFailure={message}
+      onRetry={refresh}
     />
   )
 }

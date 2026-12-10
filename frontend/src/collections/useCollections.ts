@@ -7,7 +7,7 @@ export async function loadCollections(): Promise<{ collections: Collection[] | n
   try {
     return { collections: await listCollections(), message: '' }
   } catch {
-    return { collections: null, message: "Couldn't load collections. Try again." }
+    return { collections: null, message: "Couldn't load collections." }
   }
 }
 

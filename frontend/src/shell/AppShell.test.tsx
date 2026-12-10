@@ -27,7 +27,7 @@ const render = (
       chats={chats}
       unansweredCount={0}
       documents={{ ...documents, ...docs }}
-      quality={{ quality: null, message: '' }}
+      quality={{ quality: null, message: '', retry: () => {} }}
     />,
   )
 const THREAD = 'aria-label="Ask a question about your documents"'
@@ -95,7 +95,7 @@ describe('AppShell', () => {
     })
 
     it('shows the chat when the list failed to load', () => {
-      const html = render('chat', { ...empty, message: "Couldn't load documents. Try again." })
+      const html = render('chat', { ...empty, message: "Couldn't load documents." })
       expect(html).not.toContain(HEADLINE)
       expect(html).toContain(THREAD)
       expect(html).toContain('Answers cite the passage they came from') // unknown count reads like "has documents"

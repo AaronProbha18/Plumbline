@@ -9,7 +9,7 @@ function respond(status: number, body: object) {
   return fetchMock
 }
 
-const message = "Couldn't load quality. Try again."
+const message = "Couldn't load quality."
 
 describe('qualityOutcome', () => {
   it('returns a measured result', async () => {

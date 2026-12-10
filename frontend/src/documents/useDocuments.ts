@@ -28,7 +28,7 @@ export async function loadDocuments(): Promise<{ documents: DocumentSummary[] | 
   try {
     return { documents: await listDocuments(), message: '' }
   } catch {
-    return { documents: null, message: "Couldn't load documents. Try again." }
+    return { documents: null, message: "Couldn't load documents." }
   }
 }
 

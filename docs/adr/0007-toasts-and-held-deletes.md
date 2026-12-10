@@ -52,5 +52,8 @@ at once, and the backend has no restore endpoint for either.
   in no collection counts as Unsorted meanwhile. The id leaves the store on
   Undo, on a confirmed send and on a failed one.
 - Validation next to a field, loading and empty states, per-row state and the
-  running progress of Re-check all stay inline.
+  running progress of Re-check all stay inline. So does a page or list that
+  cannot load its data: it is an empty state, shown as "Couldn't load X." with
+  a Try again button (Documents and collections, Connectors and quality,
+  Unanswered, the chat list).
 - Toast copy never shows raw server text; 5xx details stay hidden (guide 3.2).

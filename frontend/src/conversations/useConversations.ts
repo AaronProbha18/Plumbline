@@ -8,7 +8,7 @@ export async function loadConversations(): Promise<{ conversations: Conversation
   try {
     return { conversations: await listConversations(), message: '' }
   } catch {
-    return { conversations: null, message: "Couldn't load chats. Try again." }
+    return { conversations: null, message: "Couldn't load chats." }
   }
 }
 
@@ -44,11 +44,6 @@ export function useConversations() {
       stale = true
     }
   }, [version])
-
-  // A failed load of the list is an error toast; `message` only ever holds that.
-  useEffect(() => {
-    if (message) toast.show({ variant: 'error', key: 'chats-load-failed', title: message.replace(/ Try again\.$/, ''), detail: 'Try again.' })
-  }, [message, toast])
 
   async function rename(id: string, title: string) {
     const failure = await renameOutcome(id, title)
@@ -97,5 +92,5 @@ export function useConversations() {
   }
 
   const visible = useMemo(() => conversations.filter((c) => !hidden.has(c.conversation_id)), [conversations, hidden])
-  return { conversations: visible, refresh, rename, remove }
+  return { conversations: visible, message, refresh, rename, remove }
 }

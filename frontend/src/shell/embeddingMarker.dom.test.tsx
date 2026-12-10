@@ -22,7 +22,7 @@ const shell = (embeddingStatus: EmbeddingStatus | null) => (
     onNewChat={() => {}}
     unansweredCount={0}
     documents={documents}
-    quality={{ quality: null, message: '' }}
+    quality={{ quality: null, message: '', retry: () => {} }}
     chatModel="ollama:llama"
     embeddingStatus={embeddingStatus}
   />

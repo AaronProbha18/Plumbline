@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 
+// A page that cannot load its data is an empty state: it stays inline with a Try again button, not a toast.
 // Hand-made messages go through useToast (docs/guides/frontend-development-guide.md, "Toasts").
 // To keep a message inline, add its file here with the reason, and say why in the PR.
 const ALLOWED: Record<string, string> = {
@@ -10,11 +11,12 @@ const ALLOWED: Record<string, string> = {
   'collections/CollectionsPanel.tsx': 'screen-reader-only count of collections',
   'collections/NewCollectionDialog.tsx': 'validation next to the name field',
   'connectors/ConnectorCard.tsx': 'per-card state',
-  'connectors/ConnectorsPage.tsx': 'loading and empty states',
-  'documents/DocumentsPage.tsx': 'loading, empty and "Uploading..." states',
+  'connectors/ConnectorsPage.tsx': 'loading and empty states, and a page that cannot load (with Try again)',
+  'conversations/ChatList.tsx': 'the chat list that cannot load (with Try again)',
+  'documents/DocumentsPage.tsx': '"Uploading..." and a list that cannot load (with Try again)',
   'shell/AppShell.tsx': 'loading state of a chat',
   'shell/Sidebar.tsx': 'embedding-model marker',
-  'unanswered/UnansweredPage.tsx': 'running progress and per-row state',
+  'unanswered/UnansweredPage.tsx': 'running progress, per-row state and a list that cannot load (with Try again)',
 }
 
 const root = fileURLToPath(new URL('..', import.meta.url))

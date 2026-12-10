@@ -33,7 +33,7 @@ const render = (page: Page, collapsed: boolean, withChats?: ChatsProps) =>
       chats={withChats}
       unansweredCount={0}
       documents={documents}
-      quality={{ quality: null, message: '' }}
+      quality={{ quality: null, message: '', retry: () => {} }}
     />,
   )
 

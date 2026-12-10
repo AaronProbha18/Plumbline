@@ -11,7 +11,7 @@ export async function loadUnanswered(
   try {
     return { ...(await listUnanswered(days, dismissed)), message: '' }
   } catch {
-    return { items: null, counts: NO_COUNTS, message: "Couldn't load unanswered questions. Try again." }
+    return { items: null, counts: NO_COUNTS, message: "Couldn't load unanswered questions." }
   }
 }
 

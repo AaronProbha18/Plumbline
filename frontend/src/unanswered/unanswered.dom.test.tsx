@@ -149,6 +149,21 @@ test('the sidebar count drops on dismiss and returns on restore, and Restore bri
   expect(await screen.findByText('Refund window?')).toBeTruthy()
 })
 
+test('a failed list load is inline with Try again, not a toast, and Try again loads it', async () => {
+  stubApi([row('uq_1', 'Refund window?', 'not_in_documents')])
+  faults.list = 1
+  const user = userEvent.setup()
+  render(<App />)
+
+  expect(await screen.findByText("Couldn't load unanswered questions.")).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.queryByText('Nothing here yet', { exact: false })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByText('Refund window?')).toBeTruthy()
+  expect(screen.queryByText("Couldn't load unanswered questions.")).toBeNull()
+})
+
 test('a failed dismiss shows an error and does not refresh the lists or the sidebar count', async () => {
   const api = stubApi([row('uq_1', 'Refund window?', 'not_in_documents')], true)
   const user = userEvent.setup()

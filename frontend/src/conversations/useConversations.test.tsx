@@ -23,7 +23,7 @@ describe('loadConversations', () => {
   })
 
   it('returns null and the message on a 500 or a network error', async () => {
-    const failed = { conversations: null, message: "Couldn't load chats. Try again." }
+    const failed = { conversations: null, message: "Couldn't load chats." }
     stubFetch(500)
     expect(await loadConversations()).toEqual(failed)
     offline()

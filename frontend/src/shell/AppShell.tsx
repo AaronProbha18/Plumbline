@@ -142,7 +142,7 @@ export function AppShell({
         )}
         {page === 'connectors' && (
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <ConnectorsPage quality={quality.quality} qualityMessage={quality.message} documents={documents.documents} />
+            <ConnectorsPage quality={quality.quality} qualityMessage={quality.message} qualityRetry={quality.retry} documents={documents.documents} />
           </div>
         )}
         {page === 'unanswered' && (
