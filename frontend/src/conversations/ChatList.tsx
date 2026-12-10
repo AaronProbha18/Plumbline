@@ -74,14 +74,16 @@ export function ChatRowView({
   if (mode === 'delete') {
     return (
       <li>
-        <div role="group" aria-label={`Delete ${chat.title}`} className="flex items-center gap-1 px-2 text-sm">
-          <span className="min-w-0 flex-1">Delete this chat?</span>
-          <Button type="button" variant="destructive" size="sm" onClick={onConfirmDelete}>
-            Delete
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={onCancel}>
-            Cancel
-          </Button>
+        <div role="group" aria-label={`Delete ${chat.title}`} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2.5 text-sm">
+          <span>Delete this chat?</span>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="destructive" size="sm" onClick={onConfirmDelete}>
+              Delete
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+              Cancel
+            </Button>
+          </div>
         </div>
       </li>
     )
