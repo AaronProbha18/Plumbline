@@ -86,18 +86,20 @@ describe('DocumentsPage', () => {
     expect(render([])).toContain('No documents yet. Upload a PDF or DOCX to get started.')
   })
 
-  it('keeps the upload input keyboard-reachable with a visible focus style', () => {
-    const input = render([alpha]).match(/<input\b[^>]*type="file"[^>]*>/)![0]
+  it('has one upload entry: the header button, a compact drop strip, and a single hidden file input', () => {
+    const html = render([alpha])
 
-    expect(input).toContain('focus-visible:outline-2')
-    expect(render([alpha])).toContain('peer-focus-visible:outline-2') // the visible Browse files button shows the focus
-    expect(input).not.toMatch(/tabindex="-1"|aria-disabled|\sdisabled=/)
+    expect(html.match(/type="file"/g)).toHaveLength(1)
+    expect(html.match(/<input\b[^>]*type="file"[^>]*>/)![0]).toMatch(/tabindex="-1"[^>]*class="hidden"|class="hidden"[^>]*tabindex="-1"/)
+    expect(html).not.toContain('Browse files')
+    expect(html).toMatch(/<div[^>]*border-dashed[^>]*>.*Drop a PDF or Word document here, or use Upload\./)
+    expect(html).toMatch(/<button[^>]*>.*Upload<\/button>/) // a native button: keyboard reachable, with the shared focus ring
   })
 
   it('names every control and has a status region', () => {
     const html = render([alpha])
 
-    expect(html).toMatch(/<label[^>]*>Upload a PDF or Word document\s*<input[^>]*aria-label="Upload a PDF or Word document"[^>]*type="file" accept="\.pdf,\.docx"/)
+    expect(html).toMatch(/<input[^>]*aria-label="Upload a PDF or Word document"[^>]*type="file" accept="\.pdf,\.docx"/)
     expect(html).toMatch(/Search<\/span>[\s\S]*<input[^>]*type="search"/)
     expect(html).toContain('role="group" aria-label="Filter by type"')
     expect(html).toMatch(/aria-pressed="true"[^>]*>All(<!-- --> )? ?(<!-- -->)?1</)

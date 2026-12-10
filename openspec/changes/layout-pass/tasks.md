@@ -11,7 +11,7 @@ Split point: if the finished diff exceeds about 400 changed lines outside tests,
 
 ## 2. Documents
 
-- [ ] 2.1 One upload entry (header button plus compact drop strip) replaces the two uploaders; keyboard-only upload still works; tests
+- [x] 2.1 One upload entry (header button plus compact drop strip) replaces the two uploaders; keyboard-only upload still works; tests
 - [ ] 2.2 Collection Rename and Delete as proper buttons, Delete in the danger style; collection chips in each table row; tests
 
 ## 3. Unanswered
