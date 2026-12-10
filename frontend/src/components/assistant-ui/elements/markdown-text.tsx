@@ -166,10 +166,11 @@ const defaultComponents = memoizeMarkdownComponents({
       {...props}
     />
   ),
-  a: ({ className, ...props }) =>
-    // a citation chip: remarkCitationChips links it to its card, `#source-<message>-<n>`
-    props.href?.startsWith("#source-") ? (
-      <CitationChip {...props} />
+  a: ({ className, ...props }) => {
+    // a citation chip: remarkCitationChips marks its link with data-citation
+    const number = (props as { "data-citation"?: number })["data-citation"];
+    return number != null ? (
+      <CitationChip href={props.href ?? ""} number={number} />
     ) : (
       <a
         className={cn(
@@ -178,7 +179,8 @@ const defaultComponents = memoizeMarkdownComponents({
         )}
         {...props}
       />
-    ),
+    );
+  },
   blockquote: ({ className, ...props }) => (
     <blockquote
       className={cn(

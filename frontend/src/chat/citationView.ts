@@ -25,7 +25,7 @@ export function citationView(text: string, citations: Citation[], messageId: str
 /** The DOM id of source card `n`: the chip's link target. Per message, as a thread holds many answers. */
 export const sourceDomId = (view: CitationView, n: number) => `source-${view.messageId}-${n}`
 
-type Node = { type: string; value?: string; url?: string; children?: Node[] }
+type Node = { type: string; value?: string; url?: string; children?: Node[]; data?: unknown }
 
 /** Remark plugin: a known marker becomes a link node to its card, a hidden one is dropped with the space before it. */
 export const remarkCitationChips = (view: CitationView) => () => {
@@ -40,7 +40,8 @@ export const remarkCitationChips = (view: CitationView) => () => {
       if (m.index > last) out.push({ type: 'text', value: text.slice(last, m.index) })
       if (n != null) {
         if (m[1]) out.push({ type: 'text', value: m[1] }) // a hidden marker takes its space away, a chip keeps it
-        out.push({ type: 'link', url: `#${sourceDomId(view, n)}`, children: [{ type: 'text', value: String(n) }] })
+        // data-citation marks the link as a chip: the markdown `a` override keys on it, not on the href
+        out.push({ type: 'link', url: `#${sourceDomId(view, n)}`, data: { hProperties: { dataCitation: n } }, children: [{ type: 'text', value: String(n) }] })
       }
       last = m.index + m[0].length
     }

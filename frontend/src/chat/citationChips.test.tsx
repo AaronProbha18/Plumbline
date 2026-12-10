@@ -96,4 +96,12 @@ describe('citation chips', () => {
     expect(html).toContain('[c1]')
     expect(chips(html)).toEqual([])
   })
+
+  it('renders a model-written link to a #source- anchor as a plain link, not a chip', () => {
+    const html = render('See [the handbook](#source-m1-1) and [c1].', [cite('c1')])
+
+    expect(html).toMatch(/<a [^>]*href="#source-m1-1"[^>]*>the handbook<\/a>/)
+    expect(html).not.toMatch(/aria-label="Source[^"]*"[^>]*>the handbook/)
+    expect(chips(html)).toEqual([['1', '1']]) // only the real marker is a chip
+  })
 })
