@@ -80,7 +80,7 @@ src/
   components/
     assistant-ui/elements/  vendored kit: thread.aui.tsx, markdown-text.tsx,
                             tooltip-icon-button.tsx (ADR 0003)
-    ui/                     vendored shadcn: button.tsx, tooltip.tsx
+    ui/                     vendored shadcn: button.tsx, tooltip.tsx (the shared tooltip, §5)
   lib/utils.ts              vendored `cn` helper
   hooks/                    vendored hooks (use-copy-to-clipboard.ts)
 ```
@@ -288,7 +288,7 @@ for an empty list, so abstentions show no sources without a special case:
   bottom"), suggestions via their text, and each source via its
   `<summary>`. *Checked by* `src/App.test.tsx` and
   `components/assistant-ui/elements/thread.aui.test.tsx`.
-- **The sidebar:** a `<nav aria-label="Main">`. The current page is `aria-current="page"` on its link. Documents is a real link whose text includes the count ("Documents (n)"). Unanswered is a real link to `/app/unanswered` whose text includes the number of groups in the last 30 days that are not dismissed ("Unanswered (n)"); `App` refreshes it through the adapter's `onAnswer`, which fires after every answer or refusal, and the Unanswered page calls the same refresh after a dismiss or restore. "Connectors and quality" is a real link to `/app/connectors`, marked current there. The Model card above the docs link shows the chat model id and its checked status in words (Checking, Active or Unavailable), never colour alone; the reason is in its `title` and accessible name, and no UI text says "Configured". `App` re-checks it with `refresh=true` when a chat answer ends in an `error` event. There is no Quality item, no Insights group and no quality state in the sidebar. Collapsed to icons, every item keeps its name as `sr-only` text, and the collapse button is "Collapse sidebar" or "Expand sidebar" with `aria-expanded`. Below `md` a button named "Open menu" opens the sidebar as a drawer, with base-ui's focus trap and Escape. *Checked by* `shell/Sidebar.test.tsx`, `shell/SidebarDrawer.test.tsx`, `shell/AppShell.test.tsx` and `shell/health.dom.test.tsx`.
+- **The sidebar:** a `<nav aria-label="Main">`. The current page is `aria-current="page"` on its link. Documents is a real link whose text includes the count ("Documents (n)"). Unanswered is a real link to `/app/unanswered` whose text includes the number of groups in the last 30 days that are not dismissed ("Unanswered (n)"); `App` refreshes it through the adapter's `onAnswer`, which fires after every answer or refusal, and the Unanswered page calls the same refresh after a dismiss or restore. "Connectors and quality" is a real link to `/app/connectors`, marked current there. The Model card above the docs link shows the chat model id and its checked status in words (Checking, Active or Unavailable), never colour alone; the reason is in a tooltip (no native `title`) and in its accessible name, and no UI text says "Configured". `App` re-checks it with `refresh=true` when a chat answer ends in an `error` event. There is no Quality item, no Insights group and no quality state in the sidebar. Collapsed to icons, every item keeps its name as `sr-only` text, and the collapse button is "Collapse sidebar" or "Expand sidebar" with `aria-expanded`. Below `md` a button named "Open menu" opens the sidebar as a drawer, with base-ui's focus trap and Escape. *Checked by* `shell/Sidebar.test.tsx`, `shell/SidebarDrawer.test.tsx`, `shell/AppShell.test.tsx` and `shell/health.dom.test.tsx`.
 - **The Collections panel and row menus:** the panel is a `nav` named Collections whose buttons are named `<name>, <n> documents` and carry `aria-current` on the selected one, with a `role="status"` line "Showing <name>"; each row has chips in a list named `Collections of <title>` and a `Collections for <title>` menu button (Base UI menu: Enter opens, arrows move, Space toggles a checkbox). *Checked by* `collections/collections.dom.test.tsx`, `collections/rows.dom.test.tsx` and `documents/documents.dom.test.tsx`.
 - **The Documents page:** the file input and the Search box each have an accessible name, the type filter is a `Filter by type` group of `aria-pressed` buttons, each delete button is named `Delete <title>`, deleting asks for confirmation in an alert dialog, and load/delete failures appear in a `role="status"` region. *Checked by* `documents/DocumentList.test.tsx` and `documents/DocumentsPage.test.tsx`.
 - **The Connectors page:** each connector is a card (`<section>` named by the connector). Passes, Below bar and Not measured are words next to an `aria-hidden` icon, never colour alone; the metric bars are `aria-hidden` and the number is text; a configuration mismatch ("This result is not current") and load or error messages are `role="status"`. The two external links ("How it's measured", "Connector guide") are real `<a>` elements with a visible focus ring and `rel="noreferrer"`, and the "Build your own" card appears only once the page has loaded. *Checked by* `connectors/ConnectorCard.test.tsx`, `connectors/ConnectorsPage.test.tsx`, `shell/Sidebar.test.tsx` and `shell/a11y.test.tsx`.
@@ -301,6 +301,47 @@ for an empty list, so abstentions show no sources without a special case:
   `components/assistant-ui/elements/thread.aui.test.tsx`.
 - **The Unanswered page:** the Date range select is named by an `sr-only` label (a visible one is not needed because the options say what they are); each row's reason is text ("Not in your documents", "Marked wrong: wrong source"), never colour alone; each Add a document link is a real `<a href="/app/documents">` named with its question (plain click only is handled); each row has a Dismiss button named `Dismiss: <question>`; on a Marked wrong row it opens a modal dialog (base-ui `Dialog`, with its focus trap and Escape) holding a labelled form: a native `<fieldset>` of radios for the required reason with Fixed preselected, and an optional note. Focus moves to the first radio and Cancel returns it to Dismiss; a refused row dismisses at once, and either way a toast offers Undo for 8 seconds; an Open / Dismissed pair of `aria-pressed` buttons in a `<nav aria-label="Filter questions">` switches the list, and on Dismissed each row has a Restore button named `Restore: <question>` and its reason as text ("Reason: Fixed"); the empty state is text; a load, dismiss or restore failure is a `role="status"` line; Re-check all starts one server job and its progress ("Re-checking 2 of 5"), summary ("Re-checked 5 questions: 3 now answered, 1 failed") and "Re-check all stopped. Try again." (a 404 for the job, or the fourth failed poll in a row) are announced in the polite live region, in `text-foreground`, a pair the contrast test measures; each failed row shows its error state, and leaving the page stops polling, not the job. *Checked by* `unanswered/UnansweredPage.test.tsx`, `unanswered/unanswered.dom.test.tsx`, `unanswered/useRecheckAllJob.dom.test.tsx` and `shell/a11y.test.tsx`.
 - **"Added to Unanswered":** a real `<a href="/app/unanswered">` under a refusal, shown only once the refusal is recorded (it has an `answerId`); plain click only is handled. *Checked by* `chat/AddedToUnanswered.test.tsx` and `components/assistant-ui/elements/thread.aui.test.tsx`.
+- **Tooltips use the one shared component, never a native `title=`.**
+  `components/ui/tooltip.tsx` (Base UI) has one `TooltipProvider` at the app
+  root (`main.tsx`): a 500 ms delay on the first hover, then no delay to a
+  neighbouring trigger (Base UI's group, within its 400 ms `timeout`). The popup is the
+  `--tooltip` and `--tooltip-foreground` tokens. Do not add a
+  provider or a delay of your own. A tooltip opens on hover and keyboard
+  focus, closes on Esc, blur and pointer leave, and does not open on touch.
+  A `title=` attribute is never reached by the keyboard and looks different,
+  so no rendered element has one. Which helper to use:
+  - **An icon-only button** gets `WithTooltip` (or the kit's `TooltipIconButton`),
+    with the same words as its `aria-label`; the `aria-label` stays its name.
+    A tooltip may only describe: anything essential is also visible text or in the name.
+  - **Text cut off with an ellipsis or line clamp** gets `CutOffTooltip` with the full text.
+    It opens only when the text is cut off, measured when it would open. Put it on the
+    focusable element (the link, not the text inside it).
+  - **A disabled control with a reason** gets `DisabledReason`: a disabled button gets
+    no hover or focus, so the tooltip sits on a focusable wrapper that says why
+    ("Type a question to send", "No open questions"). Do not use it for a control
+    that is disabled for no reason a person can act on.
+  - A switch (`role="switch"`) may name the action in its tooltip ("Switch to dark theme")
+    while its name stays "Dark theme".
+
+  *Checked by* `tooltip-guards.dom.test.tsx`: it renders the views listed in its
+  `views` array and fails when an icon-only `<button>` there has no tooltip
+  matching its name (its `aria-label`, or the sr-only text of `TooltipIconButton`),
+  or when any rendered element has a `title` attribute. It cannot see a button no
+  listed view renders: add a view when you add an icon-only button. The 11 views:
+  - the sidebar, expanded
+  - the sidebar, collapsed
+  - the menu button
+  - a chat row
+  - a chat row being renamed
+  - a document row
+  - the collections menu
+  - the embedding toast
+  - the chat header
+  - a new chat
+  - a saved chat with an answer
+
+  The call sites are in `tooltips.dom.test.tsx` and the timing, hand-off and
+  touch rules in `components/ui/tooltip.dom.test.tsx`.
 - **Async results are announced:** the upload outcome on the Documents
   page lives in a `role="status"` / `aria-live="polite"` region.
 - **Focus is always visible:** controls use `focus-visible:` outline or
@@ -465,6 +506,7 @@ find the current suite".
 | Show generic text for 5xx | Show backend error details to users |
 | Use native `<details>`, `<label>`, `<input>` | Build custom widgets for the same thing |
 | Give every control a name and a visible focus | Rely on placeholder text as a label |
+| Use `WithTooltip`, `CutOffTooltip` and `DisabledReason` from `ui/tooltip.tsx` | Add a native `title=`, or a tooltip provider or delay of your own |
 | Use token utilities (`bg-background`, `text-muted-foreground`) | Add colour literals or palette classes (`amber-500`) |
 | Keep vendored kit parts trimmed to what `/chat` sends | Add kit parts for features the backend lacks |
 | Test with `renderToStaticMarkup` and stubbed `fetch` | Add jsdom for markup checks |

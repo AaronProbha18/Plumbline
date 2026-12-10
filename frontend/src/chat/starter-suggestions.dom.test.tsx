@@ -42,9 +42,9 @@ test('a starter question is the title, with its document title as the muted capt
 
   await vi.waitFor(() => expect(shown(container)).toEqual(['All docs question?Returns']))
   expect(container.querySelector('.aui-thread-welcome-suggestion-text-2')?.className).toContain('text-muted-foreground')
-  // The design board: a labelled group, the document on its own line with the full title as tooltip, and a name that says where it came from.
+  // The design board: a labelled group, the document on its own line (its full title is a tooltip only when cut off, never a native title), and a name that says where it came from.
   expect(screen.getByRole('heading', { name: 'Questions from your documents' })).toBeTruthy()
-  expect(container.querySelector('.aui-thread-welcome-suggestion-text-2')?.getAttribute('title')).toBe('Returns')
+  expect(container.querySelector('.aui-thread-welcome-suggestion-text-2')?.hasAttribute('title')).toBe(false)
   expect(screen.getByRole('button', { name: 'Ask: All docs question? (from Returns)' })).toBeTruthy()
   for (const text of OLD_PROMPTS) expect(container.textContent).not.toContain(text)
 })
