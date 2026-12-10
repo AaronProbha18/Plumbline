@@ -7,7 +7,7 @@ Split point: if the finished diff exceeds about 400 changed lines outside tests,
 - [x] 1.1 Sidebar group labels and the Chats heading use #209's type scale, with no `text-[Npx]` below its minimum; test that no sub-minimum size remains in `Sidebar.tsx` and `ChatList.tsx`
 - [x] 1.2 Chat-row actions visible on hover, focus and touch, and a roomier inline delete confirmation (layout only); tests for the visibility classes and the confirmation. If the visibility already exists (`ChatList.tsx:108`), the test pinning it is that part of the task, and `verification.md` says the behaviour pre-existed
 - [x] 1.3 Copy, regenerate and feedback on every completed answer (drop `autohide="not-last"`), visible on hover, focus and touch; test with two answers
-- [ ] 1.4 Mobile: below `md` the menu button shares a bar with the app name, so no bar holds only the button; test at a narrow viewport
+- [x] 1.4 Mobile: below `md` the menu button shares a bar with the app name, so no bar holds only the button; test at a narrow viewport
 
 ## 2. Documents
 
