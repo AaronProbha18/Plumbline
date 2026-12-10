@@ -1,5 +1,6 @@
 import { ArrowUpRightIcon, TriangleAlertIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
+import { WithTooltip } from '@/components/ui/tooltip'
 import { isPlainClick, navigate } from '../shell/route'
 
 type Props = { indexed: string[]; configured: string; onDismiss: () => void }
@@ -89,14 +90,16 @@ export function EmbeddingMismatchToast({ indexed, configured, onDismiss }: Props
           </button>
         </div>
       </div>
-      <button
-        type="button"
-        aria-label="Dismiss"
-        onClick={onDismiss}
-        className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring"
-      >
-        <XIcon aria-hidden="true" className="size-[15px]" />
-      </button>
+      <WithTooltip label="Dismiss">
+        <button
+          type="button"
+          aria-label="Dismiss"
+          onClick={onDismiss}
+          className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring"
+        >
+          <XIcon aria-hidden="true" className="size-[15px]" />
+        </button>
+      </WithTooltip>
     </div>
   )
 }

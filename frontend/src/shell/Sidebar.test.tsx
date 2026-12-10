@@ -135,11 +135,11 @@ describe('Sidebar', () => {
     expect(render('chat', false).match(/<button[^>]*aria-label="Collapse sidebar"[^>]*>/)?.[0]).not.toContain('opacity-0')
   })
 
-  it('has tooltips on the icon-only items, and only when collapsed', () => {
+  it('has tooltips on the icon-only items when collapsed, and on the collapse button in both states', () => {
     const triggers = (html: string) => html.match(/data-slot="tooltip-trigger"/g)?.length ?? 0
 
     expect(triggers(render('chat', true))).toBe(6) // expand, New chat, Documents, Unanswered, Connectors and quality, Docs
-    expect(triggers(render('chat', false))).toBe(0)
+    expect(triggers(render('chat', false))).toBe(1) // collapse
   })
 
   it('expanded offers Collapse', () => {
@@ -162,7 +162,9 @@ describe('Sidebar chat model footer', () => {
     expect(show({ status: 'active', reason: null })).toContain('>Active<')
     const down = show({ status: 'unavailable', reason: 'Model server not reachable' })
     expect(down).toContain('Unavailable')
-    expect(down).toContain('title="Model server not reachable"')
+    expect(down).not.toContain('title=') // the reason is a tooltip on the status, not a native title
+    expect(down.match(/data-slot="tooltip-trigger"/g)).toHaveLength(2) // the collapse button and the status
+    expect(show({ status: 'active', reason: null }).match(/data-slot="tooltip-trigger"/g)).toHaveLength(1)
     expect(down).toContain('aria-label="Unavailable: Model server not reachable"')
   })
 
