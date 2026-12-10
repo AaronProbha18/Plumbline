@@ -19,4 +19,4 @@ Backend first. The frontend tasks (group 3) wait on #212. Add `status:blocked` o
 
 ## 4. Docs
 
-- [ ] 4.1 `docs/run/` (switching embedding models: re-embed instead of delete-and-reupload; the dimension limit) and `docs/architecture/overview.md` (the job, and the retrieval filter). `mkdocs build --strict` and `scripts/check_links.py` pass
+- [x] 4.1 `docs/run/` (switching embedding models: re-embed instead of delete-and-reupload; the dimension limit) and `docs/architecture/overview.md` (the job, and the retrieval filter). `mkdocs build --strict` and `scripts/check_links.py` pass

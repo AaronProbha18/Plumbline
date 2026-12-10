@@ -93,11 +93,24 @@ they have the same size.
 
 1. Set `PLUMBLINE_EMBEDDINGS` back to the model named as indexed, and
    restart Plumbline. Nothing is lost.
-2. Keep the new model: delete the documents on the **Documents** page, then
-   upload them again. Re-indexing in place is not available yet; it is
-   tracked in [#200](https://github.com/AaronProbha18/Plumbline/issues/200).
-   If the new model has a different vector size, follow
+2. Keep the new model and re-embed your documents in place. Send
+   `POST /documents/re-embed` (for example `curl -X POST
+   http://localhost:8000/documents/re-embed`); a button in the app follows
+   later ([#200](https://github.com/AaronProbha18/Plumbline/issues/200)). It
+   re-embeds each document from the text Plumbline already stores, so you
+   keep your documents, answers and starter questions, and need no
+   re-upload. Follow it with `GET /jobs/{job_id}`. If the job reports
+   documents under `failed`, send the request again: it takes only the
+   documents still on the old model.
+   If the new model has a different vector size, Plumbline refuses with a
+   409 and changes nothing; follow
    [Changing the embedding model](#changing-the-embedding-model) instead.
+
+While a re-embed runs, chat searches only documents already on the new
+model, so answers can miss sources until it finishes. A question that gets
+no answer because documents were left out says how many ("2 documents use
+another embedding model and weren't searched") and is not added to
+Unanswered. Uploads stay refused until the run ends.
 
 The model ids are compared as exact text. If the toast names
 `ollama:nomic-embed-text` and `ollama:nomic-embed-text:latest`, they are
