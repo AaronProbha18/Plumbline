@@ -233,7 +233,8 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
             </Select.Root>
           </label>
         </div>
-        {/* Live regions stay in the DOM so a change is announced, but while empty they take no room: -mb-4 cancels the column's gap after them. */}
+        {/* A live region must already be in the DOM before its text changes, or screen readers do not announce the change. So these two lines
+            stay mounted instead of being rendered only when they have text, and while empty they take no room: empty:-mb-4 cancels the column's gap after them. */}
         <p role="status" aria-live="polite" className="text-sm text-destructive empty:-mb-4">
           {message}
         </p>
