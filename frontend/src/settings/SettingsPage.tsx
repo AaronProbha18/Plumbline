@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { PageBody, PageHeader } from '../shell/PageHeader'
+import { DeleteEverything } from './DeleteEverything'
 
 const DELETED = [
   'Chats and their answers, including quoted passages',
@@ -18,8 +19,8 @@ const KEPT = [
 const heading = 'text-small font-semibold'
 const list = 'mt-1.5 list-disc space-y-1 pl-5 text-sm'
 
-/** Settings page: one section, "Your data", with the delete-everything danger card. */
-export function SettingsPage() {
+/** Settings page: one section, "Your data", with the delete-everything danger card. `onDeleted` runs after a successful delete. */
+export function SettingsPage({ onDeleted }: { onDeleted?: (includeDocuments: boolean) => void }) {
   const [includeDocuments, setIncludeDocuments] = useState(false)
   return (
     <>
@@ -57,6 +58,7 @@ export function SettingsPage() {
               />
               Also delete documents
             </label>
+            <DeleteEverything includeDocuments={includeDocuments} onDeleted={onDeleted} />
             <p className="text-small text-muted-foreground">
               If you ran <code>plumbline-feedback-export</code>, delete <code>evals/feedback/candidates.yaml</code> yourself. Plumbline doesn't manage that
               file.

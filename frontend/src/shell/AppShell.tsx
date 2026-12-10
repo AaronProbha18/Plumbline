@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { ScopedChat } from '../chat/ScopedChat'
 import { FirstRun } from '../chat/FirstRun'
 import { DocumentsPage } from '../documents/DocumentsPage'
@@ -32,6 +33,9 @@ type Props = {
   modelStatus?: ModelStatus
   embeddingStatus?: EmbeddingStatus | null // null until loaded, or when the check failed
   onChatError?: () => void // a chat answer ended in an error event
+  onDataDeleted?: (includeDocuments: boolean) => void // Settings: delete everything succeeded
+  notice?: string // a success message shown above the page; '' for none
+  onDismissNotice?: () => void
 }
 
 /** Sidebar plus one page. The chat stays mounted (hidden) while Documents shows, so it survives navigation. */
@@ -52,6 +56,9 @@ export function AppShell({
   modelStatus,
   embeddingStatus,
   onChatError,
+  onDataDeleted,
+  notice,
+  onDismissNotice,
 }: Props) {
   const count = documents.documents.length
   // Dismissed per mismatch, held here because the chat remounts for each chat; a different mismatch shows again.
@@ -89,6 +96,17 @@ export function AppShell({
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="border-b border-border p-1 md:hidden">
           <SidebarDrawer page={page} documentCount={count} unansweredCount={unansweredCount} onNewChat={onNewChat} chats={chats} chatModel={chatModel} modelStatus={modelStatus} embeddingMismatch={mismatch} onShowEmbeddingMismatch={showMismatch} />
+        </div>
+        {/* Always mounted, so a screen reader announces the text when it appears. */}
+        <div className={notice ? 'flex items-center gap-3 border-b border-border bg-muted px-4 py-2' : undefined}>
+          <p role="status" className="flex-1 text-sm text-foreground">
+            {notice}
+          </p>
+          {notice && (
+            <Button type="button" variant="ghost" size="sm" onClick={onDismissNotice}>
+              Dismiss
+            </Button>
+          )}
         </div>
         {documents.loaded && (
           <div hidden={page !== 'chat' || firstRun} className="min-h-0 flex-1">
@@ -134,7 +152,7 @@ export function AppShell({
         )}
         {page === 'settings' && (
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <SettingsPage />
+            <SettingsPage onDeleted={onDataDeleted} />
           </div>
         )}
       </div>

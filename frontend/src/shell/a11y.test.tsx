@@ -88,6 +88,7 @@ describe('shell sources', () => {
     '../connectors/ConnectorsPage.tsx',
     '../unanswered/UnansweredPage.tsx',
     '../settings/SettingsPage.tsx',
+    '../settings/DeleteEverything.tsx',
   ]
   const source = (f: string) => readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf-8')
 

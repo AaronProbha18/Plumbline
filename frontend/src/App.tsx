@@ -25,6 +25,7 @@ export default function App() {
   // What the chat shows. It follows the URL only while the chat page is open, so the chat
   // survives a visit to Documents; a new `key` remounts it.
   const [target, setTarget] = useState<Target>(() => syncTarget({ key: 0, adopted: false }, chatId))
+  const [notice, setNotice] = useState('') // the success message after delete everything
   const next = page === 'chat' ? syncTarget(target, chatId) : target
   if (next !== target) setTarget(next)
   const saved = useConversation(next.id && !next.adopted ? next.id : undefined)
@@ -63,6 +64,16 @@ export default function App() {
       modelStatus={modelStatus}
       embeddingStatus={embeddingStatus}
       onChatError={recheck}
+      onDataDeleted={(includeDocuments) => {
+        // A new chat is an empty thread with its own scope, so the scope switcher shows All documents again.
+        startNewChat()
+        conversations.refresh()
+        unanswered.refresh()
+        if (includeDocuments) documents.refresh()
+        setNotice(includeDocuments ? 'Your history and documents were deleted.' : 'Your history was deleted.')
+      }}
+      notice={notice}
+      onDismissNotice={() => setNotice('')}
     />
   )
 }

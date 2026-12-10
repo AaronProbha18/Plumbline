@@ -154,7 +154,9 @@ describe('design tokens', () => {
   })
 
   it('measures every text colour the Settings page uses, on the background it sits on', () => {
-    const source = readFileSync(fileURLToPath(new URL('./settings/SettingsPage.tsx', import.meta.url)), 'utf-8')
+    const source = ['./settings/SettingsPage.tsx', './settings/DeleteEverything.tsx']
+      .map((f) => readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf-8'))
+      .join('\n')
     const colours = [...source.matchAll(/\btext-([a-z-]+)\b/g)].map((m) => m[1]).filter((c) => !/^(xs|sm|base|lg|xl|\d+xl|display|title|heading|lead|body|small|caption)$/.test(c))
 
     expect(colours.length).toBeGreaterThan(0)
