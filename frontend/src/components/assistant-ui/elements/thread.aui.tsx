@@ -289,7 +289,7 @@ const AssistantMessage: FC = () => {
         <CitationContext.Provider value={view}>
           <MessagePrimitive.Parts components={{ Text: MarkdownText }} />
         </CitationContext.Provider>
-        <Citations citations={citations} />
+        <Citations citations={citations} view={view} />
         <ScopeNote />
         <AddedToUnanswered abstained={abstained && !scoped} answerId={answerId} />
         <MessageError />

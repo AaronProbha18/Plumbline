@@ -40,15 +40,16 @@ it has copied.
 
 ## Read the citations
 
-Under each answer is a numbered list of sources. Each line gives the
-document title and where the passage sits in it: a page number for a PDF,
-a heading for a Word file.
+In the answer, each claim carries a small numbered chip. Under it is a list
+of sources with the same numbers. Each gives the document title and where the
+passage sits in it: a page number for a PDF, a heading for a Word file.
 
-- Choose a line to open the passage Plumbline used. Read it next to the
-  answer to check the answer.
-- In a saved chat you open later, the lines show the title and place but
-  don't open the passage: Plumbline doesn't keep it. If you have deleted
-  the document since, the line also says "Source no longer indexed". See
+- Choose a chip to jump to its source and open the passage Plumbline used.
+  Choose a source to open or close it. Read the passage next to the answer to
+  check the answer.
+- A chat saved before Plumbline kept passages has no chips: its sources show
+  the title and place but don't open. If you have deleted the document since,
+  the source also says "Source no longer indexed". See
   [Saved conversations](saved-conversations.md).
 
 ## When Plumbline can't answer
