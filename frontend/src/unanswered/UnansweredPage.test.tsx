@@ -154,9 +154,22 @@ describe('UnansweredView', () => {
     expect(onRestore).toHaveBeenCalledWith('uq_1')
   })
 
-  it('shows the empty state only when there are no rows', () => {
-    expect(view([])).toContain('Nothing here yet')
+  it('shows the empty state only when there are no rows and nothing was dismissed', () => {
+    const none = { open: 0, dismissed: 0 }
+    const empty = (c = none) => renderToStaticMarkup(<UnansweredView items={[]} counts={c} message="" days={30} onDays={() => {}} {...noop} dismissed={false} />)
+    expect(empty()).toContain('Nothing here yet')
     expect(view([item()])).not.toContain('Nothing here yet')
+    expect(empty({ open: 0, dismissed: 3 })).not.toContain('Nothing here yet')
+  })
+
+  it('after the last question is dismissed, says so and links to the Dismissed tab', () => {
+    const onDismissed = vi.fn()
+    const tree = UnansweredView({ items: [], counts: { open: 0, dismissed: 3 }, message: '', days: 30, onDays: () => {}, ...noop, onDismissed, dismissed: false })
+    expect(renderToStaticMarkup(tree)).toContain('No open questions · ')
+    expect(find(tree, (el) => el.type === 'button' && el.props.children === 'Dismissed 3')).not.toBeNull() // the tab reads the same count
+    const link = find(tree, (el) => el.props.children === '3 dismissed')!
+    link.props.onClick()
+    expect(onDismissed).toHaveBeenLastCalledWith(true)
   })
 
   it('shows a failure in a status region', () => {
