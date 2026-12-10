@@ -17,7 +17,6 @@ const chats: ChatsProps = {
     { conversation_id: 'conv_B', title: 'Pet policy', updated_at: '2026-11-01T10:00:00Z' },
   ],
   currentId: 'conv_A',
-  message: '',
   onRename: () => {},
   onDelete: () => {},
 }
@@ -209,7 +208,7 @@ describe('Connectors page sources', () => {
 })
 
 describe('the first-run screen', () => {
-  const html = renderToStaticMarkup(<FirstRunView error="" busy={false} onUpload={() => {}} onTry={() => {}} />)
+  const html = renderToStaticMarkup(<FirstRunView busy={false} onUpload={() => {}} onTry={() => {}} />)
   const source = readFileSync(fileURLToPath(new URL('../chat/FirstRun.tsx', import.meta.url)), 'utf-8')
   const MEASURED = ['text-muted-foreground', 'text-foreground', 'text-destructive', 'bg-primary', 'text-primary-foreground', 'bg-muted', 'border-border']
   const COLOUR = /\b(?:text|bg|border|outline)-(?:muted-foreground|primary-foreground|foreground|background|muted|destructive|border|primary|ring)(?![A-Za-z-])/g
@@ -227,10 +226,6 @@ describe('the first-run screen', () => {
     expect(link).toContain('focus-visible:')
     expect(button).toContain('focus-visible:')
     for (const el of [link, button]) expect(el).not.toMatch(/tabindex="-1"|aria-disabled|\sdisabled=/)
-  })
-
-  it('announces an error in a status region', () => {
-    expect(html).toContain('role="status"')
   })
 
   it('uses only colours whose contrast is measured in design-tokens.test.ts', () => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { toasts } from "@/toast/useToast";
 
 export type UseCopyToClipboardOptions = {
   copiedDuration?: number;
@@ -41,6 +42,7 @@ export const useCopyToClipboard = ({
           clearTimeout(copiedTimerRef.current);
         }
         setIsCopied(true);
+        toasts.show({ variant: "success", key: "copied", title: "Copied to clipboard" });
         copiedTimerRef.current = setTimeout(() => {
           copiedTimerRef.current = undefined;
           setIsCopied(false);

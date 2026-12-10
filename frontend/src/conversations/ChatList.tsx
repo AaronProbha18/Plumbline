@@ -9,8 +9,6 @@ export type ChatsProps = {
   items: ConversationSummary[]
   /** The chat that is open, if any. */
   currentId?: string
-  /** A failure from the last rename or delete, or ''. */
-  message: string
   onRename: (id: string, title: string) => void
   onDelete: (id: string) => void
 }
@@ -153,11 +151,6 @@ export function ChatList({ chats, onNavigate }: { chats: ChatsProps; onNavigate?
           )
         })}
       </ul>
-      {chats.message && (
-        <p role="status" className="px-2 pt-1 text-xs text-muted-foreground">
-          {chats.message}
-        </p>
-      )}
     </section>
   )
 }

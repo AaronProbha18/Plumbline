@@ -49,7 +49,6 @@ export default function App() {
       chats={{
         items: conversations.conversations,
         currentId: page === 'chat' ? next.id : undefined,
-        message: conversations.message,
         onRename: (id, title) => void conversations.rename(id, title),
         onDelete: (id) => {
           const chat = conversations.conversations.find((c) => c.conversation_id === id)

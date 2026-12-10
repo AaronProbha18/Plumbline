@@ -9,7 +9,6 @@ const other = { conversation_id: 'conv_B', title: 'Pet policy', updated_at: '202
 
 const chats = (extra: Partial<ChatsProps> = {}): ChatsProps => ({
   items: [chat, other],
-  message: '',
   onRename: () => {},
   onDelete: () => {},
   ...extra,
@@ -82,13 +81,6 @@ describe('ChatList', () => {
     expect(actions).not.toMatch(/\bhidden\b|display/) // opacity, so the buttons stay focusable
     expect(html).toContain('aria-label="Rename Refund window"')
     expect(html).toContain('aria-label="Delete Refund window"')
-  })
-
-  it('shows a failure message from the last rename or delete', () => {
-    const html = renderToStaticMarkup(<ChatList chats={chats({ message: "Couldn't delete the chat. Try again." })} />)
-
-    expect(html).toMatch(/<p role="status"[^>]*>Couldn&#x27;t delete the chat\. Try again\.<\/p>/)
-    expect(renderToStaticMarkup(<ChatList chats={chats()} />)).not.toContain('role="status"')
   })
 })
 

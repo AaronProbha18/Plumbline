@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { holdDelete } from '../toast/holdDelete'
+import { useToast } from '../toast/useToast'
 import { type ConversationSummary, conversationUrl, listConversations, renameConversation } from './api'
 
 /** The list fetch as data: the conversations, or null plus the message to show when it failed. */
@@ -11,13 +12,15 @@ export async function loadConversations(): Promise<{ conversations: Conversation
   }
 }
 
+const RENAME_FAILURE = "Couldn't rename the chat. Try again."
+
 /** Renames one chat; returns '' on success (404 = already gone) or the message to show. */
 export async function renameOutcome(id: string, title: string): Promise<string> {
   try {
     const result = await renameConversation(id, title)
     return result.kind === 'invalid' ? 'A title needs 1 to 200 characters.' : ''
   } catch {
-    return "Couldn't rename the chat. Try again."
+    return RENAME_FAILURE
   }
 }
 
@@ -28,6 +31,7 @@ export function useConversations() {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set()) // held deletes: filtered out, so Undo puts the chat back where it was
   const [version, setVersion] = useState(0)
   const refresh = useCallback(() => setVersion((v) => v + 1), [])
+  const toast = useToast()
 
   useEffect(() => {
     let stale = false
@@ -41,10 +45,26 @@ export function useConversations() {
     }
   }, [version])
 
+  // A failed load of the list is an error toast; `message` only ever holds that.
+  useEffect(() => {
+    if (message) toast.show({ variant: 'error', key: 'chats-load-failed', title: message.replace(/ Try again\.$/, ''), detail: 'Try again.' })
+  }, [message, toast])
+
   async function rename(id: string, title: string) {
     const failure = await renameOutcome(id, title)
-    if (failure) setMessage(failure)
-    else refresh()
+    if (!failure) {
+      refresh()
+      toast.show({ variant: 'success', title: `Renamed the chat to '${title}'` })
+      return
+    }
+    const network = failure === RENAME_FAILURE // else the title was refused (422): retrying the same title would fail again
+    toast.show({
+      variant: 'error',
+      key: `rename-failed:${id}`,
+      title: "Couldn't rename the chat",
+      detail: network ? 'Check the connection and try again.' : failure,
+      actions: network ? [{ label: 'Try again', onClick: () => void rename(id, title) }] : undefined,
+    })
   }
 
   /**
@@ -77,5 +97,5 @@ export function useConversations() {
   }
 
   const visible = useMemo(() => conversations.filter((c) => !hidden.has(c.conversation_id)), [conversations, hidden])
-  return { conversations: visible, message, refresh, rename, remove }
+  return { conversations: visible, refresh, rename, remove }
 }
