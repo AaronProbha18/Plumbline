@@ -6,6 +6,8 @@ import type { Scope } from './adapter'
 
 type Props = {
   collections: Collection[]
+  /** Every document, the same count as the chat header. */
+  totalDocuments: number
   scope: Scope
   onChange: (scope: Scope) => void
 }
@@ -14,8 +16,7 @@ const item =
   'flex cursor-default items-center gap-2 rounded-md px-3 py-1.5 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground'
 
 /** What the chat searches: All documents, or the collections ticked. Unticking the last one returns to All documents. */
-export function ScopeMenu({ collections, scope, onChange }: Props) {
-  const total = collections.reduce((n, c) => n + c.document_count, 0) // ponytail: a document in two collections counts twice; the header has the true total
+export function ScopeMenu({ collections, totalDocuments, scope, onChange }: Props) {
   const names = scope?.length ? scope.map((c) => c.name).join(', ') : 'All documents'
   const toggle = (c: Collection, on: boolean) => {
     const rest = (scope ?? []).filter((s) => s.id !== c.id)
@@ -39,7 +40,7 @@ export function ScopeMenu({ collections, scope, onChange }: Props) {
               <Menu.RadioItem value="all" closeOnClick className={item}>
                 <Menu.RadioItemIndicator aria-hidden="true">●</Menu.RadioItemIndicator>
                 <span className="grow">All documents</span>
-                <span className="text-xs text-muted-foreground">{total}</span>
+                <span className="text-xs text-muted-foreground">{totalDocuments}</span>
               </Menu.RadioItem>
               <Menu.RadioItem value="selected" className={item}>
                 <Menu.RadioItemIndicator aria-hidden="true">●</Menu.RadioItemIndicator>

@@ -17,9 +17,9 @@ export function FirstRunView({ error, busy, onUpload, onTry }: ViewProps) {
     <div className="flex h-full items-center justify-center overflow-y-auto p-10">
       <div className="flex w-full max-w-[40rem] flex-col items-center gap-5 text-center">
         <img src="/favicon.svg" alt="" className="size-14 shrink-0" />
-        <h1 className="text-[28px] font-semibold tracking-[-0.02em]">Ask questions about your documents</h1>
+        <h1 className="text-display font-semibold tracking-[-0.02em]">Ask questions about your documents</h1>
         <p className="text-base leading-[1.6] text-muted-foreground">
-          Every answer cites the page it came from, or says the answer isn&apos;t in your documents.
+          Every answer cites the passage it came from, or says the answer isn&apos;t in your documents.
         </p>
         <div className="flex flex-wrap justify-center gap-3">
           <a
@@ -39,7 +39,7 @@ export function FirstRunView({ error, busy, onUpload, onTry }: ViewProps) {
             Try the sample documents
           </Button>
         </div>
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-small text-muted-foreground">
           The samples are four short documents from a fictional outdoor-gear shop.
         </p>
         <p role="status" className="text-sm text-destructive empty:hidden">
@@ -52,7 +52,7 @@ export function FirstRunView({ error, busy, onUpload, onTry }: ViewProps) {
                 {i + 1}
               </span>
               <p className="text-sm font-semibold">{title}</p>
-              <p className="text-[13px] leading-normal text-muted-foreground">{text}</p>
+              <p className="text-small leading-normal text-muted-foreground">{text}</p>
             </li>
           ))}
         </ol>
