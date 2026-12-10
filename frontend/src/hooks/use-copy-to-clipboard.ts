@@ -48,7 +48,7 @@ export const useCopyToClipboard = ({
           setIsCopied(false);
         }, copiedDuration);
       },
-      () => {},
+      () => toasts.show({ variant: "error", key: "copy-failed", title: "Couldn't copy" }),
     );
   };
 
