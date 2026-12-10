@@ -37,7 +37,7 @@ function SourceCard({ c, n, view }: { c: Citation; n: number | null; view: Citat
           {body}
         </button>
       ) : (
-        <div id={id} className={row}>
+        <div id={id} tabIndex={id ? -1 : undefined} className={cn(row, 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring')}>
           {body}
         </div>
       )}

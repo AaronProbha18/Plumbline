@@ -182,7 +182,8 @@ a card with nothing to expand, and adds "Source no longer indexed" when
 numbered chip (numbers by first use) linking to `#source-<message id>-<n>`, and
 a marker with no match stays plain text. If none has an `id`, the markers are
 removed and the cards show title and locator only, without a number. A card is a
-`<button aria-expanded>` when it has a passage, and a plain row otherwise.
+`<button aria-expanded>` when it has a passage, and a plain row otherwise. Activating a chip doesn't navigate (the app routes by URL): it opens its
+card, focuses it and scrolls it into view (`CitationChip`).
 
 **2.3 Failures throw**, so assistant-ui marks the message as failed rather
 than showing partial text:
