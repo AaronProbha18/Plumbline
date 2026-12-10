@@ -24,7 +24,7 @@ function Live() {
 // load after the first render. A read-only thread cannot cancel, so Stop while
 // running is checked by hand (design D6).
 // Synthetic conversation. Cast: only the fields the thread reads are filled in.
-const conversation = (status: 'complete' | 'running', custom: object = {}) =>
+const conversation = (status: 'complete' | 'running', custom: object = {}, answer = 'Items can be returned within 14 days.') =>
   [
     {
       id: 'u1',
@@ -38,21 +38,50 @@ const conversation = (status: 'complete' | 'running', custom: object = {}) =>
       id: 'a1',
       role: 'assistant',
       createdAt: new Date(0),
-      content: [{ type: 'text', text: 'Items can be returned within 14 days.' }],
+      content: [{ type: 'text', text: answer }],
       status: status === 'complete' ? { type: 'complete', reason: 'stop' } : { type: 'running' },
       metadata: { unstable_state: null, unstable_annotations: [], unstable_data: [], steps: [], custom },
     },
   ] as unknown as ThreadMessage[]
 
-function Readonly({ status, custom, messages }: { status: 'complete' | 'running'; custom?: object; messages?: ThreadMessage[] }) {
+function Readonly({ status, custom, answer, messages }: { status: 'complete' | 'running'; custom?: object; answer?: string; messages?: ThreadMessage[] }) {
   return (
     <AssistantRuntimeProvider runtime={useLocalRuntime(createChatAdapter())}>
-      <ReadonlyThreadProvider messages={messages ?? conversation(status, custom)}>
+      <ReadonlyThreadProvider messages={messages ?? conversation(status, custom, answer)}>
         <Thread />
       </ReadonlyThreadProvider>
     </AssistantRuntimeProvider>
   )
 }
+
+describe('citation chips in the thread', () => {
+  const cited = (id: string | null) => ({ citations: [{ id, document_id: 'doc_1', title: 'Handbook', locator: 'p. 2' }], abstained: false })
+
+  it('turns a marker into a "Source 1" link for an answer with ids', () => {
+    const html = renderToStaticMarkup(<Readonly status="complete" custom={cited('c1')} answer="Within 14 days [c1]." />)
+
+    expect(html).toMatch(/<a [^>]*aria-label="Source 1"[^>]*href="#source-a1-1"|<a [^>]*href="#source-a1-1"[^>]*aria-label="Source 1"/)
+    expect(html).not.toContain('[c1]')
+  })
+
+  it('numbers with a plain scan while the answer runs and by parse once it is complete', () => {
+    const custom = { citations: [{ id: 'c1', document_id: 'd1', title: 'A', locator: 'p. 1' }, { id: 'c2', document_id: 'd2', title: 'B', locator: 'p. 2' }], abstained: false }
+    const answer = 'Use `[c1]` as written [c2].'
+
+    // The running thread renders no text yet (static markup), so read the numbers off the cards.
+    // running: the code marker is counted, so A (c1) is Source 1; complete: B (c2) is Source 1.
+    const first = (html: string) => /id="source-a1-1"[\s\S]*?<span class="text-foreground">(\w)</.exec(html)?.[1]
+    expect(first(renderToStaticMarkup(<Readonly status="running" custom={custom} answer={answer} />))).toBe('A')
+    expect(first(renderToStaticMarkup(<Readonly status="complete" custom={custom} answer={answer} />))).toBe('B')
+  })
+
+  it('hides the marker of a chat saved before passages were stored', () => {
+    const html = renderToStaticMarkup(<Readonly status="complete" custom={cited(null)} answer="Within 14 days [c1]." />)
+
+    expect(html).not.toContain('Source 1"')
+    expect(html).not.toContain('[c1]')
+  })
+})
 
 describe('thread controls have accessible names', () => {
   it('shows scroll-to-bottom and Send, and no Stop, on an idle thread', () => {

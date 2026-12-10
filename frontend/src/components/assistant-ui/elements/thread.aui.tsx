@@ -29,10 +29,11 @@ import {
   RefreshCwIcon,
   SquareIcon,
 } from "lucide-react";
-import { useContext, type FC } from "react";
+import { useContext, useMemo, type FC } from "react";
 import { type Citation, type Scope } from "@/chat/adapter";
 import { AddedToUnanswered } from "@/chat/AddedToUnanswered";
 import { Citations } from "@/chat/Citations";
+import { CitationContext, citationView } from "@/chat/citationView";
 import { ScopeChip } from "@/chat/ScopeChip";
 import { ScopeContext } from "@/chat/scopeContext";
 import { ScopeNote } from "@/chat/ScopeNote";
@@ -270,6 +271,15 @@ const AssistantMessage: FC = () => {
   const citations = useAuiState(
     (s) => (s.message.metadata.custom?.citations as Citation[]) ?? NO_CITATIONS,
   );
+  const text = useAuiState((s) =>
+    s.message.content.map((p) => (p.type === "text" ? p.text : "")).join("\n"),
+  );
+  const messageId = useAuiState((s) => s.message.id);
+  const running = useAuiState((s) => s.message.status?.type === "running");
+  const view = useMemo(
+    () => citationView(text, citations, messageId, !running),
+    [text, citations, messageId, running],
+  );
   const abstained = useAuiState((s) => s.message.metadata.custom?.abstained === true);
   // A refusal inside a scope is not added to Unanswered (the server skips it).
   const scoped = useAuiState((s) => !!(s.message.metadata.custom?.scope as Scope | undefined)?.length);
@@ -287,8 +297,10 @@ const AssistantMessage: FC = () => {
         data-slot="aui_assistant-message-content"
         className="text-foreground px-2 leading-relaxed wrap-break-word"
       >
-        <MessagePrimitive.Parts components={{ Text: MarkdownText }} />
-        <Citations citations={citations} />
+        <CitationContext.Provider value={view}>
+          <MessagePrimitive.Parts components={{ Text: MarkdownText }} />
+        </CitationContext.Provider>
+        <Citations citations={citations} view={view} />
         <ScopeNote />
         <AddedToUnanswered abstained={abstained && !scoped} answerId={answerId} />
         <MessageError />
