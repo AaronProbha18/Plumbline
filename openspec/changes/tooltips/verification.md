@@ -1,11 +1,11 @@
 ## Checks Run
 
-Run this session on `feat/213-tooltips` at 7511cc2 (from `frontend/` unless noted):
+Run this session on `feat/213-tooltips` at e2b8c8f (from `frontend/` unless noted):
 
 - `npm run lint` -> exit 0, no findings
 - `npm run build` (`tsc -b && vite build`) -> built, no type errors
-- `npm test` -> 69 files, 603 tests passed
-- `python scripts/check_links.py` (repo root) -> links ok (473 files)
+- `npm test` -> 69 files, 604 tests passed
+- `python scripts/check_links.py` (repo root) -> links ok (474 files)
 - `openspec validate tooltips` -> Change 'tooltips' is valid
 - `uvx pre-commit` -> passed on every commit (run by each commit)
 
@@ -27,7 +27,7 @@ Scenario -> test (`tooltip.dom.test.tsx` = ui, `tooltips.dom.test.tsx` = call si
 | Touch | `ui`: tap opens nothing |
 | Guards | `guards`: 11 views, plus a self-test that fails on a bare button and a native title |
 
-Tests use jsdom, so layout is stubbed (`scrollWidth`/`clientWidth`). UNVERIFIED in a real browser, owner's check: hover delay, focus, touch shows nothing, cut-off measurement, hover reaching a disabled control through its wrapper, the popup arrow.
+Tests use jsdom, so layout is stubbed (`scrollWidth`/`clientWidth`). Browser check (hover delay, focus, touch shows nothing, cut-off measurement, hover reaching a disabled control through its wrapper, the popup arrow): confirmed by the owner, not run by this session.
 
 ## Deviation
 
