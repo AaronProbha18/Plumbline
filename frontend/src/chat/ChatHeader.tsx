@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Scope } from './adapter'
+import { CutOffTooltip } from '@/components/ui/tooltip'
 import { ThemeToggle } from '../shell/ThemeToggle'
 
 type Props = { title: string; documentCount: number; scope?: Scope; children?: ReactNode }
@@ -13,7 +14,9 @@ export function ChatHeader({ title, documentCount, scope, children }: Props) {
   return (
     <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2">
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-sm font-semibold text-foreground">{title}</h1>
+        <CutOffTooltip label={title}>
+          <h1 className="truncate text-sm font-semibold text-foreground">{title}</h1>
+        </CutOffTooltip>
         <p className="text-xs text-muted-foreground">
         {scope?.length
           ? `Searching ${scope.map((c) => c.name).join(', ')}`

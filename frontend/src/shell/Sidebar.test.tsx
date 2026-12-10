@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { ChatsProps } from '../conversations/ChatList'
@@ -135,11 +135,11 @@ describe('Sidebar', () => {
     expect(render('chat', false).match(/<button[^>]*aria-label="Collapse sidebar"[^>]*>/)?.[0]).not.toContain('opacity-0')
   })
 
-  it('has tooltips on the icon-only items, and only when collapsed', () => {
+  it('has tooltips on the icon-only items when collapsed, and on the collapse button in both states', () => {
     const triggers = (html: string) => html.match(/data-slot="tooltip-trigger"/g)?.length ?? 0
 
     expect(triggers(render('chat', true))).toBe(6) // expand, New chat, Documents, Unanswered, Connectors and quality, Docs
-    expect(triggers(render('chat', false))).toBe(0)
+    expect(triggers(render('chat', false))).toBe(1) // collapse
   })
 
   it('expanded offers Collapse', () => {
@@ -162,7 +162,9 @@ describe('Sidebar chat model footer', () => {
     expect(show({ status: 'active', reason: null })).toContain('>Active<')
     const down = show({ status: 'unavailable', reason: 'Model server not reachable' })
     expect(down).toContain('Unavailable')
-    expect(down).toContain('title="Model server not reachable"')
+    expect(down).not.toContain('title=') // the reason is a tooltip on the status, not a native title
+    expect(down.match(/data-slot="tooltip-trigger"/g)).toHaveLength(2) // the collapse button and the status
+    expect(show({ status: 'active', reason: null }).match(/data-slot="tooltip-trigger"/g)).toHaveLength(1)
     expect(down).toContain('aria-label="Unavailable: Model server not reachable"')
   })
 
@@ -202,5 +204,29 @@ describe('Sidebar embedding model marker', () => {
 
   it('is absent without a mismatch', () => {
     expect(render('chat', false, undefined, 'ollama:m')).not.toContain('Embedding model mismatch')
+  })
+})
+
+describe('Sidebar type sizes', () => {
+  const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf-8')
+  const css = read('../index.css')
+  // The type scale's smallest step (--text-caption), in px.
+  const min = Number(/--text-caption:\s*([\d.]+)rem/.exec(css)?.[1]) * 16
+
+  it('uses no arbitrary text size below the scale minimum in Sidebar.tsx and ChatList.tsx', () => {
+    expect(min).toBe(12)
+    for (const file of ['./Sidebar.tsx', '../conversations/ChatList.tsx']) {
+      for (const m of read(file).matchAll(/text-\[([\d.]+)(px|rem)\]/g)) {
+        expect(Number(m[1]) * (m[2] === 'rem' ? 16 : 1), `${file}: ${m[0]}`).toBeGreaterThanOrEqual(min)
+      }
+    }
+  })
+
+  it('sets the group labels and the Chats heading in the scale step, not text-xs', () => {
+    const html = render('chat', false, chats)
+
+    for (const label of ['Knowledge', 'Chats']) {
+      expect(html).toMatch(new RegExp(`<(?:p|h2)[^>]*class="[^"]*\\btext-caption\\b[^"]*"[^>]*>${label}<`))
+    }
   })
 })
