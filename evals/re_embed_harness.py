@@ -8,7 +8,9 @@ Direct-B baselines come from `plumbline-eval` itself, which indexes with the con
     PLUMBLINE_EMBEDDINGS=<B> PLUMBLINE_LLM=... PLUMBLINE_JUDGE_LLM=... \\
       uv run python ../evals/re_embed_harness.py --model-a <A> --reports ../evals/reports/200
 
-UNVERIFIED: not run end to end yet (needs the models; see eval-report.md).
+UNVERIFIED with real models: only smoke-tested with fake models (plumbing, not numbers);
+see eval-report.md. Mid-run it also asks every question through chat.service.answer and
+reports the unanswered rows that created (target 0).
 """
 
 import argparse
@@ -24,6 +26,9 @@ from plumbline.core.settings import Settings
 from plumbline.evals.golden import load_golden
 from plumbline.evals.runner import EVALS_DIR, _isolated_db, _sample
 from plumbline.evals.scoring import aggregate, score_question
+from plumbline.features.chat import service as chat
+from plumbline.features.chat.schemas import ChatRequest, Message
+from plumbline.features.conversations.service import Recorder
 from plumbline.features.documents import service as documents
 from plumbline.infra import models
 from plumbline.infra.pgvector import PgVectorRetriever
@@ -74,9 +79,8 @@ def _connector(name, connector, a, b, settings, llm, judge, sample, reports):
                     conn, f.read_bytes(), f.name, {name: connector}, emb_a, a
                 ).document_id
             ] = f.stem
-        graph = build_graph(
-            PgVectorRetriever(conn, emb_b, b), llm, settings.abstain_threshold
-        )
+        retriever = PgVectorRetriever(conn, emb_b, model=b)
+        graph = build_graph(retriever, llm, settings.abstain_threshold)
 
         def stop_halfway(done, total):
             if total and done >= total // 2:
@@ -89,8 +93,22 @@ def _connector(name, connector, a, b, settings, llm, judge, sample, reports):
         except _Halfway:
             pass
         mid = _score(conn, items, graph, judge, stems, b)
-        # ponytail: unanswered entries for filter-caused abstentions are not checked here;
-        # that path lives in chat.service.answer (unit tested). Add a real /chat pass if needed.
+        # The /chat path: the same `answer` the route calls, with the real recorder and
+        # left-out count. Documents are still on A, so every abstention here is
+        # filter-caused: any unanswered row is a leak (target 0).
+        for item in items:
+            chat.answer(
+                ChatRequest(messages=[Message(role="user", content=item.question)]),
+                search=retriever,
+                llm=llm,
+                recorder=Recorder(conn, settings.llm, b),
+                scoper=lambda ids: None,
+                left_out=lambda s: documents.count_not_searched(conn, b, s),
+                threshold=settings.abstain_threshold,
+            )
+        mid["unanswered_from_filter"] = conn.execute(
+            "SELECT count(*) FROM unanswered_questions"
+        ).fetchone()[0]
         documents.re_embed(
             conn, {}, embeddings=emb_b, model=b, progress=lambda d, t: None
         )
@@ -105,6 +123,8 @@ def _connector(name, connector, a, b, settings, llm, judge, sample, reports):
             result["metrics"],
             "other-model citations:",
             result["citations_from_other_model"],
+            "unanswered from filter:",
+            result.get("unanswered_from_filter"),
         )
 
 
