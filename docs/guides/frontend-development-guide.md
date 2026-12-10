@@ -172,9 +172,18 @@ citations keep `id` and the quoted `text` along with `document_id`, `title` and
 `locator`, and carry `indexed`, so a restored citation with text expands like a
 live one. `id` and `text` are `null` for answers saved before passages were
 kept, and `text` is `null` once its document is deleted; `Citations` then shows
-`title — locator` with nothing to expand, and adds "Source no longer indexed"
-when `indexed` is false. The inline `[c3]` markers in an answer saved before
-passages were kept have no matching label.
+a card with nothing to expand, and adds "Source no longer indexed" when
+`indexed` is false.
+
+**Chips and cards.** The rule is decided per message by `citationView`
+(`chat/citationView.ts`), which `AssistantMessage` provides through
+`CitationContext`. If any citation has an `id` (`id != null`, as restore sends
+`null`), `remarkCitationChips` turns each `[cN]` that matches a citation into a
+numbered chip (numbers by first use. Once the answer is complete they are counted in the same pass, so a marker in code claims none; while it streams a plain scan counts it instead, to avoid a markdown parse per token, so a number can shift once at completion; the link carries `data-citation`, the source title and locator, and a plain `#source-` link is not a chip) linking to `#source-<message id>-<n>`, and
+a marker with no match stays plain text. If none has an `id`, the markers are
+removed and the cards show title and locator only, without a number. A card is a
+`<button aria-expanded>` when it has a passage, and a plain row otherwise. Activating a chip doesn't navigate (the app routes by URL): it opens its
+card, focuses it and scrolls it into view (`CitationChip`).
 
 **2.3 Failures throw**, so assistant-ui marks the message as failed rather
 than showing partial text:
@@ -267,7 +276,8 @@ where the CLI can't reach it), copy each file's `content` to the path the
 CLI would use, and trim it the same way. `components.json` records the
 shadcn config the CLI expects.
 
-**4.2 Native elements first.** `<details>` for expandable citations, and a
+**4.2 Native elements first.** A `<button aria-expanded>` for an expandable
+source card, and a
 real `<input type="file">` inside a `<label>`. Both are keyboard-operable
 and announced by screen readers with no custom code.
 
@@ -285,8 +295,8 @@ for an empty list, so abstentions show no sources without a special case:
   `aria-label` ("Ask a question about your documents"), the file input via
   its `<label>`, icon buttons via `aria-label` or the hidden tooltip text
   ("Send message", "Stop generating", "Copy", "Regenerate", "Scroll to
-  bottom"), suggestions via their text, and each source via its
-  `<summary>`. *Checked by* `src/App.test.tsx` and
+  bottom"), suggestions via their text, each chip via its
+  `aria-label` ("Source N"), and each expandable source card via its text. *Checked by* `src/App.test.tsx` and
   `components/assistant-ui/elements/thread.aui.test.tsx`.
 - **The sidebar:** a `<nav aria-label="Main">`. The current page is `aria-current="page"` on its link. Documents is a real link whose text includes the count ("Documents (n)"). Unanswered is a real link to `/app/unanswered` whose text includes the number of groups in the last 30 days that are not dismissed ("Unanswered (n)"); `App` refreshes it through the adapter's `onAnswer`, which fires after every answer or refusal, and the Unanswered page calls the same refresh after a dismiss or restore. "Connectors and quality" is a real link to `/app/connectors`, marked current there. The Model card above the docs link shows the chat model id and its checked status in words (Checking, Active or Unavailable), never colour alone; the reason is in a tooltip (no native `title`) and in its accessible name, and no UI text says "Configured". `App` re-checks it with `refresh=true` when a chat answer ends in an `error` event. There is no Quality item, no Insights group and no quality state in the sidebar. Collapsed to icons, every item keeps its name as `sr-only` text, and the collapse button is "Collapse sidebar" or "Expand sidebar" with `aria-expanded`. Below `md` a button named "Open menu" opens the sidebar as a drawer, with base-ui's focus trap and Escape. *Checked by* `shell/Sidebar.test.tsx`, `shell/SidebarDrawer.test.tsx`, `shell/AppShell.test.tsx` and `shell/health.dom.test.tsx`.
 - **The Collections panel and row menus:** the panel is a `nav` named Collections whose buttons are named `<name>, <n> documents` and carry `aria-current` on the selected one, with a `role="status"` line "Showing <name>"; each row has chips in a list named `Collections of <title>` and a `Collections for <title>` menu button (Base UI menu: Enter opens, arrows move, Space toggles a checkbox). *Checked by* `collections/collections.dom.test.tsx`, `collections/rows.dom.test.tsx` and `documents/documents.dom.test.tsx`.
