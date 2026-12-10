@@ -7,7 +7,7 @@ A restored chat shows citations as title and locator only, because saving an ans
 ## What Changes
 
 - Saving an answer keeps each citation's `id` and `text` in `answers.citations`, next to the keys kept today.
-- `GET /conversations/{id}` returns `id` and `text` on each turn citation when they were saved. Answers saved before this change return neither.
+- `GET /conversations/{id}` returns `id` and `text` on each turn citation when they were saved. For answers saved before this change both are `null`.
 - A restored citation with text expands like a live one. One without text stays title and locator.
 - Deleting a document clears `text` from every saved citation of that document, in the same transaction as the delete. The card then shows title, locator and "Source no longer indexed".
 - The data-model entry for `answers.citations` and the privacy and your-data pages describe the new contents.

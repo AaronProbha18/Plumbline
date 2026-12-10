@@ -13,7 +13,7 @@ The answer graph puts `id` (`c1`…), `document_id`, `title`, `filename`, `locat
 
 ### Old answers stay as they are
 
-- **Choice**: `id` and `text` are optional on `TurnCitation`; answers saved before this change return neither and render title and locator as today.
+- **Choice**: `id` and `text` are optional on `TurnCitation`; for answers saved before this change restore returns `id` and `text` as `null` and renders title and locator as today. `null`, not an absent key: the service builds each citation with explicit `.get` in the schema's field order, because the response bytes follow the model's field order and a variable key set would change them.
 - **Alternatives**: backfill from the index (the chunk is not identifiable, and may be gone).
 - **Why**: nothing to recover reliably; the existing branch already renders this case.
 - **ADR**: none.
@@ -29,11 +29,11 @@ The answer graph puts `id` (`c1`…), `document_id`, `title`, `filename`, `locat
 
 ```python
 class TurnCitation(BaseModel):
-    id: str | None = None        # "c1"…; absent on answers saved before this change
+    id: str | None = None        # "c1"…; null on answers saved before this change
     document_id: str
     title: str
     locator: str
-    text: str | None = None      # absent before this change, or after the document was deleted
+    text: str | None = None      # null before this change, or after the document was deleted
     indexed: bool
 ```
 
