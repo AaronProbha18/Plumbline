@@ -101,6 +101,17 @@ describe('Sidebar', () => {
     expect(links(render('chat'), '/app/unanswered')[0]).not.toContain('aria-current')
   })
 
+  it('links Settings at the bottom, above the model card and Docs, current only on that page', () => {
+    const html = render('chat', false, undefined, 'fake:chat')
+    const at = ['Connectors and quality', 'Settings', 'fake:chat', 'Docs<'].map((t) => html.indexOf(t))
+
+    expect(at.every((i) => i >= 0)).toBe(true)
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+    expect(links(html, '/app/settings')).toHaveLength(1)
+    expect(links(render('settings'), '/app/settings')[0]).toContain('aria-current="page"')
+    expect(links(render('chat'), '/app/settings')[0]).not.toContain('aria-current')
+  })
+
   it('has no quality state in the sidebar', () => {
     expect(render()).not.toMatch(/Quality: |Passes|Below bar|Not measured/)
   })
@@ -116,7 +127,7 @@ describe('Sidebar', () => {
 
     expect(html).toContain('aria-label="Expand sidebar"')
     expect(html).toContain('aria-expanded="false"')
-    for (const name of ['Plumbline', 'New chat', 'Documents (3)', 'Unanswered (4)', 'Connectors and quality', 'Docs'])
+    for (const name of ['Plumbline', 'New chat', 'Documents (3)', 'Unanswered (4)', 'Connectors and quality', 'Settings', 'Docs'])
       expect(html).toContain(`<span class="sr-only">${name}</span>`)
   })
 
@@ -138,7 +149,7 @@ describe('Sidebar', () => {
   it('has tooltips on the icon-only items, and only when collapsed', () => {
     const triggers = (html: string) => html.match(/data-slot="tooltip-trigger"/g)?.length ?? 0
 
-    expect(triggers(render('chat', true))).toBe(6) // expand, New chat, Documents, Unanswered, Connectors and quality, Docs
+    expect(triggers(render('chat', true))).toBe(7) // expand, New chat, Documents, Unanswered, Connectors and quality, Settings, Docs
     expect(triggers(render('chat', false))).toBe(0)
   })
 

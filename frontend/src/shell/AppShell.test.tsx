@@ -96,6 +96,15 @@ describe('AppShell', () => {
     for (const page of ['chat', 'documents'] as const) expect(render(page)).not.toContain('>Connectors and quality</h1>')
   })
 
+  it('shows the Settings page, with the chat mounted but hidden, on the settings page only', () => {
+    const html = render('settings')
+
+    expect(html).toContain('>Settings</h1>')
+    expect(html.indexOf('<div hidden=""')).toBeGreaterThanOrEqual(0)
+    expect(html.indexOf(THREAD)).toBeLessThan(html.indexOf('>Settings</h1>'))
+    for (const page of ['chat', 'documents'] as const) expect(render(page)).not.toContain('>Settings</h1>')
+  })
+
   it('hides the inline sidebar below md and offers a menu button there', () => {
     const html = render('chat')
 

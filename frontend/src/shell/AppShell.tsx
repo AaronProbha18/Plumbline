@@ -6,6 +6,7 @@ import type { useDocuments } from '../documents/useDocuments'
 import { ConnectorsPage } from '../connectors/ConnectorsPage'
 import type { ChatsProps } from '../conversations/ChatList'
 import type { Saved } from '../conversations/useConversation'
+import { SettingsPage } from '../settings/SettingsPage'
 import { UnansweredPage } from '../unanswered/UnansweredPage'
 import type { useQuality } from '../quality/useQuality'
 import type { Target } from './chatTarget'
@@ -129,6 +130,11 @@ export function AppShell({
         {page === 'unanswered' && (
           <div className="min-h-0 flex-1 overflow-y-auto">
             <UnansweredPage onChanged={onAnswer} />
+          </div>
+        )}
+        {page === 'settings' && (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <SettingsPage />
           </div>
         )}
       </div>
