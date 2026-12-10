@@ -17,7 +17,7 @@ function Harness({ initial = null }: { initial?: Scope }) {
   const [scope, setScope] = useState<Scope>(initial)
   return (
     <ScopeContext.Provider value={scope}>
-      <ScopeMenu collections={collections} scope={scope} onChange={setScope} />
+      <ScopeMenu collections={collections} totalDocuments={4} scope={scope} onChange={setScope} />
       <ScopeChip />
     </ScopeContext.Provider>
   )
@@ -72,9 +72,18 @@ test('All documents clears the scope', async () => {
 
 test('says so when there are no collections', async () => {
   const user = userEvent.setup()
-  render(<ScopeMenu collections={[]} scope={null} onChange={() => {}} />)
+  render(<ScopeMenu collections={[]} totalDocuments={0} scope={null} onChange={() => {}} />)
 
   await user.click(screen.getByRole('button', { name: /Search scope/ }))
 
   expect(await screen.findByText('No collections yet')).toBeTruthy()
+})
+
+test('All documents shows the total passed in, counting documents in no collection', async () => {
+  const user = userEvent.setup()
+  render(<Harness />) // 4 documents, 3 of them in collections
+
+  await user.click(screen.getByRole('button', { name: /Search scope/ }))
+
+  expect((await screen.findByRole('menuitemradio', { name: /All documents/ })).textContent).toContain('4')
 })

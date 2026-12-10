@@ -8,7 +8,7 @@ const DOCS = 'https://plumbline-docs.netlify.app/run/troubleshooting/#embedding-
 const bare = (id: string) => id.replace(/:latest$/, '')
 const CHIP = 'max-w-full rounded-md bg-muted px-1.5 py-px font-mono text-xs break-all text-foreground'
 const BUTTON =
-  'inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold no-underline outline-none focus-visible:ring-3 focus-visible:ring-ring'
+  'inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-small font-semibold no-underline outline-none focus-visible:ring-3 focus-visible:ring-ring'
 
 /**
  * A toast on the chat page when documents were indexed with another embedding model than the
@@ -32,7 +32,7 @@ export function EmbeddingMismatchToast({ indexed, configured, onDismiss }: Props
         <p id="embedding-mismatch-title" className="text-sm leading-[1.4] font-semibold">
           Your documents use a different embedding model
         </p>
-        <p className="text-[13px] leading-normal text-muted-foreground">
+        <p className="text-small leading-normal text-muted-foreground">
           Answers may miss relevant passages until the setting matches.
         </p>
         <p className="flex flex-wrap items-center gap-1.5">
@@ -47,7 +47,7 @@ export function EmbeddingMismatchToast({ indexed, configured, onDismiss }: Props
           <code className={CHIP}>{configured}</code>
         </p>
         {open && (
-          <div id="embedding-mismatch-details" className="flex flex-col gap-2 text-[13px] leading-normal">
+          <div id="embedding-mismatch-details" className="flex flex-col gap-2 text-small leading-normal">
             {sameModelTwoWays && (
               <p className="text-muted-foreground">
                 These may be the same model written two ways. Plumbline compares ids exactly, so write the setting the same
