@@ -38,13 +38,13 @@ class TurnCitation(BaseModel):
 ```
 
 ```sql
--- documents.repo: clear one document's passages from saved answers (UNVERIFIED - confirm by a repo test on Postgres)
+-- documents.repo: clear one document's passages from saved answers (verified by the repo test on Postgres)
 UPDATE answers
 SET citations = (
   SELECT jsonb_agg(CASE WHEN e->>'document_id' = %(doc)s THEN e - 'text' ELSE e END ORDER BY n)
   FROM jsonb_array_elements(citations) WITH ORDINALITY AS t(e, n)
 )
-WHERE citations @> jsonb_build_array(jsonb_build_object('document_id', %(doc)s));
+WHERE citations @> jsonb_build_array(jsonb_build_object('document_id', %(doc)s::text));
 ```
 
 The frontend `Citation` type already has optional `id`, `text` and `indexed`; only its comment changes.
@@ -56,4 +56,4 @@ No migration. `answers.citations` elements gain `id` and `text` keys for new ans
 ## Risks / Open Questions
 
 - The `UPDATE` scans `answers` with a `jsonb @>` filter and no index. Fine at single-user scale; add a GIN index only if delete gets slow.
-- The UPDATE's ordering and the `-` operator behaviour are UNVERIFIED until the repo test runs on Postgres.
+- Verified on Postgres by the repo test: `ORDER BY n` keeps citation order and `e - 'text'` drops only that key. The first draft failed with `AmbiguousParameter` (Postgres could not type `%(doc)s` inside `jsonb_build_object`), fixed with `::text`.
