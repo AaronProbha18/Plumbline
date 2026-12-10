@@ -3,6 +3,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { ChatPane } from './chat/ChatPane'
+import { ChatHeader } from './chat/ChatHeader'
 import { EmbeddingMismatchToast } from './chat/EmbeddingMismatchToast'
 import { ScopedChat } from './chat/ScopedChat'
 import { RowMenu } from './collections/RowMenu'
@@ -116,5 +118,99 @@ describe('the composer', () => {
     const stop = await screen.findByRole('button', { name: 'Stop generating' })
     focus(stop)
     expect(popup()).toBe('Stop generating')
+  })
+})
+
+describe('cut-off text', () => {
+  const FULL = 'A chat title that is much too long to fit in the sidebar'
+  beforeEach(() => {
+    // jsdom does no layout: say that text needs 10 px a character in a 100 px box, and load the clipping the classes give.
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get(this: HTMLElement) { return this.textContent.length * 10 } })
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 100 })
+    document.head.insertAdjacentHTML('beforeend', '<style id="clip">.truncate, .line-clamp-2 { overflow: hidden }</style>')
+  })
+  afterEach(() => {
+    // @ts-expect-error: drop the own property so jsdom's inherited getter is back
+    delete HTMLElement.prototype.scrollWidth
+    // @ts-expect-error: as above
+    delete HTMLElement.prototype.clientWidth
+    document.getElementById('clip')?.remove()
+  })
+
+  // A mouse resting on the element for longer than the delay.
+  const hoverFor500 = (el: HTMLElement) => {
+    vi.useFakeTimers()
+    act(() => {
+      fireEvent.pointerEnter(el, { pointerType: 'mouse' })
+      fireEvent.mouseEnter(el)
+      fireEvent.pointerMove(el, { pointerType: 'mouse' })
+      fireEvent.mouseMove(el)
+    })
+    act(() => void vi.advanceTimersByTime(500))
+    vi.useRealTimers()
+    return popup()
+  }
+  const row = (title: string) => <ChatRowView {...rowProps} chat={{ ...chat, title }} mode="idle" />
+
+  it('shows a cut-off chat title in full on hover and on keyboard focus, and none when it fits', () => {
+    ui(row(FULL))
+    const link = screen.getByRole('link', { name: FULL })
+
+    expect(hoverFor500(link)).toBe(FULL)
+    act(() => fireEvent.mouseLeave(link))
+    focus(link)
+    expect(popup()).toBe(FULL)
+
+    cleanup() // the long title's tooltip is still open; start again with the short one
+    ui(row('Pets'))
+    const fits = screen.getByRole('link', { name: 'Pets' })
+    expect(hoverFor500(fits)).toBeNull()
+    focus(fits)
+    expect(popup()).toBeNull()
+  })
+
+  it('shows the chat header title in full only when it is cut off', () => {
+    ui(<ChatHeader title={FULL} documentCount={1} />)
+    expect(hoverFor500(screen.getByRole('heading', { name: FULL }))).toBe(FULL)
+
+    cleanup()
+    ui(<ChatHeader title="Pets" documentCount={1} />)
+    expect(hoverFor500(screen.getByRole('heading', { name: 'Pets' }))).toBeNull()
+  })
+
+  describe('starter questions', () => {
+    const LONG_Q = 'A starter question that is far too long to fit on two lines of the list'
+    const LONG_SOURCE = 'A document with a very long title.pdf'
+    let questions: object[]
+    beforeEach(() => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) =>
+          url.startsWith('/starter-questions') ? new Response(JSON.stringify({ questions })) : new Response('event: done\ndata: {}\n\n'),
+        ),
+      )
+    })
+    const open = async () => {
+      ui(<ChatPane hasDocuments />)
+      return screen.findByRole('button', { name: /^Ask: / })
+    }
+
+    it('shows a cut-off question and a cut-off source in full, with no native title', async () => {
+      questions = [{ question: LONG_Q, document_id: 'doc_1', document_title: LONG_SOURCE }]
+      const button = await open()
+
+      expect(hoverFor500(button.querySelector('.aui-thread-welcome-suggestion-text-1')!)).toBe(LONG_Q)
+      act(() => fireEvent.mouseLeave(button.querySelector('.aui-thread-welcome-suggestion-text-1')!))
+      expect(hoverFor500(button.querySelector('.aui-thread-welcome-suggestion-text-2')!)).toBe(LONG_SOURCE)
+      expect(document.querySelector('[title]')).toBeNull()
+    })
+
+    it('shows nothing for a question and source that fit', async () => {
+      questions = [{ question: 'Short?', document_id: 'doc_1', document_title: 'Returns' }]
+      const button = await open()
+
+      expect(hoverFor500(button.querySelector('.aui-thread-welcome-suggestion-text-1')!)).toBeNull()
+      expect(hoverFor500(button.querySelector('.aui-thread-welcome-suggestion-text-2')!)).toBeNull()
+    })
   })
 })

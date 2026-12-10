@@ -1,7 +1,7 @@
 import { CheckIcon, MessageCircleIcon, PencilIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { WithTooltip } from '@/components/ui/tooltip'
+import { CutOffTooltip, WithTooltip } from '@/components/ui/tooltip'
 import { isPlainClick, navigate } from '../shell/route'
 import type { ConversationSummary } from './api'
 import { saveAction } from './saveAction'
@@ -93,21 +93,23 @@ export function ChatRowView({
   }
   return (
     <li className="group/row relative">
-      <a
-        href={href}
-        aria-current={current ? 'page' : undefined}
-        onClick={(e) => {
-          if (isPlainClick(e)) {
-            e.preventDefault()
-            navigate(href)
-          }
-          onNavigate?.()
-        }}
-        className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring aria-[current=page]:bg-muted aria-[current=page]:font-medium"
-      >
-        <MessageCircleIcon aria-hidden="true" className="size-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{chat.title}</span>
-      </a>
+      <CutOffTooltip label={chat.title} side="right">
+        <a
+          href={href}
+          aria-current={current ? 'page' : undefined}
+          onClick={(e) => {
+            if (isPlainClick(e)) {
+              e.preventDefault()
+              navigate(href)
+            }
+            onNavigate?.()
+          }}
+          className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring aria-[current=page]:bg-muted aria-[current=page]:font-medium"
+        >
+          <MessageCircleIcon aria-hidden="true" className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1 truncate">{chat.title}</span>
+        </a>
+      </CutOffTooltip>
       {/* Shown on hover and on keyboard focus (opacity, not display, so they stay focusable), and always
           on touch screens, which have no hover. */}
       <div className="absolute inset-y-0 right-1 flex items-center gap-0.5 rounded-md bg-muted opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100">

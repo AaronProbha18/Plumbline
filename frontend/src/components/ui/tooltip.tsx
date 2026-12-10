@@ -1,7 +1,7 @@
 "use client"
 
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
-import type { ReactElement } from "react"
+import { type ReactElement, useState } from "react"
 import { cn } from "@/lib/utils"
 
 /** The one provider, at the app root: a 500 ms delay on the first hover, then no delay to a neighbouring trigger (Base UI's group, `timeout` 400 ms by default). */
@@ -82,4 +82,39 @@ function WithTooltip({
   )
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, WithTooltip }
+/** Whether `trigger`, or an element inside it, is clipped (`truncate` or `line-clamp-*`: overflow hidden) and its content does not fit. */
+const isCutOff = (trigger: Element | null) =>
+  !!trigger &&
+  [trigger, ...trigger.querySelectorAll("*")].some(
+    (el) =>
+      el instanceof HTMLElement &&
+      getComputedStyle(el).overflow !== "visible" &&
+      (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight)
+  )
+
+/**
+ * A tooltip with the full `label` on `children` (one element), shown only while it is cut off. It is measured when the tooltip
+ * would open, so a resize needs no observer. Put it on the focusable element so the keyboard gets it too.
+ */
+function CutOffTooltip({
+  label,
+  side,
+  children,
+}: {
+  label: string
+  side?: "top" | "bottom" | "left" | "right"
+  children: ReactElement
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Tooltip
+      open={open}
+      onOpenChange={(next, { trigger }) => setOpen(next && isCutOff(trigger ?? null))}
+    >
+      <TooltipTrigger render={children} />
+      <TooltipContent side={side}>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, WithTooltip, CutOffTooltip }
