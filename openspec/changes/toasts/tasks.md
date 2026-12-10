@@ -9,7 +9,7 @@ Execution starts after #215 (#209) merges and `main` is merged into this branch 
 
 - [x] 2.1 Chat delete through `holdDelete`: hidden at once; the open chat moves to a new chat when the toast shows; Undo restores it and returns to it. Tests
 - [x] 2.2 Collection delete through `holdDelete`: hidden from the Documents panel and the scope menu; a selected scope resets to "All documents" and comes back on Undo. Tests
-- [ ] 2.3 Document delete: the confirmation stays, then a plain success toast, no Undo. Unanswered: the dismiss Undo bar becomes a success toast with Undo calling the restore endpoint, using the shared 10 s window (today it's 8 s, `UnansweredPage.tsx:359`; the PR says so). Tests
+- [x] 2.3 Document delete: the confirmation stays, then a plain success toast, no Undo. Unanswered: the dismiss Undo bar becomes a success toast with Undo calling the restore endpoint, using the shared 10 s window (today it's 8 s, `UnansweredPage.tsx:359`; the PR says so). Tests
 
 ## 3. Other results
 

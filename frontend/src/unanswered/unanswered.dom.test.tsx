@@ -164,18 +164,19 @@ test('Undo after a dismiss restores the question', async () => {
   render(<App />)
 
   await user.click(await screen.findByRole('button', { name: 'Dismiss: Refund window?' }))
+  expect(await screen.findByText("Dismissed 'Refund window?'")).toBeTruthy()
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
 
   expect(api.restored).toEqual(['uq_1'])
   expect(await screen.findByText('Refund window?')).toBeTruthy()
 })
 
-test('the Undo toast goes away after eight seconds', async () => {
+test('the Undo toast goes away after ten seconds', async () => {
   stubApi([row('uq_1', 'Refund window?', 'not_in_documents')])
   const real = globalThis.setTimeout
   let hide: (() => void) | undefined
   vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number, ...args: unknown[]) => {
-    if (ms === 8000) {
+    if (ms === 10_000) {
       hide = fn
       return 0
     }
@@ -188,7 +189,7 @@ test('the Undo toast goes away after eight seconds', async () => {
   expect(await screen.findByRole('button', { name: 'Undo' })).toBeTruthy()
   await act(async () => hide!())
 
-  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull())
 })
 
 test('the Open and Dismissed tabs show their counts, which follow a dismiss', async () => {

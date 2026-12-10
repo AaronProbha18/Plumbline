@@ -9,7 +9,7 @@ const json = (body: unknown, status = 200) =>
 const doc = (id: string, title: string) => ({ document_id: id, title, connector: 'pdf', created_at: '2026-01-01T00:00:00Z', collections: [] as { id: string; name: string }[] })
 
 // A stateful stub of the documents API; an unknown request throws so a missed endpoint fails the test.
-function stubApi(documents: ReturnType<typeof doc>[], collections: { id: string; name: string; document_count: number }[] = [], connectors: unknown[] | null = null) {
+function stubApi(documents: ReturnType<typeof doc>[], collections: { id: string; name: string; document_count: number }[] = [], connectors: unknown[] | null = null, failDeletes = 0) {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }) // jsdom has none
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
@@ -25,6 +25,7 @@ function stubApi(documents: ReturnType<typeof doc>[], collections: { id: string;
       return json({ title: 'Uploaded Guide', chunks: 3 }, 201)
     }
     if (method === 'DELETE' && path.startsWith('/documents/')) {
+      if (failDeletes-- > 0) return json({}, 500)
       documents.splice(documents.findIndex((d) => `/documents/${d.document_id}` === path), 1)
       return new Response(null, { status: 204 })
     }
@@ -71,6 +72,24 @@ test('delete removes the document from the list and the sidebar count', async ()
   expect(await screen.findByText('Sample Policy')).toBeTruthy()
   expect(screen.queryByText('Old Notes')).toBeNull()
   expect((await screen.findAllByRole('link', { name: 'Documents (1)' })).length).toBeGreaterThan(0)
+  expect(screen.getByText("Deleted 'Old Notes'")).toBeTruthy() // a plain success toast: no Undo
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+})
+
+test('a failed delete keeps the document and offers Try again in an error toast', async () => {
+  stubApi([doc('doc_1', 'Sample Policy'), doc('doc_2', 'Old Notes')], [], null, 1)
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Delete Old Notes' }))
+  await user.click(await screen.findByRole('button', { name: 'Delete' }))
+
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't delete 'Old Notes'")
+  expect(screen.getByText('Old Notes')).toBeTruthy()
+
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByText("Deleted 'Old Notes'")).toBeTruthy()
+  expect(screen.queryByText('Old Notes')).toBeNull()
 })
 
 test('the collections panel filters the list and announces the current collection', async () => {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { toasts } from '../toast/useToast'
 import { type DocumentSummary, deleteDocument, indexSamples, listDocuments } from './api'
 
 /** Deletes one document; returns '' on success (404 = already gone) or the message to show. */
@@ -53,9 +54,18 @@ export function useDocuments() {
   }, [version])
 
   async function remove(d: DocumentSummary) {
-    const failure = await deleteOutcome(d.document_id)
-    if (failure) setMessage(failure)
-    else refresh()
+    if (await deleteOutcome(d.document_id)) {
+      toasts.show({
+        variant: 'error',
+        key: `delete-failed:document:${d.document_id}`,
+        title: `Couldn't delete '${d.title}'`,
+        detail: 'Nothing was removed. Try again.',
+        actions: [{ label: 'Try again', onClick: () => void remove(d) }],
+      })
+      return
+    }
+    toasts.show({ variant: 'success', title: `Deleted '${d.title}'` }) // no Undo: restoring a document would mean indexing it again
+    refresh()
   }
 
   return { documents, loaded, message, refresh, remove }

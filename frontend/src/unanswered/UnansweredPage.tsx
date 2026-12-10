@@ -1,10 +1,11 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { RefreshCwIcon, Undo2Icon, UploadIcon, XIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { REASONS } from '../feedback/reasons'
 import { PageBody, PageHeader } from '../shell/PageHeader'
 import { isPlainClick, navigate } from '../shell/route'
+import { useToast } from '../toast/useToast'
 import type { DismissalReason, Job, Range, UnansweredCounts, UnansweredItem } from './api'
 import { useRecheckAllJob } from './useRecheckAllJob'
 import { useUnanswered } from './useUnanswered'
@@ -151,11 +152,9 @@ type ViewProps = {
   rowState?: Record<string, RowState>
   /** What the last re-check resolved, announced politely. */
   notice?: string
-  /** The question just dismissed, offered back with Undo. */
-  undo?: { id: string; question: string } | null
 }
 
-export function UnansweredView({ items, counts, message, days, onDays, onDismiss, dismissed, onDismissed, onRestore, onRecheck, onRecheckAll, progress = '', running = false, rowState = {}, notice = '', undo }: ViewProps) {
+export function UnansweredView({ items, counts, message, days, onDays, onDismiss, dismissed, onDismissed, onRestore, onRecheck, onRecheckAll, progress = '', running = false, rowState = {}, notice = '' }: ViewProps) {
   const total = dismissed ? counts.dismissed : counts.open
   return (
     <div className="flex min-h-full flex-col">
@@ -289,19 +288,6 @@ export function UnansweredView({ items, counts, message, days, onDays, onDismiss
         {total > items.length && (
           <p className="text-small text-muted-foreground">{`Showing the ${items.length} most recent of ${total}`}</p>
         )}
-        {undo && (
-          <div role="status" className="flex items-center gap-3 self-start rounded-[10px] bg-foreground py-2.5 pr-3 pl-4 text-sm text-background">
-            Dismissed "{undo.question}"
-            <button
-              type="button"
-              onClick={() => onRestore(undo.id)}
-              className={`inline-flex min-h-8 items-center gap-1.5 rounded-md bg-background/15 px-2.5 text-small font-semibold ${FOCUS}`}
-            >
-              <Undo2Icon aria-hidden="true" className="size-3.5 shrink-0" />
-              Undo
-            </button>
-          </div>
-        )}
         <p className="text-small text-muted-foreground">
           {dismissed
             ? 'Dismissed questions stay hidden from the list and the sidebar count. Restoring one brings it back with its full count.'
@@ -326,7 +312,7 @@ function progressText(job: Job | null, lost: boolean): string {
 export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
   const [days, setDays] = useState<Range>(30)
   const [dismissed, setDismissed] = useState(false)
-  const [undo, setUndo] = useState<{ id: string; question: string } | null>(null)
+  const toast = useToast()
   const [rowState, setRowState] = useState<Record<string, RowState>>({})
   const [notice, setNotice] = useState('')
   const { items, counts, message, refresh, dismiss, restore, recheck } = useUnanswered(days, dismissed)
@@ -353,12 +339,10 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
       onChanged?.()
     }
   }
+  const restoreAndRefresh = async (id: string) => {
+    if (await restore(id)) onChanged?.()
+  }
   const progress = hideProgress ? '' : progressText(job, lost)
-  useEffect(() => {
-    if (!undo) return
-    const timer = setTimeout(() => setUndo(null), 8000)
-    return () => clearTimeout(timer)
-  }, [undo])
   return (
     <UnansweredView
       items={items}
@@ -368,19 +352,17 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
       onDays={setDays}
       onDismiss={async (item, body) => {
         if (await dismiss(item.id, body)) {
-          setUndo({ id: item.id, question: item.question })
+          toast.show({
+            variant: 'success',
+            title: `Dismissed '${item.question}'`,
+            actions: [{ label: 'Undo', onClick: () => void restoreAndRefresh(item.id) }],
+          })
           onChanged?.()
         }
       }}
       dismissed={dismissed}
-      onDismissed={(next) => {
-        setUndo(null)
-        setDismissed(next)
-      }}
-      onRestore={async (id) => {
-        setUndo(null)
-        if (await restore(id)) onChanged?.()
-      }}
+      onDismissed={setDismissed}
+      onRestore={restoreAndRefresh}
       onRecheck={(item) => {
         setHideProgress(true)
         checkRow(item)
@@ -394,7 +376,6 @@ export function UnansweredPage({ onChanged }: { onChanged?: () => void }) {
       running={running}
       rowState={rowState}
       notice={notice}
-      undo={undo}
     />
   )
 }
