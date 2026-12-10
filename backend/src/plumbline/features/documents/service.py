@@ -8,7 +8,7 @@ from typing import Any
 import psycopg
 
 import plumbline.features.collections.service as collections_service
-from plumbline.core.errors import NotFound, safe_parse_message
+from plumbline.core.errors import Conflict, NotFound, safe_parse_message
 from plumbline.core.protocols import JobRunner
 from plumbline.features.documents import repo
 from plumbline.ingest import ParseError
@@ -20,6 +20,8 @@ from plumbline.ingest.pipeline import (
 )
 
 log = logging.getLogger(__name__)
+
+_PROBE = "dimension probe"
 
 
 def _queue_starter_questions(runner: JobRunner) -> None:
@@ -113,6 +115,23 @@ def embedding_status(conn: psycopg.Connection, configured: str | None) -> dict:
         "indexed": indexed,
         "unrecorded": repo.count_unrecorded(conn),
     }
+
+
+def start_re_embed(
+    conn: psycopg.Connection, runner: JobRunner, embeddings: object
+) -> tuple[str, bool]:
+    """Submit a `re_embed` job after checking the configured model's vectors fit the
+    `chunks.embedding` column. Returns `(job_id, created)`; `created` is False when one
+    is already running. Raises Conflict on a different dimension, before any job row
+    is created or vector written."""
+    got = len(embeddings.embed_query(_PROBE))
+    stored = repo.column_dimension(conn)
+    if got != stored:
+        raise Conflict(
+            f"The configured embedding model makes {got}-dimension vectors, but the"
+            f" index stores {stored}. Changing the dimension needs a migration."
+        )
+    return runner.submit("re_embed", {})
 
 
 def list_documents(conn: psycopg.Connection) -> list[dict]:

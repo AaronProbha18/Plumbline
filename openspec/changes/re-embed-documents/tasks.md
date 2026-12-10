@@ -3,7 +3,7 @@ Backend first. The frontend tasks (group 3) wait on #212. Add `status:blocked` o
 ## 1. Backend foundation
 
 - [x] 1.1 Migration `0012` widens `jobs_kind_check` to add `re_embed` (downgrade fails with "delete re_embed jobs first" if such rows exist), and the same task updates `datamodel/models/plumbline/domains/rag/tables/jobs.yaml`. `make validate test` in `datamodel/` passes, and a test shows the one-active-per-kind index covers `re_embed`
-- [ ] 1.2 Dimension probe: embed one string, read the column's dimension (`atttypmod`; else `vector_dims()` on a row; with no rows, the column type), and return 409 with the migration message on a mismatch, with no job row and no writes. Tests for match, mismatch and an empty table
+- [x] 1.2 Dimension probe: embed one string, read the column's dimension (`atttypmod`; else `vector_dims()` on a row; with no rows, the column type), and return 409 with the migration message on a mismatch, with no job row and no writes. Tests for match, mismatch and an empty table
 - [ ] 1.3 The `re_embed` job: per-document transactions updating vectors in place, then `embedding_model`; selects pending documents from the table each round. Tests: A to B with starter questions kept, an interrupt and re-run, an upload during a run skipped, a document deleted mid-run
 
 ## 2. Backend behaviour

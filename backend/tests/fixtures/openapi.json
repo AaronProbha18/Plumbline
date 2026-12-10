@@ -664,7 +664,8 @@
           "kind": {
             "enum": [
               "recheck_all",
-              "starter_questions"
+              "starter_questions",
+              "re_embed"
             ],
             "title": "Kind",
             "type": "string"

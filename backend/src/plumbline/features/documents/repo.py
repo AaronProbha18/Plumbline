@@ -40,6 +40,15 @@ def fill_unrecorded_model(conn: psycopg.Connection, model: str) -> int:
     ).rowcount
 
 
+def column_dimension(conn: psycopg.Connection) -> int:
+    """The dimension of `chunks.embedding`, read from the catalogue (pgvector's type
+    modifier). Needs no rows."""
+    return conn.execute(
+        "SELECT atttypmod FROM pg_attribute"
+        " WHERE attrelid = 'chunks'::regclass AND attname = 'embedding'"
+    ).fetchone()[0]
+
+
 def clear_saved_passages(conn: psycopg.Connection, public_id: str) -> None:
     """Remove `text` from every saved citation of this document; the rest stays, in order."""
     conn.execute(
