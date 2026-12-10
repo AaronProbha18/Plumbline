@@ -268,7 +268,11 @@ const AssistantMessage: FC = () => {
     s.message.content.map((p) => (p.type === "text" ? p.text : "")).join("\n"),
   );
   const messageId = useAuiState((s) => s.message.id);
-  const view = useMemo(() => citationView(text, citations, messageId), [text, citations, messageId]);
+  const running = useAuiState((s) => s.message.status?.type === "running");
+  const view = useMemo(
+    () => citationView(text, citations, messageId, !running),
+    [text, citations, messageId, running],
+  );
   const abstained = useAuiState((s) => s.message.metadata.custom?.abstained === true);
   // A refusal inside a scope is not added to Unanswered (the server skips it).
   const scoped = useAuiState((s) => !!(s.message.metadata.custom?.scope as Scope | undefined)?.length);

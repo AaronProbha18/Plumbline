@@ -64,6 +64,17 @@ describe('citation chips in the thread', () => {
     expect(html).not.toContain('[c1]')
   })
 
+  it('numbers with a plain scan while the answer runs and by parse once it is complete', () => {
+    const custom = { citations: [{ id: 'c1', document_id: 'd1', title: 'A', locator: 'p. 1' }, { id: 'c2', document_id: 'd2', title: 'B', locator: 'p. 2' }], abstained: false }
+    const answer = 'Use `[c1]` as written [c2].'
+
+    // The running thread renders no text yet (static markup), so read the numbers off the cards.
+    // running: the code marker is counted, so A (c1) is Source 1; complete: B (c2) is Source 1.
+    const first = (html: string) => /id="source-a1-1"[\s\S]*?<span class="text-foreground">(\w)</.exec(html)?.[1]
+    expect(first(renderToStaticMarkup(<Readonly status="running" custom={custom} answer={answer} />))).toBe('A')
+    expect(first(renderToStaticMarkup(<Readonly status="complete" custom={custom} answer={answer} />))).toBe('B')
+  })
+
   it('hides the marker of a chat saved before passages were stored', () => {
     const html = renderToStaticMarkup(<Readonly status="complete" custom={cited(null)} answer="Within 14 days [c1]." />)
 

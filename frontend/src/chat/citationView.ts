@@ -19,21 +19,26 @@ export type CitationView = {
 /** No view (a text rendered outside an answer): markers stay as written. */
 export const CitationContext = createContext<CitationView | null>(null)
 
-export function citationView(text: string, citations: Citation[], messageId: string): CitationView {
+/**
+ * `parse` is false while the answer streams: a parse per token costs tens of ms on a long answer, so
+ * numbers come from a plain scan of the raw text (code-unaware) and may shift once when it completes.
+ */
+export function citationView(text: string, citations: Citation[], messageId: string, parse = true): CitationView {
   // restore sends `id: null` (not absent) for these chats, hence `!= null`
   if (!citations.some((c) => c.id != null)) return { messageId, numbers: null, sources: new Map() }
   const known = new Set(citations.map((c) => c.id))
   const numbers = new Map<string, number>()
-  // the rendering pass itself, over the same parse, so a marker in code claims no number
-  rewriteMarkers(
-    parser.parse(text) as Node,
-    (id) => {
-      if (!known.has(id)) return undefined
-      if (!numbers.has(id)) numbers.set(id, numbers.size + 1)
-      return numbers.get(id)
-    },
-    (n) => ({ type: 'text', value: String(n) }),
-  )
+  const resolve = (id: string) => {
+    if (!known.has(id)) return undefined
+    if (!numbers.has(id)) numbers.set(id, numbers.size + 1)
+    return numbers.get(id)
+  }
+  if (parse) {
+    // the rendering pass itself, over the same parse, so a marker in code claims no number
+    rewriteMarkers(parser.parse(text) as Node, resolve, (n) => ({ type: 'text', value: String(n) }))
+  } else {
+    for (const [, id] of text.matchAll(/\[(c\d+)\]/g)) resolve(id)
+  }
   const sources = new Map<number, { title: string; locator: string }>()
   for (const c of citations) {
     const n = c.id ? numbers.get(c.id) : undefined

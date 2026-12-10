@@ -124,4 +124,21 @@ describe('citation chips', () => {
 
     expect([...view.numbers!]).toEqual([['c2', 1]])
   })
+
+  it('numbers by a plain scan while streaming, so a marker in code is counted until the answer completes', () => {
+    const text = 'Write `[c1]` like so [c2].'
+    const citations = [cite('c1'), cite('c2')]
+
+    // parse: false is the streaming path: no markdown parse, so code is not seen
+    expect(citationView(text, citations, 'm1', false).numbers).toEqual(new Map([['c1', 1], ['c2', 2]]))
+    expect(citationView(text, citations, 'm1').numbers).toEqual(new Map([['c2', 1]]))
+  })
+
+  it('keeps the per-message rule and the sources map on the streaming path', () => {
+    expect(citationView('Hi [c1].', [cite(null)], 'm1', false).numbers).toBeNull()
+    const view = citationView('A [c9] B [c2].', [cite('c1'), cite('c2', 'Handbook', 'p. 2')], 'm1', false)
+
+    expect([...view.numbers!]).toEqual([['c2', 1]]) // c9 is invented
+    expect(view.sources).toEqual(new Map([[1, { title: 'Handbook', locator: 'p. 2' }]]))
+  })
 })
