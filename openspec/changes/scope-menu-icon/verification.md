@@ -22,8 +22,8 @@ jsdom evaluates no media queries, so these tests assert the `sm:` classes and DO
 - Task 1.3 is skipped and unticked: #213 is not on `main` (it is open as PR #226). #213 adds the collapsed trigger's tooltip ("Search scope: …") and the cut-off-title tooltip. Its plan carries the matching note.
 - `docs/use/asking-questions.md` gained one sentence saying the menu shows only its icon on a narrow screen. No other doc describes the narrow layout.
 
-## Pending
-- Owner's browser check at 360 px and 320 px: a long title truncates, the icon and toggle stay on row 1, the menu opens from the icon.
+## Browser check
+Owner's check at 360 px and 320 px (a long title truncates, the icon and toggle stay on row 1, the menu opens from the icon): PASS.
 
 ## Verdict
-PASS for the automated checks. The browser check is open.
+PASS.
