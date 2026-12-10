@@ -259,3 +259,23 @@ test('dropping a rejected type shows exactly the error the picker shows, with an
   expect(picked).toBe("notes.txt wasn't added. Plumbline reads .docx and .pdf files.")
   expect(await shown('drop')).toBe(picked)
 })
+
+// "Duplicate upload feedback" (chat-ui spec): an already-indexed file says so, whichever way it arrives.
+test('an already-indexed file says it is already indexed, from the drop strip and from the Upload button', async () => {
+  stubApi([doc('doc_1', 'Sample Policy')])
+  const inner = fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) =>
+    init?.method === 'POST' && new URL(url, 'http://x').pathname === '/documents' ? json({ title: 'Sample Policy', chunks: 3 }, 200) : inner(url, init),
+  )
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText('Sample Policy', { selector: 'span' })
+  const file = () => new File(['%PDF-1.4 synthetic'], 'policy.pdf', { type: 'application/pdf' })
+
+  fireEvent.drop(screen.getByText(/Drop a PDF or Word document here/), { dataTransfer: { files: [file()] } })
+  expect(await screen.findByText('"Sample Policy" is already indexed.')).toBeTruthy()
+
+  // Clear the message by uploading through the button's input, then check it appears again.
+  await user.upload(screen.getByLabelText('Upload a PDF or Word document'), new File(['x'], 'other.pdf', { type: 'application/pdf' }))
+  expect(await screen.findByText('"Sample Policy" is already indexed.')).toBeTruthy()
+})
