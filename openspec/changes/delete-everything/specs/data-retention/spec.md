@@ -30,9 +30,10 @@ The system SHALL provide `POST /data/delete-everything`, taking `confirm` and `i
 
 #### Scenario: Active job survives
 
-- **GIVEN** a `recheck_all` job that is queued or running
+- **GIVEN** a `recheck_all` or `starter_questions` job that is queued or running
 - **WHEN** delete-everything runs
-- **THEN** the job's row stays, it finishes with the missing questions counted as failed, and a new re-check can't start while it is active
+- **THEN** the job's row stays and the job finishes without failing, and a new job of that kind can't start while it is active
+- **AND** a `recheck_all` job counts the missing questions as failed, and a `starter_questions` job skips the deleted documents and writes no questions for them
 
 #### Scenario: Safe response
 

@@ -1,6 +1,6 @@
 ## Context
 
-History lives in `conversations`, `answers` (with stored passages since #218), `feedback` and `unanswered_questions`. Documents cascade to `chunks`, `document_collections`, `starter_questions` and `starter_question_runs`. `answers.conversation_id` is `ON DELETE SET NULL`, `feedback.answer_id` is `ON DELETE CASCADE`, and `unanswered_questions.resolved_document_id` is `ON DELETE SET NULL`. `jobs` has one kind, `recheck_all`, whose `payload` and `result` hold only public ids, and a unique partial index allowing one queued or running row per kind. Jobs end in `JobRunner._finish` (`infra/jobs.py:134`), on a stale runner at submit (`:72`), and in `recover_interrupted` at startup (`:94`). The candidates file comes from the developer CLI `plumbline-feedback-export` and is never written by the app. The app has no CORS middleware.
+History lives in `conversations`, `answers` (with stored passages since #218), `feedback` and `unanswered_questions`. Documents cascade to `chunks`, `document_collections`, `starter_questions` and `starter_question_runs`. `answers.conversation_id` is `ON DELETE SET NULL`, `feedback.answer_id` is `ON DELETE CASCADE`, and `unanswered_questions.resolved_document_id` is `ON DELETE SET NULL`. `jobs` has two kinds, `recheck_all` and `starter_questions` (migration 0009), whose `payload` and `result` hold only public ids, and a unique partial index allowing one queued or running row per kind. Jobs end in `JobRunner._finish` (`infra/jobs.py:134`), on a stale runner at submit (`:72`), and in `recover_interrupted` at startup (`:94`). The candidates file comes from the developer CLI `plumbline-feedback-export` and is never written by the app. The app has no CORS middleware.
 
 ## Decisions
 
@@ -16,7 +16,7 @@ History lives in `conversations`, `answers` (with stored passages since #218), `
 ### Order and scope of the deletes
 
 - **Choice**: `feedback`, `answers`, `conversations`, `unanswered_questions`, then `jobs WHERE state IN ('succeeded','failed')`. With `include_documents`, also `documents`, which cascades to chunks, membership and starter questions. `collections` are kept (empty after a documents delete), matching #191's criterion "collection membership". Queued and running jobs are never touched.
-- **Why**: a running `recheck_all` counts each id it can no longer find as `failed` and goes on (`unanswered/service.py:153`). It records nothing new, so it can't recreate deleted rows. Its own row stays, and the one-active-per-kind index is untouched.
+- **Why**: delete-everything leaves both kinds running. A running `recheck_all` counts each id it can no longer find as `failed` and goes on (`unanswered/service.py:153`). It records nothing new, so it can't recreate deleted rows. Its own row stays, and the one-active-per-kind index is untouched. A running `starter_questions` sweep already skips a deleted document: `process_document` stores nothing and returns 0 kept when `lock_document` finds it gone (`starter_questions/service.py`), and `_record_failure` does nothing for it. Task 1.4 pins that with a test rather than changing code, unless the test shows a gap.
 - **ADR**: none.
 
 ### How the API action is protected
