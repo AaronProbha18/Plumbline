@@ -18,4 +18,4 @@
 
 ## 5. Verify
 
-- [ ] 5.1 Frontend lint, typecheck and tests, `openspec validate theme-tokens-and-switch`. Manual: cycle the control in each scheme, reload with each choice and look for a flash, check that the #187 toast reads in both themes. Record in `verification.md`.
+- [x] 5.1 Frontend lint, typecheck and tests, `openspec validate theme-tokens-and-switch`. Manual: cycle the control in each scheme, reload with each choice and look for a flash, check that the #187 toast reads in both themes. Record in `verification.md`.

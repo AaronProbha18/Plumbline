@@ -48,3 +48,17 @@ The destructive button's resting surface was `/10` (light) and `dark:/20`, and i
 ### Note on commit ced5a01
 
 Commit ced5a01 fails 2 tests (two `design-tokens.test.ts` checks read the new `text-` size names as colours). 90f66d4 fixes it. History is left as is because the PR is squash-merged.
+
+## Task 5.1: manual browser check
+
+Owner-verified on 2026-12-10 with `npm run dev`. All seven steps passed:
+
+1. The switch toggles in both themes, in a chat and on another page.
+2. Reloading shows no flash, with or without a stored key.
+3. With no stored key, the app follows an OS theme change while open.
+4. At 360px the switch stays on the title row.
+5. The focus ring shows on the switch.
+6. Under reduced motion the knob jumps and does not slide.
+7. The #187 toast and the destructive button hover read correctly in both themes.
+
+The knob stays `bg-primary`, a neutral knob in each theme, by the owner's decision.
