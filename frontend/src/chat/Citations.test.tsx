@@ -39,9 +39,25 @@ describe('Citations', () => {
     expect(html).toContain('&lt;script&gt;')
   })
 
-  it('shows a restored citation as a plain row, with nothing to expand', () => {
+  it('expands a restored citation that kept its passage, like a live one', () => {
     const html = renderToStaticMarkup(
-      <Citations citations={[{ document_id: 'doc_1', title: 'Returns Policy', locator: 'p. 1', indexed: true }]} />,
+      <Citations
+        citations={[
+          { id: 'c1', document_id: 'doc_1', title: 'Returns Policy', locator: 'p. 1', text: 'Within 14 days.', indexed: true },
+        ]}
+      />,
+    )
+
+    expect(html).toMatch(/<details><summary[^>]*>\[c1\] Returns Policy — p\. 1<\/summary>/)
+    expect(html).toMatch(/<blockquote[^>]*>Within 14 days\.<\/blockquote>/)
+    expect(html).not.toContain('no longer indexed')
+  })
+
+  it('shows a restored citation saved without a passage as a plain row, with nothing to expand', () => {
+    const html = renderToStaticMarkup(
+      <Citations
+        citations={[{ id: null, document_id: 'doc_1', title: 'Returns Policy', locator: 'p. 1', text: null, indexed: true }]}
+      />,
     )
 
     expect(html).toContain('Returns Policy — p. 1')
@@ -49,16 +65,18 @@ describe('Citations', () => {
     expect(html).not.toContain('no longer indexed')
   })
 
-  it('notes a source that is no longer indexed, and keeps the citation', () => {
+  it('notes a source that is no longer indexed, and keeps the citation without a passage', () => {
     const html = renderToStaticMarkup(
       <Citations
         citations={[
-          { document_id: 'doc_1', title: 'Returns Policy', locator: 'p. 1', indexed: false },
+          // the backend clears `text` when the document is deleted
+          { id: 'c1', document_id: 'doc_1', title: 'Returns Policy', locator: 'p. 1', text: null, indexed: false },
           { document_id: 'doc_2', title: 'Handbook', locator: 'p. 2', indexed: true },
         ]}
       />,
     )
 
+    expect(html).not.toContain('<details')
     expect(html.match(/Source no longer indexed/g)).toHaveLength(1)
     expect(html).toMatch(/Returns Policy — p\. 1<\/span><span[^>]*>Source no longer indexed/)
   })

@@ -168,10 +168,13 @@ feedback controls know not to appear.
 
 A restored answer (`chat/restore.ts`) carries the same `metadata.custom`, so
 its citations and feedback controls render through the same components. Saved
-citations keep only `document_id`, `title`, `locator` and `indexed`: no `id` and
-no quoted `text`. `Citations` shows such a citation as `title — locator` with
-nothing to expand, and adds "Source no longer indexed" when `indexed` is
-false; the inline `[c3]` markers in a restored answer have no matching label.
+citations keep `id` and the quoted `text` along with `document_id`, `title` and
+`locator`, and carry `indexed`, so a restored citation with text expands like a
+live one. `id` and `text` are `null` for answers saved before passages were
+kept, and `text` is `null` once its document is deleted; `Citations` then shows
+`title — locator` with nothing to expand, and adds "Source no longer indexed"
+when `indexed` is false. The inline `[c3]` markers in an answer saved before
+passages were kept have no matching label.
 
 **2.3 Failures throw**, so assistant-ui marks the message as failed rather
 than showing partial text:
@@ -311,26 +314,48 @@ for an empty list, so abstentions show no sources without a special case:
 - **Tailwind CSS v4** (`@tailwindcss/vite`). `src/index.css` holds the
   imports, the tokens, the `@theme inline` mapping and the base layer, not
   component rules; components style themselves with utility classes.
-- **Every colour is a token**: shadcn's `neutral` set as `oklch()` values on
-  `:root`, redefined under `prefers-color-scheme: dark`. `@theme inline`
+- **Every colour is a token**: the board's "Theme" palette as hex values on
+  `:root`, redefined on `:root[data-theme="dark"]`. `@theme inline`
   maps each to a utility (`--color-background: var(--background)`), so
   components use `bg-background`, `text-muted-foreground`, `border-border`,
   and never raw colours or palette classes like `amber-500`. There are no
   colour literals outside the two token blocks.
+- **Type sizes are tokens too**: `--text-display` (30px), `title` (24),
+  `heading` (18), `lead` (15), `body` (14), `small` (13) and `caption` (12)
+  in `@theme inline`, used as `text-title`, `text-small` and so on. Don't
+  write `text-[13px]`; `design-tokens.test.ts` fails on any `text-[<n>px]`
+  in `src`. The `text-` names are not colours: add a new size name to the
+  size filters in that test.
 - **Content pages share one layout.** Documents, Connectors and Unanswered
   use `PageHeader` and `PageBody` (`shell/PageHeader.tsx`). The chat and
   first-run screens don't.
-- **Dark mode follows the OS.** There is no `@custom-variant dark` line, so
-  Tailwind's `dark:` variant is `prefers-color-scheme`. Don't add a `.dark`
-  class toggle without an ADR.
-- **Each text/background pair meets WCAG AA (≥ 4.5:1) in both themes.**
+- **The theme is a light/dark switch that follows the OS until it is
+  used.** `ThemeToggle` (`shell/ThemeToggle.tsx`) sits at the right of
+  `ChatHeader` and `PageHeader`, so a new page header gets it by using
+  `PageHeader`. With no stored theme the OS scheme shows and is followed. A
+  toggle to the OS's own scheme removes `plumbline.theme` from `localStorage`;
+  a toggle to the other scheme stores `light` or `dark`
+  ([ADR 0006](../adr/0006-theme-switch.md)). An inline script in
+  `index.html` sets `data-theme` on `<html>` to `light` or `dark` before first
+  paint. `@custom-variant dark` points Tailwind's `dark:` variant at
+  `[data-theme=dark]`, so `dark:` utilities and the tokens agree. Don't query
+  `prefers-color-scheme` in CSS or add a `.dark` class.
+- **The switch stays on the header's first row.** The title takes the spare
+  width (`flex-1`) and the scope control or page action wraps to a row of its
+  own below `sm`, ordered after the switch. Keep any new header content out of
+  the title row's width.- **Each text/background pair meets WCAG AA (≥ 4.5:1) in both themes.**
   An adjusted token carries its measured ratio in a comment. When you add
   or change a token, measure both themes; a default can fail:
 
 ```css
 /* ✅ index.css */
-  --muted-foreground: oklch(0.54 0 0); /* shadcn default 0.556 was 4.34:1 on --muted; this is 4.64:1 (5.06:1 on --background) */
+  --warning-border: #E2C88E; /* 1.48:1 on --warning-muted: a decorative edge, the toast and marker carry text and an icon */
 ```
+
+- **Non-text parts meet 3:1 in both themes.** The field edge (`--input`) on
+  the page and on a surface, and the focus ring (`--ring`) on the page, are
+  the `NON_TEXT` group in `design-tokens.test.ts`. Add a part there when a
+  new control relies on a colour to be seen.
 
 ## 7. Testing
 

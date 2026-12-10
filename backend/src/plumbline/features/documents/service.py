@@ -132,6 +132,9 @@ def list_documents(conn: psycopg.Connection) -> list[dict]:
 
 
 def delete(conn: psycopg.Connection, public_id: str) -> None:
-    """Delete the document and its chunks. Raises NotFound."""
-    if not repo.delete_document(conn, public_id):
-        raise NotFound("Document not found")
+    """Delete the document and its chunks, and clear its passages from saved answers,
+    in one transaction. Raises NotFound."""
+    with conn.transaction():
+        repo.clear_saved_passages(conn, public_id)
+        if not repo.delete_document(conn, public_id):
+            raise NotFound("Document not found")

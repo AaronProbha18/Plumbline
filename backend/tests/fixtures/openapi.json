@@ -1031,6 +1031,17 @@
             "title": "Document Id",
             "type": "string"
           },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
           "indexed": {
             "title": "Indexed",
             "type": "boolean"
@@ -1038,6 +1049,17 @@
           "locator": {
             "title": "Locator",
             "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
           },
           "title": {
             "title": "Title",
