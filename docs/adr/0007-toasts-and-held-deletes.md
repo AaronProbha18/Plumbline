@@ -47,8 +47,10 @@ at once, and the backend has no restore endpoint for either.
   the item is still there on the next visit. This is accepted, with no
   `localStorage` replay.
 - A held item is filtered out of its list, not removed, and a held collection
-  is hidden in the Documents panel and the chat scope menu through a module
-  store (`collections/held.ts`).
+  is hidden in the Documents panel, the chat scope menu and the chips on the
+  document rows through a module store (`collections/held.ts`); a document left
+  in no collection counts as Unsorted meanwhile. The id leaves the store on
+  Undo, on a confirmed send and on a failed one.
 - Validation next to a field, loading and empty states, per-row state and the
   running progress of Re-check all stay inline.
 - Toast copy never shows raw server text; 5xx details stay hidden (guide 3.2).

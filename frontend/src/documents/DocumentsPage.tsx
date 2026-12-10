@@ -1,11 +1,12 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PageBody, PageHeader } from '../shell/PageHeader'
 import { useToast } from '../toast/useToast'
 import { type Collection, setMembership } from '../collections/api'
 import { CollectionActions } from '../collections/CollectionActions'
 import { CollectionsPanel, type Selection } from '../collections/CollectionsPanel'
+import { useHeldCollections } from '../collections/held'
 import { Icon } from '../collections/Icon'
 import { NewCollectionDialog } from '../collections/NewCollectionDialog'
 import { useCollections } from '../collections/useCollections'
@@ -32,7 +33,7 @@ type Props = {
 }
 
 /** Documents page: collections panel, upload, search by title, filter by type, list with delete + confirm. */
-export function DocumentsPage({ documents, message, refresh, remove }: Props) {
+export function DocumentsPage({ documents: loaded, message, refresh, remove }: Props) {
   const [query, setQuery] = useState('')
   const [type, setType] = useState<TypeFilter>('all')
   const [busy, setBusy] = useState(false)
@@ -40,6 +41,9 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
   const [pending, setPending] = useState<DocumentSummary | null>(null)
   const { collections, message: collectionsMessage, refresh: refreshCollections } = useCollections()
   const { connectors } = useConnectors()
+  const held = useHeldCollections()
+  // A collection whose delete is held is gone from the rows as well: a document left in none counts as Unsorted.
+  const documents = useMemo(() => loaded.map((d) => (d.collections.some((c) => held.has(c.id)) ? { ...d, collections: d.collections.filter((c) => !held.has(c.id)) } : d)), [loaded, held])
   const [newFor, setNewFor] = useState<DocumentSummary | null>(null)
   const toast = useToast()
   // A failed load of the documents or the collections is one error toast.

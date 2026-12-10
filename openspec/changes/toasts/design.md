@@ -30,7 +30,7 @@ Each page shows its own `role="status"` message (#212's table lists every one on
 - A held delete whose request fails (on the timer or on navigation): the item shows again, and an error toast offers "Try again". That toast's dedupe key is per item (`delete-failed:<key>`), so failing twice updates the one toast instead of stacking two. A 404 counts as done.
 - **Undo after the automatic move.** If the person was viewing the deleted chat, Undo brings it back and takes them back to it (`/app/chats/{id}`). Restoring it in the sidebar while they stay on the empty new chat is wrong.
 - **A toast that goes away sends its delete.** When a held delete's toast is pushed out of the stack (the limit of 3), or closed with ×, a swipe or Escape, its delete is sent at once. The Undo button is the only way to undo. A fourth delete inside 10 s therefore sends the oldest one.
-- **A collection pending deletion is hidden everywhere it can be chosen:** in the Documents panel and in the chat scope menu. If the chat scope has that collection selected, it resets to "All documents" when the toast appears, and Undo puts the selection back.
+- **A collection pending deletion is hidden everywhere it can be chosen:** in the Documents panel, in the chat scope menu and as a chip on the document rows. A document whose only collections are held shows and counts as Unsorted, as it will once the delete is sent. A held id leaves the store when it is undone, when its send is confirmed (success or 404; the next collections load no longer has it) or when the send fails and the item is unhidden. If the chat scope has that collection selected, it resets to "All documents" when the toast appears, and Undo puts the selection back.
 
 ### Accepted gap: a failed `keepalive` send
 

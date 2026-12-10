@@ -12,6 +12,9 @@ export function setHeld(id: string, on: boolean): void {
   listeners.forEach((l) => l())
 }
 
+/** The held ids now, for code outside React and for tests. */
+export const heldIds = (): ReadonlySet<string> => held
+
 export const useHeldCollections = (): ReadonlySet<string> =>
   useSyncExternalStore(
     (l) => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type Collection, listCollections } from './api'
-import { useHeldCollections } from './held'
+import { heldIds, setHeld, useHeldCollections } from './held'
 
 /** The list fetch as data: the collections, or null plus the message to show when it failed. */
 export async function loadCollections(): Promise<{ collections: Collection[] | null; message: string }> {
@@ -25,7 +25,11 @@ export function useCollections() {
     let stale = false
     loadCollections().then((result) => {
       if (stale) return
-      if (result.collections) setCollections(result.collections)
+      if (result.collections) {
+        setCollections(result.collections)
+        // A delete that went through (or found it already gone) is over: let go of the id. A pending one is still in the list.
+        for (const id of heldIds()) if (!result.collections.some((c) => c.id === id)) setHeld(id, false)
+      }
       setMessage(result.message)
       setLoaded(true)
     })
