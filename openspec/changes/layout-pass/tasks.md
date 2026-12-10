@@ -17,7 +17,7 @@ Split point: if the finished diff exceeds about 400 changed lines outside tests,
 ## 3. Unanswered
 
 - [x] 3.1 Remove the empty space above the list, and the date range uses the app's own select (same four options, default Last 30 days); tests
-- [x] 3.2 A row's inline re-check result shows in the success colour; test
+- [x] 3.2 Success colour is reserved for a now-answered result; a row's inline "Still not answered" stays neutral (no inline now-answered state exists; #212 makes it a toast); test that it is not success-coloured and a failure stays danger
 
 ## 4. Connectors
 
