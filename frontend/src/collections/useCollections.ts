@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type Collection, listCollections } from './api'
+import { useHeldCollections } from './held'
 
 /** The list fetch as data: the collections, or null plus the message to show when it failed. */
 export async function loadCollections(): Promise<{ collections: Collection[] | null; message: string }> {
@@ -10,12 +11,14 @@ export async function loadCollections(): Promise<{ collections: Collection[] | n
   }
 }
 
-/** The collections with their document counts: fetched on mount and after refresh(). */
+/** The collections with their document counts: fetched on mount and after refresh(). One whose delete is held is left out. */
 export function useCollections() {
-  const [collections, setCollections] = useState<Collection[]>([])
+  const [all, setCollections] = useState<Collection[]>([])
   const [message, setMessage] = useState('')
   const [loaded, setLoaded] = useState(false)
   const [version, setVersion] = useState(0)
+  const held = useHeldCollections()
+  const collections = useMemo(() => all.filter((c) => !held.has(c.id)), [all, held])
   const refresh = useCallback(() => setVersion((v) => v + 1), [])
 
   useEffect(() => {

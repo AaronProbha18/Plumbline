@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ConversationDetail } from '../conversations/api'
+import { useHeldCollections } from '../collections/held'
 import { useCollections } from '../collections/useCollections'
 import { ChatHeader } from './ChatHeader'
 import { ChatPane } from './ChatPane'
@@ -23,6 +24,16 @@ type Props = {
 export function ScopedChat({ title, documentCount, embeddingStatus, onDismissEmbedding, saved, onConversation, onAnswer, onError }: Props) {
   const [scope, setScope] = useState(saved?.scope ?? null)
   const { collections } = useCollections()
+  // A collection whose delete is held leaves the scope (All documents); Undo puts the selection back, unless the scope was changed meanwhile.
+  const held = useHeldCollections()
+  const [stashed, setStashed] = useState<typeof scope>(null)
+  if (scope?.some((c) => held.has(c.id))) {
+    setStashed(scope)
+    setScope(null)
+  } else if (stashed && !stashed.some((c) => held.has(c.id))) {
+    if (!scope) setScope(stashed)
+    setStashed(null)
+  }
   return (
     <div className="flex h-full flex-col">
       <ChatHeader title={title} documentCount={documentCount} scope={scope}>

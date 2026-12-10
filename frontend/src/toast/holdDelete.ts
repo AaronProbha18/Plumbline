@@ -52,8 +52,9 @@ export function holdDelete(opts: {
   unhide: () => void
   title: string // success toast title
   failedTitle: string // error toast title when the send fails
+  onDeleted?: () => void // after the request succeeded, so the caller can reload what the delete changed
 }): void {
-  const { key, url, hide, unhide, title, failedTitle } = opts
+  const { key, url, hide, unhide, title, failedTitle, onDeleted } = opts
   if (held.has(key)) return
   wire()
   let pending = true // false once undone or sent
@@ -73,7 +74,7 @@ export function holdDelete(opts: {
     else void run()
   }
   async function run() {
-    if (await request(url)) return
+    if (await request(url)) return onDeleted?.()
     quietly(unhide)
     toasts.show({
       variant: 'error',

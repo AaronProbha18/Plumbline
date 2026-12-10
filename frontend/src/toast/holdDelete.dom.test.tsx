@@ -142,6 +142,18 @@ test('pagehide sends every held delete with keepalive', async () => {
   expect(sent()).toEqual(['DELETE /conversations/cnv_1 keepalive', 'DELETE /conversations/cnv_2 keepalive'])
 })
 
+test('onDeleted runs after a successful send, and not when it fails', async () => {
+  const onDeleted = vi.fn()
+  hold(1, { onDeleted })
+  await wait(10_100)
+  expect(onDeleted).toHaveBeenCalledOnce()
+
+  fetchMock.mockResolvedValue({ ok: false, status: 500 })
+  hold(2, { onDeleted })
+  await wait(10_100)
+  expect(onDeleted).toHaveBeenCalledOnce()
+})
+
 test('a 404 counts as done', async () => {
   fetchMock.mockResolvedValue({ ok: false, status: 404 })
   const { unhide } = hold(1)

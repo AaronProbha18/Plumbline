@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '@/App'
+import { setHeld } from './held'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -52,6 +53,7 @@ function stubApi(collections: Col[], fail?: { status: number }) {
 
 beforeEach(() => window.history.replaceState(null, '', '/app/documents'))
 afterEach(() => {
+  setHeld(hr.id, false) // held state is module-level and outlives a test
   cleanup()
   vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
@@ -109,7 +111,7 @@ test('Rename updates the panel and the chips on the rows', async () => {
   expect(await within(panel).findByRole('button', { name: 'People, 1 document' })).toBeTruthy()
 })
 
-test('Delete asks first, then removes the collection and returns to All documents', async () => {
+test('Delete asks first, then hides the collection with an Undo toast, and sends the delete when the toast closes', async () => {
   const collections = [{ ...hr }]
   const calls = stubApi(collections)
   const user = userEvent.setup()
@@ -124,10 +126,55 @@ test('Delete asks first, then removes the collection and returns to All document
   await user.click(screen.getByRole('button', { name: 'Delete HR Policies' }))
   await user.click(await screen.findByRole('button', { name: 'Delete' }))
 
-  expect(calls).toEqual(['DELETE /collections/col_hr'])
+  expect(calls).toEqual([]) // held
   expect(await within(panel).findByRole('button', { name: 'All documents, 1 document' })).toBeTruthy()
   expect(within(panel).queryByRole('button', { name: /HR Policies/ })).toBeNull()
   expect(screen.getByText('Leave Policy')).toBeTruthy()
+  expect(screen.getByText("Deleted 'HR Policies'")).toBeTruthy()
+
+  await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+
+  await vi.waitFor(() => expect(calls).toEqual(['DELETE /collections/col_hr']))
+})
+
+test('Undo brings the collection back, selected, and sends nothing', async () => {
+  const collections = [{ ...hr }]
+  const calls = stubApi(collections)
+  const user = userEvent.setup()
+  render(<App />)
+  const panel = await screen.findByRole('navigation', { name: 'Collections' })
+  await user.click(within(panel).getByRole('button', { name: 'HR Policies, 1 document' }))
+  await user.click(screen.getByRole('button', { name: 'Delete HR Policies' }))
+  await user.click(await screen.findByRole('button', { name: 'Delete' }))
+
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+  expect(within(panel).getByRole('button', { name: 'HR Policies, 1 document' }).getAttribute('aria-current')).toBe('true')
+  expect(calls).toEqual([])
+})
+
+test('a held delete leaves the chat scope, and Undo puts the selection back', async () => {
+  stubApi([{ ...hr }])
+  const user = userEvent.setup()
+  window.history.replaceState(null, '', '/')
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Search scope: All documents' }))
+  await user.click(await screen.findByRole('menuitemcheckbox', { name: /HR Policies/ }))
+  await user.keyboard('{Escape}')
+  expect(screen.getByRole('button', { name: 'Search scope: HR Policies' })).toBeTruthy()
+  await user.click(screen.getAllByRole('link', { name: /Documents/ })[0])
+  const panel = await screen.findByRole('navigation', { name: 'Collections' })
+  await user.click(within(panel).getByRole('button', { name: 'HR Policies, 1 document' }))
+
+  await user.click(screen.getByRole('button', { name: 'Delete HR Policies' }))
+  await user.click(await screen.findByRole('button', { name: 'Delete' }))
+
+  // the chat page is mounted but hidden meanwhile
+  expect(screen.getByRole('button', { name: 'Search scope: All documents', hidden: true })).toBeTruthy()
+
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+  expect(screen.getByRole('button', { name: 'Search scope: HR Policies', hidden: true })).toBeTruthy()
 })
 
 test('Rename and Delete are offered only for a real collection', async () => {

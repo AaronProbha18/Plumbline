@@ -9,4 +9,3 @@ export function saveMessage(result: SaveResult): string {
 }
 
 export const SAVE_FAILURE = "Couldn't save the collection. Try again."
-export const DELETE_FAILURE = "Couldn't delete the collection. Try again."

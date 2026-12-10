@@ -1,8 +1,10 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { type Collection, type SaveResult, createCollection, deleteCollection, renameCollection } from './api'
-import { DELETE_FAILURE, SAVE_FAILURE, saveMessage } from './saveMessage'
+import { holdDelete } from '../toast/holdDelete'
+import { type Collection, type SaveResult, collectionUrl, createCollection, renameCollection } from './api'
+import { setHeld } from './held'
+import { SAVE_FAILURE, saveMessage } from './saveMessage'
 
 export const field =
   'rounded-md border border-border bg-background px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
@@ -44,17 +46,21 @@ export function CollectionActions({ current, onChanged }: Props) {
     }
   }
 
-  async function confirmDelete() {
+  /** Hidden at once everywhere it can be chosen, deleted after 10 s unless Undo is pressed. */
+  function confirmDelete() {
     if (!current) return
     setConfirming(false)
-    try {
-      await deleteCollection(current.id)
-    } catch {
-      setError(DELETE_FAILURE)
-      return
-    }
+    const { id, name } = current
     setError('')
-    onChanged('all')
+    holdDelete({
+      key: `collection:${id}`,
+      url: collectionUrl(id),
+      title: `Deleted '${name}'`,
+      failedTitle: `Couldn't delete '${name}'`,
+      hide: () => setHeld(id, true),
+      unhide: () => setHeld(id, false),
+      onDeleted: () => onChanged(), // the lists reload: counts and the chips on the rows
+    })
   }
 
   return (
