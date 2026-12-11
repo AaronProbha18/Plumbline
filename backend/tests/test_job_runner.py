@@ -252,3 +252,88 @@ def test_a_failed_final_update_is_logged_and_does_not_raise(make_runner, pool, c
     finally:
         with pool.connection() as conn:
             conn.execute("ALTER TABLE jobs DROP CONSTRAINT IF EXISTS never")
+
+
+def _finished(pool, kind, count):
+    """`count` finished rows, `job_<kind>_old1` the newest, `_old<count>` the oldest."""
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO jobs (public_id, kind, state, payload, finished_at)"
+            " SELECT %s || i, %s, 'succeeded', '{}',"
+            " now() - make_interval(mins => i) FROM generate_series(1, %s) AS i",
+            (f"job_{kind}_old", kind, count),
+        )
+
+
+def _finished_ids(pool, kind="recheck_all"):
+    with pool.connection() as conn:
+        return {
+            pid
+            for (pid,) in conn.execute(
+                "SELECT public_id FROM jobs WHERE kind = %s"
+                " AND state IN ('succeeded', 'failed')",
+                (kind,),
+            )
+        }
+
+
+def _raise(conn, payload, progress):
+    raise RuntimeError("boom")
+
+
+@pytest.mark.parametrize(
+    ("handler", "state"),
+    [
+        (lambda conn, payload, progress: {}, "succeeded"),
+        (_raise, "failed"),
+    ],
+    ids=["succeeded", "failed"],
+)
+def test_finishing_a_job_keeps_the_20_newest_finished_of_its_kind(
+    make_runner, pool, handler, state
+):
+    _finished(pool, "recheck_all", 20)
+    _finished(pool, "starter_questions", 25)
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO jobs (public_id, kind, state, payload)"
+            " VALUES ('job_active', 'starter_questions', 'queued', '{}')"
+        )
+    runner = make_runner({"recheck_all": handler})
+
+    job_id, _ = runner.submit("recheck_all", {})
+    _wait(runner, job_id, state)
+
+    ids = _finished_ids(pool)
+    assert len(ids) == 20 and job_id in ids
+    assert "job_recheck_all_old20" not in ids and "job_recheck_all_old1" in ids
+    assert len(_finished_ids(pool, "starter_questions")) == 25  # other kind untouched
+    assert runner.status("job_active")["state"] == "queued"
+
+
+def test_failing_a_stale_row_at_submit_prunes(make_runner, pool):
+    _finished(pool, "recheck_all", 20)
+    _insert(pool, "job_stale", "running", None)
+    release = threading.Event()
+    runner = make_runner(
+        {"recheck_all": lambda conn, payload, progress: release.wait(5) and {}}
+    )
+
+    job_id, _ = runner.submit("recheck_all", {})
+
+    ids = _finished_ids(pool)
+    release.set()
+    assert len(ids) == 20 and "job_stale" in ids and "job_recheck_all_old20" not in ids
+    assert runner.status(job_id)["state"] in ("queued", "running")
+
+
+def test_recover_interrupted_prunes_finished_rows(make_runner, pool):
+    _finished(pool, "recheck_all", 20)
+    _insert(pool, "job_running", "running", None)
+
+    make_runner({}).recover_interrupted()
+
+    ids = _finished_ids(pool)
+    assert (
+        len(ids) == 20 and "job_running" in ids and "job_recheck_all_old20" not in ids
+    )

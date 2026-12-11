@@ -6,6 +6,7 @@ import type { useDocuments } from '../documents/useDocuments'
 import { ConnectorsPage } from '../connectors/ConnectorsPage'
 import type { ChatsProps } from '../conversations/ChatList'
 import type { Saved } from '../conversations/useConversation'
+import { SettingsPage } from '../settings/SettingsPage'
 import { UnansweredPage } from '../unanswered/UnansweredPage'
 import type { useQuality } from '../quality/useQuality'
 import type { Target } from './chatTarget'
@@ -34,6 +35,7 @@ type Props = {
   modelStatus?: ModelStatus
   embeddingStatus?: EmbeddingStatus | null // null until loaded, or when the check failed
   onChatError?: () => void // a chat answer ended in an error event
+  onDataDeleted?: (includeDocuments: boolean) => void // Settings: delete everything succeeded
 }
 
 /** Sidebar plus one page. The chat stays mounted (hidden) while Documents shows, so it survives navigation. */
@@ -54,6 +56,7 @@ export function AppShell({
   modelStatus,
   embeddingStatus,
   onChatError,
+  onDataDeleted,
 }: Props) {
   const count = documents.documents.length
   // The mismatch is a warning toast, shown when the status first says so and again for a different mismatch; the marker in the
@@ -153,6 +156,11 @@ export function AppShell({
         {page === 'unanswered' && (
           <div className="min-h-0 flex-1 overflow-y-auto">
             <UnansweredPage onChanged={onAnswer} />
+          </div>
+        )}
+        {page === 'settings' && (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <SettingsPage onDeleted={onDataDeleted} />
           </div>
         )}
       </div>

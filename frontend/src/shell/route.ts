@@ -1,9 +1,14 @@
 import { useSyncExternalStore } from 'react'
 
-export type Page = 'chat' | 'documents' | 'connectors' | 'unanswered'
+export type Page = 'chat' | 'documents' | 'connectors' | 'unanswered' | 'settings'
 
 // Pages live under /app/; "/documents" and "/connectors" are the API, so they stay chat.
-const pages: Record<string, Page> = { '/app/documents': 'documents', '/app/connectors': 'connectors', '/app/unanswered': 'unanswered' }
+const pages: Record<string, Page> = {
+  '/app/documents': 'documents',
+  '/app/connectors': 'connectors',
+  '/app/unanswered': 'unanswered',
+  '/app/settings': 'settings',
+}
 
 export function pageFor(pathname: string): Page {
   return pages[pathname.replace(/\/$/, '')] ?? 'chat'

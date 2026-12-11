@@ -59,6 +59,8 @@ describe.each([
   ['connectors', true],
   ['unanswered', false],
   ['unanswered', true],
+  ['settings', false],
+  ['settings', true],
 ] as const)('AppShell on %s, collapsed=%s', (page, collapsed) => {
   const html = render(page, collapsed)
 
@@ -66,9 +68,9 @@ describe.each([
     expect(unnamed(html)).toEqual([])
   })
 
-  it('announces the current page once, on Documents or on Connectors and quality', () => {
+  it('announces the current page once, on Documents, Connectors and quality, Unanswered or Settings', () => {
     const current = html.match(/aria-current="page"/g) ?? []
-    expect(current.length).toBe({ chat: 0, documents: 1, connectors: 1, unanswered: 1 }[page])
+    expect(current.length).toBe({ chat: 0, documents: 1, connectors: 1, unanswered: 1, settings: 1 }[page])
   })
 })
 
@@ -84,6 +86,8 @@ describe('shell sources', () => {
     '../connectors/ConnectorCard.tsx',
     '../connectors/ConnectorsPage.tsx',
     '../unanswered/UnansweredPage.tsx',
+    '../settings/SettingsPage.tsx',
+    '../settings/DeleteEverything.tsx',
   ]
   const source = (f: string) => readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf-8')
 

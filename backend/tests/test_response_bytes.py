@@ -33,6 +33,7 @@ from plumbline.api.deps import (
 )
 from plumbline.features.collections import service as collections_service
 from plumbline.features.conversations import service as conversations_service
+from plumbline.features.data import service as data_service
 from plumbline.features.documents import service as documents_service
 from plumbline.features.feedback.schemas import FeedbackRequest
 from plumbline.features.feedback.service import record_answer, save_feedback
@@ -524,6 +525,34 @@ def test_job_failed(client, job_runner, job_handlers, spy):
 
     assert (r.json()["state"], r.json()["error"]) == ("failed", "job failed")
     assert r.json()["result"] is None
+
+
+# data
+
+
+@needs_db
+@pytest.mark.parametrize("include_documents", [False, True])
+def test_delete_everything(client, db, spy, include_documents):
+    deleted = spy(data_service, "delete_everything")
+    _document(db)
+
+    r = check(
+        client,
+        "POST",
+        "/data/delete-everything",
+        deleted,
+        json={"confirm": "delete everything", "include_documents": include_documents},
+    )
+
+    assert set(r.json()) == {
+        "conversations",
+        "answers",
+        "feedback",
+        "unanswered_questions",
+        "jobs",
+        "documents",
+    }  # counts only
+    assert r.json()["documents"] == int(include_documents)
 
 
 # quality

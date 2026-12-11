@@ -4,14 +4,14 @@ import { ApiError, getJob, startRecheckAll, type Job, type Range } from './api'
 /** The running job's id, kept for this tab only so coming back to the page resumes its progress. */
 export const JOB_KEY = 'plumbline.recheckAllJob'
 const POLL_MS = 1000
-const MAX_FAILURES = 4 // consecutive poll failures before giving up; a 404 gives up at once
+const MAX_FAILURES = 4 // consecutive poll failures before giving up; a 404 (the row is gone) drops the stored id with no error
 
 const finished = (job: Job) => job.state === 'succeeded' || job.state === 'failed'
 
 /**
  * Re-check all as a server job: `start` submits it (or joins the running one) and polls every second until
  * it finishes; a poll that fails is retried after 1 s, 2 s, then 4 s, and the run stops on the fourth failure in a
- * row or on a 404; `onFinish` gets the final job. Leaving the page stops polling, not the job; a stored id is
+ * row; a 404 means the row is gone, so the stored id is dropped quietly; `onFinish` gets the final job. Leaving the page stops polling, not the job; a stored id is
  * resumed on mount. `lost` is set when starting or polling failed, so the page can say the run stopped.
  */
 export function useRecheckAllJob(onFinish: (job: Job) => void) {
@@ -46,8 +46,12 @@ export function useRecheckAllJob(onFinish: (job: Job) => void) {
         }
       } catch (error) {
         if (stopped) return
+        if (error instanceof ApiError && error.status === 404) {
+          forget() // the row is gone (pruned, or deleted by Delete everything): nothing to report
+          return
+        }
         failures += 1
-        if ((error instanceof ApiError && error.status === 404) || failures >= MAX_FAILURES) {
+        if (failures >= MAX_FAILURES) {
           forget()
           setLost(true)
           return
