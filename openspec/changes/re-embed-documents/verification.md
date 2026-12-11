@@ -1,12 +1,12 @@
 ## Checks Run
 
-Run in this session on `feat/200-re-embed` (HEAD after `23329ab`), against the compose database `plumbline200-db-1` on port 5493.
+Run in this session on `feat/200-re-embed` (HEAD `3c71823`; the review fixes came after the first run, so the backend, docs and link checks were re-run on it), against the compose database `plumbline200-db-1` on port 5493.
 
 | Command | Result |
 | --- | --- |
 | `uv run ruff check .` (backend) | PASS, "All checks passed" |
 | `uv run ruff format --check .` (backend) | PASS, 170 files formatted |
-| `uv run python -m pytest -n auto -q` (backend) | PASS, 942 passed, 1 skipped |
+| `uv run python -m pytest -n auto -q` (backend) | PASS, 945 passed, 1 skipped |
 | `uv run python tools/validate.py --model models/plumbline` (datamodel) | PASS, 11 tables, 0 errors |
 | `uv run python -m pytest -q -rs tests` (datamodel) | PASS, 47 passed, 4 skipped (drift and Postgres tests need `psql` / `DATAMODEL_TEST_DATABASE_URL`) |
 | Drift check (see below) | PASS, "no drift" |
@@ -66,4 +66,6 @@ NOT RUN. `eval-plan.md` applies (answer-quality-change). This machine has no Oll
 
 ## Verdict
 
-FAIL. All runnable checks pass and every scenario has a test, but the eval (task 2.4) did not run, so the eval-plan pass rule is unevaluated, and task 3.1 is not done. Fixes: run the eval where models are available (owner), then tick 2.4 and re-verify; 3.1 after #212 merges.
+FAIL: eval pending. All runnable checks pass and every scenario has a test, but the eval (task 2.4) has not run, so the eval-plan pass rule is unevaluated and blocks merge. Task 3.1 (frontend) is also open, waiting on #212. Next: the owner runs the eval where models are available (commands in `eval-report.md`), ticks 2.4 and re-verifies; 3.1 follows once #212 merges.
+
+Review (`rag-review`): APPROVE, 0 blocking. Its non-blocking findings were applied in `3c71823`, except `get_left_out` (kept as designed) and the harness's private imports (kept on purpose, now commented). The drift check was not re-run after `3c71823`: it changed no schema.
