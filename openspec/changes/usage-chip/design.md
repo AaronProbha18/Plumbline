@@ -60,4 +60,5 @@ ALTER TABLE answers ADD COLUMN usage jsonb;  -- nullable, no default, no backfil
 
 - #112's `.usage` field names are confirmed when it lands.
 - Migration number shared with #200 (D4).
+- #203 adds hosted providers. Whichever of #116 and #203 lands second makes the chip say "cost not shown" when the call's recorded model is hosted, never "local, no cost". Hosted or local comes from each call's recorded `model` (its provider looked up in #203's provider table when the usage is served), not from the current setting, so an old local answer stays "local, no cost" after switching to a hosted model, and the other way round. Cost display comes with its own follow-up issue.
 - #200 also changes the chat service (the left-out count on filtered abstentions) and its `done` event. Whichever lands second merges the `done` fields of both.
