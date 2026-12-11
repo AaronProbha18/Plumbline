@@ -8,7 +8,7 @@ export type ToastInput = {
   detail?: string // one line: what it means or what to do; never raw server text
   mono?: string // optional monospace line (e.g. a model id)
   actions?: [ToastAction, ToastAction?]
-  hold?: boolean // an undo window: the toast stays 10 s instead of 6
+  hold?: boolean // an undo window: the toast stays 10 s instead of 3
   key?: string // same key updates the existing toast (dedupe, counted failures)
   onClose?: () => void // the toast went away by any route: timer, Dismiss, swipe, Escape, or pushed out by the limit
 }

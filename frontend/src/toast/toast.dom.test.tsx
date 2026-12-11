@@ -262,3 +262,16 @@ test('a toast updated in place gets a new countdown line', () => {
 
   expect(document.querySelector('[data-testid=toast-progress]')).not.toBe(first)
 })
+
+test('the countdown line pauses while the window is out of focus, as the timer does', () => {
+  render(<Toaster />)
+  show({ variant: 'success', title: 'Renamed the chat' })
+  const bar = () => document.querySelector<HTMLElement>('[data-testid=toast-progress]')!
+
+  act(() => void window.dispatchEvent(new FocusEvent('focus', { relatedTarget: document.body })))
+  expect(bar().style.animationPlayState).toBe('')
+  act(() => void window.dispatchEvent(new Event('blur')))
+  expect(bar().style.animationPlayState).toBe('paused')
+  act(() => void window.dispatchEvent(new FocusEvent('focus', { relatedTarget: document.body })))
+  expect(bar().style.animationPlayState).toBe('')
+})

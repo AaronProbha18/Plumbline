@@ -493,7 +493,7 @@ type ToastInput = {
   detail?: string          // one line; never raw server text
   mono?: string            // optional monospace line (e.g. a model id)
   actions?: [ToastAction, ToastAction?]
-  hold?: boolean           // an undo window: 10 s instead of 6 (set by holdDelete and the Unanswered dismiss)
+  hold?: boolean           // an undo window: 10 s instead of 3 (set by holdDelete and the Unanswered dismiss)
   key?: string             // same key updates the existing toast (dedupe, counted failures)
   onClose?: () => void
 }
