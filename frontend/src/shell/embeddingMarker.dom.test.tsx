@@ -22,7 +22,7 @@ const shell = (embeddingStatus: EmbeddingStatus | null) => (
     onNewChat={() => {}}
     unansweredCount={0}
     documents={documents}
-    quality={{ quality: null, message: '' }}
+    quality={{ quality: null, message: '', retry: () => {} }}
     chatModel="ollama:llama"
     embeddingStatus={embeddingStatus}
   />
@@ -39,15 +39,18 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('a mismatch shows the toast and the sidebar marker, without moving focus into the toast', () => {
+test('a mismatch shows a warning toast naming both models, with the fixes, and the sidebar marker, without moving focus into the toast', () => {
   render(shell(MISMATCH))
 
   expect(screen.getByText(TOAST)).toBeTruthy()
+  expect(screen.getByText('ollama:a \u2192 ollama:b')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'How to fix' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Go to Documents' })).toBeTruthy()
   expect(screen.getByText("Embeddings don't match")).toBeTruthy()
   expect(marker()).toBeTruthy()
-  expect(screen.getAllByRole('status').some((e) => e.textContent?.includes(TOAST))).toBe(true)
+  expect(screen.getByRole('region', { name: 'Notifications' }).textContent).toContain(TOAST)
   // the composer takes focus on mount; the toast must not
-  expect(screen.getByText(TOAST).closest('[role=status]')!.contains(document.activeElement)).toBe(false)
+  expect(screen.getByText(TOAST).closest('[role=dialog]')!.contains(document.activeElement)).toBe(false)
 })
 
 test('the toast never hides on its own', () => {

@@ -11,17 +11,17 @@ export async function loadUnanswered(
   try {
     return { ...(await listUnanswered(days, dismissed)), message: '' }
   } catch {
-    return { items: null, counts: NO_COUNTS, message: "Couldn't load unanswered questions. Try again." }
+    return { items: null, counts: NO_COUNTS, message: "Couldn't load unanswered questions." }
   }
 }
 
-/** A dismiss or restore call as a message to show: empty on success, generic on any failure. */
-export async function changeUnanswered(call: () => Promise<void>): Promise<string> {
+/** A dismiss or restore call: true when it went through. The page shows a failure as a toast. */
+export async function changeUnanswered(call: () => Promise<void>): Promise<boolean> {
   try {
     await call()
-    return ''
+    return true
   } catch {
-    return "Couldn't update that question. Try again."
+    return false
   }
 }
 
@@ -59,10 +59,9 @@ export function useUnanswered(days: Range, dismissed = false) {
 
   const change = useCallback(
     async (call: () => Promise<void>) => {
-      const failed = await changeUnanswered(call)
-      setMessage(failed)
-      if (!failed) refresh()
-      return !failed
+      const done = await changeUnanswered(call)
+      if (done) refresh()
+      return done
     },
     [refresh],
   )

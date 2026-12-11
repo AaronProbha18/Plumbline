@@ -9,7 +9,6 @@ const other = { conversation_id: 'conv_B', title: 'Pet policy', updated_at: '202
 
 const chats = (extra: Partial<ChatsProps> = {}): ChatsProps => ({
   items: [chat, other],
-  message: '',
   onRename: () => {},
   onDelete: () => {},
   ...extra,
@@ -32,6 +31,22 @@ function find(node: ReactNode, match: (el: ReactElement<Record<string, any>>) =>
   const el = node as ReactElement<Record<string, any>>
   return match(el) ? el : find(el.props?.children, match)
 }
+
+describe('ChatList load failure', () => {
+  it('shows the failure inline with Try again, even with no chats', () => {
+    const html = renderToStaticMarkup(<ChatList chats={chats({ items: [], loadFailed: true, onRetry: () => {} })} />)
+
+    expect(html).toContain("Couldn&#x27;t load chats.")
+    expect(html).toContain('>Try again</button>')
+  })
+
+  it('keeps the chats it has above the failure', () => {
+    const html = renderToStaticMarkup(<ChatList chats={chats({ loadFailed: true, onRetry: () => {} })} />)
+
+    expect(html).toContain('Refund window')
+    expect(html).toContain("Couldn&#x27;t load chats.")
+  })
+})
 
 describe('ChatList', () => {
   it('renders nothing when there are no chats', () => {
@@ -82,13 +97,6 @@ describe('ChatList', () => {
     expect(actions).not.toMatch(/\bhidden\b|display/) // opacity, so the buttons stay focusable
     expect(html).toContain('aria-label="Rename Refund window"')
     expect(html).toContain('aria-label="Delete Refund window"')
-  })
-
-  it('shows a failure message from the last rename or delete', () => {
-    const html = renderToStaticMarkup(<ChatList chats={chats({ message: "Couldn't delete the chat. Try again." })} />)
-
-    expect(html).toMatch(/<p role="status"[^>]*>Couldn&#x27;t delete the chat\. Try again\.<\/p>/)
-    expect(renderToStaticMarkup(<ChatList chats={chats()} />)).not.toContain('role="status"')
   })
 })
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createCollection, deleteCollection, listCollections, renameCollection, setMembership } from './api'
+import { collectionUrl, createCollection, listCollections, renameCollection, setMembership } from './api'
 
 function respond(status: number, body?: object) {
   vi.stubGlobal(
@@ -71,18 +71,10 @@ describe('requests', () => {
   })
 })
 
-describe('deleteCollection', () => {
-  it('reports deleted on 204 and not-found on 404', async () => {
-    respond(204)
-    expect(await deleteCollection('col_A')).toBe('deleted')
-    expect((fetch as any).mock.calls[0][1].method).toBe('DELETE')
-    respond(404)
-    expect(await deleteCollection('col_A')).toBe('not-found')
-  })
-
-  it('throws on a server error', async () => {
-    respond(500)
-    await expect(deleteCollection('col_A')).rejects.toThrow()
+describe('collectionUrl', () => {
+  it('encodes the id', () => {
+    expect(collectionUrl('col_A')).toBe('/collections/col_A')
+    expect(collectionUrl('a/b')).toBe('/collections/a%2Fb')
   })
 })
 

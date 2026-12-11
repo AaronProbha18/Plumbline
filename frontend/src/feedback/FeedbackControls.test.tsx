@@ -29,18 +29,17 @@ describe('FeedbackView', () => {
     expect(html).toContain('Cancel')
   })
 
-  it('saved: recorded status and the chosen button pressed', () => {
+  it('saved: the chosen button pressed, and no status text (the result is a toast)', () => {
     const html = render({ kind: 'saved', rating: 'up' })
 
-    expect(html).toContain('role="status"')
-    expect(html).toContain('Feedback recorded')
+    expect(html).not.toContain('role="status"')
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1)
   })
 
-  it('error: generic message only', () => {
+  it('error: nothing pressed, and no status text (the result is a toast)', () => {
     const html = render({ kind: 'error' })
 
-    expect(html).toContain("Couldn&#x27;t save feedback. Try again.")
-    expect(html).not.toContain('Feedback recorded')
+    expect(html).not.toContain('role="status"')
+    expect(html).not.toContain('aria-pressed="true"')
   })
 })

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { deleteOutcome, loadConversations, renameOutcome, useConversations } from './useConversations'
+import { loadConversations, renameOutcome, useConversations } from './useConversations'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -23,7 +23,7 @@ describe('loadConversations', () => {
   })
 
   it('returns null and the message on a 500 or a network error', async () => {
-    const failed = { conversations: null, message: "Couldn't load chats. Try again." }
+    const failed = { conversations: null, message: "Couldn't load chats." }
     stubFetch(500)
     expect(await loadConversations()).toEqual(failed)
     offline()
@@ -49,28 +49,6 @@ describe('renameOutcome', () => {
     expect(await renameOutcome('conv_1', 'x')).toBe("Couldn't rename the chat. Try again.")
     offline()
     expect(await renameOutcome('conv_1', 'x')).toBe("Couldn't rename the chat. Try again.")
-  })
-})
-
-describe('deleteOutcome', () => {
-  it('is empty after a delete and after an already-gone 404', async () => {
-    stubFetch(204)
-    expect(await deleteOutcome('conv_1')).toBe('')
-    stubFetch(404)
-    expect(await deleteOutcome('conv_1')).toBe('')
-  })
-
-  it('returns the failure message on a 500 or a network error', async () => {
-    stubFetch(500)
-    expect(await deleteOutcome('conv_1')).toBe("Couldn't delete the chat. Try again.")
-    offline()
-    expect(await deleteOutcome('conv_1')).toBe("Couldn't delete the chat. Try again.")
-  })
-
-  it('calls DELETE with the encoded id', async () => {
-    const fetchMock = stubFetch(204)
-    await deleteOutcome('conv_a/b')
-    expect(fetchMock).toHaveBeenCalledWith('/conversations/conv_a%2Fb', { method: 'DELETE' })
   })
 })
 

@@ -10,10 +10,11 @@ export type ChatsProps = {
   items: ConversationSummary[]
   /** The chat that is open, if any. */
   currentId?: string
-  /** A failure from the last rename or delete, or ''. */
-  message: string
   onRename: (id: string, title: string) => void
   onDelete: (id: string) => void
+  /** The list could not be loaded: shown inline in the section, with a button that loads it again. */
+  loadFailed?: boolean
+  onRetry?: () => void
 }
 
 type Mode = 'idle' | 'rename' | 'delete'
@@ -133,13 +134,21 @@ export function ChatRowView({
 /** The Chats section of the sidebar. Renders nothing when there are no chats. */
 export function ChatList({ chats, onNavigate }: { chats: ChatsProps; onNavigate?: () => void }) {
   const [editing, setEditing] = useState<{ id: string; mode: Mode }>()
-  if (chats.items.length === 0) return null
+  if (chats.items.length === 0 && !chats.loadFailed) return null
   const close = () => setEditing(undefined)
   return (
     <section aria-labelledby="chats-heading" className="min-h-0 max-h-[40vh] overflow-y-auto">
       <h2 id="chats-heading" className="px-2 pb-1.5 text-caption font-semibold uppercase tracking-wider text-muted-foreground">
         Chats
       </h2>
+      {chats.loadFailed && (
+        <p role="status" className="flex flex-wrap items-center gap-2 px-2 pb-1 text-sm">
+          Couldn't load chats.
+          <Button type="button" variant="outline" size="sm" onClick={chats.onRetry}>
+            Try again
+          </Button>
+        </p>
+      )}
       <ul className="flex flex-col gap-0.5">
         {chats.items.map((chat) => {
           const id = chat.conversation_id
@@ -166,11 +175,6 @@ export function ChatList({ chats, onNavigate }: { chats: ChatsProps; onNavigate?
           )
         })}
       </ul>
-      {chats.message && (
-        <p role="status" className="px-2 pt-1 text-xs text-muted-foreground">
-          {chats.message}
-        </p>
-      )}
     </section>
   )
 }

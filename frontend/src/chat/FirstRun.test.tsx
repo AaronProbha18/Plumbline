@@ -19,10 +19,8 @@ function find(node: ReactNode, match: (el: ReactElement<Record<string, any>>) =>
   return find(el.props?.children, match)
 }
 
-const FAILURE = 'Indexing failed. Try again.'
-
 describe('FirstRunView', () => {
-  const props = { error: '', busy: false, onUpload: vi.fn(), onTry: vi.fn() }
+  const props = { busy: false, onUpload: vi.fn(), onTry: vi.fn() }
   const plain = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false }
 
   it('Upload is a link to the Documents page that navigates on a plain click only', () => {
@@ -46,11 +44,10 @@ describe('FirstRunView', () => {
     expect(find(FirstRunView({ ...props, busy: true }), isTry)!.props.disabled).toBe(true)
   })
 
-  it('shows the headline, three steps and the error only when set', () => {
+  it('shows the headline and three steps, and no status text (a failure is a toast)', () => {
     const html = renderToStaticMarkup(<FirstRunView {...props} />)
     expect(html).toContain('Ask questions about your documents')
     expect(html.match(/<li /g)).toHaveLength(3)
-    expect(html).not.toContain(FAILURE)
-    expect(renderToStaticMarkup(<FirstRunView {...props} error={FAILURE} />)).toContain(FAILURE)
+    expect(html).not.toContain('role="status"')
   })
 })
