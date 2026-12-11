@@ -21,7 +21,7 @@ at once, and the backend has no restore endpoint for either.
 - **Base UI Toast, no other library.** It supplies the region landmark with
   F6, pause on hover and focus, a stack limit of 3 and in-place update by key.
   Over the limit, the oldest toast is closed.
-- **Variants set the timing.** Success and info close after 6 s, warning and
+- **Variants set the timing.** Success and info close after 3 s, warning and
   error stay until closed, and a toast with `hold: true` (a held delete, a
   dismissed question: an undo window) lasts 10 s. The action's label does not
   matter. Each toast is announced once: an error is Base UI `priority: high`

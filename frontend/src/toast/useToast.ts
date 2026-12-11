@@ -17,7 +17,7 @@ export type ToastData = { mono?: string; actions?: ToastInput['actions'] }
 /** The one manager: `Toaster` subscribes to it, so a toast can be shown from anywhere, in or out of React. */
 export const manager = Toast.createToastManager<ToastData>()
 
-const AUTO_HIDE_MS = 6000
+const AUTO_HIDE_MS = 3000
 const UNDO_MS = 10_000
 
 /** Base UI fields for a toast. `timeout: 0` means it stays until dismissed. */

@@ -510,8 +510,8 @@ validation next to its field, loading and empty states, per-row state, the
 running progress of Re-check all, and the sidebar marker. A page or list that
 cannot load its data is an empty state: show "Couldn't load X." inline with a
 Try again button that calls its load function, never a toast. Success and info
-close after 6 s, warning and error stay, and `hold: true` makes it 10 s.
-At most 3 show; the oldest is closed. Give a repeatable message a `key`.
+close after 3 s, warning and error stay, and `hold: true` makes it 10 s.
+A toast that hides by itself shows a thin countdown line that pauses with its timer; closing slides the toast out (no motion under reduced motion). At most 3 show; the oldest is closed. Give a repeatable message a `key`.
 
 **10.3 Deleting with Undo.** Chats and collections use `holdDelete`; the
 backend has no restore. A document delete is sent at once with a plain

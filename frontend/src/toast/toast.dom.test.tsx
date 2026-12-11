@@ -70,18 +70,18 @@ test('a toast is a region, does not take focus, F6 reaches the region, and Dismi
   expect(items()).toHaveLength(0)
 })
 
-test('success and info hide after 6 s, and after 10 s when held', () => {
+test('success and info hide after 3 s, and after 10 s when held', () => {
   render(<Toaster />)
   show({ variant: 'success', title: 'Renamed the chat' })
   show({ variant: 'info', title: 'Re-check finished', key: 'i' })
   show({ variant: 'success', title: "Deleted 'Notes'", hold: true })
   expect(items()).toHaveLength(3)
 
-  wait(5900)
+  wait(2900)
   expect(items()).toHaveLength(3)
   wait(200)
   expect(items().map((i) => i.textContent)).toEqual([expect.stringContaining('Deleted')])
-  wait(4000)
+  wait(7000)
   expect(items()).toHaveLength(0)
 })
 
@@ -98,14 +98,14 @@ test('warning and error stay until dismissed', () => {
 test('hover pauses the timer and leaving resumes it', () => {
   render(<Toaster />)
   show({ variant: 'success', title: 'Renamed the chat' })
-  wait(4000)
+  wait(2000)
 
   fireEvent.mouseMove(region())
   wait(60_000)
   expect(items()).toHaveLength(1)
 
   fireEvent.mouseLeave(region())
-  wait(1900)
+  wait(900)
   expect(items()).toHaveLength(1)
   wait(200)
   expect(items()).toHaveLength(0)
@@ -114,7 +114,7 @@ test('hover pauses the timer and leaving resumes it', () => {
 test('focus pauses the timer and blurring resumes it', () => {
   render(<Toaster />)
   show({ variant: 'success', title: 'Renamed the chat' })
-  wait(4000)
+  wait(2000)
 
   fireEvent.keyDown(document.body, { key: 'F6' }) // the keyboard route to the region: focus, and the timer pauses
   expect(document.activeElement).toBe(region())
@@ -122,7 +122,7 @@ test('focus pauses the timer and blurring resumes it', () => {
   expect(items()).toHaveLength(1)
 
   act(() => region().blur())
-  wait(1900)
+  wait(900)
   expect(items()).toHaveLength(1)
   wait(200)
   expect(items()).toHaveLength(0)
@@ -131,7 +131,7 @@ test('focus pauses the timer and blurring resumes it', () => {
 test('focus inside a toast pauses the timer too', () => {
   render(<Toaster />)
   show({ variant: 'success', title: 'Renamed the chat' })
-  wait(4000)
+  wait(2000)
 
   fireEvent.keyDown(document.body, { key: 'Tab' }) // keyboard modality, so the focus is focus-visible
   act(() => screen.getByRole('button', { name: 'Dismiss' }).focus())
@@ -139,7 +139,7 @@ test('focus inside a toast pauses the timer too', () => {
   expect(items()).toHaveLength(1)
 
   act(() => screen.getByRole('button', { name: 'Dismiss' }).blur())
-  wait(2100)
+  wait(1100)
   expect(items()).toHaveLength(0)
 })
 
@@ -155,13 +155,13 @@ test('at most 3 are visible', () => {
 test('the same key updates the toast and restarts its timer', () => {
   render(<Toaster />)
   show({ variant: 'success', title: 'Copied', key: 'copy' })
-  wait(5000)
+  wait(2000)
 
   show({ variant: 'success', title: 'Copied again', key: 'copy' })
 
   expect(items()).toHaveLength(1)
   expect(screen.queryByText('Copied')).toBeNull()
-  wait(5000)
+  wait(2000)
   expect(items()).toHaveLength(1)
 })
 
@@ -241,4 +241,24 @@ test('the 10 s window comes from `hold`, not from the action label', () => {
   expect(items().map((i) => i.textContent)).toEqual([expect.stringContaining('Held')])
   wait(4000)
   expect(items()).toHaveLength(0)
+})
+
+test('a toast that hides by itself has a countdown line as long as its time, and the others have none', () => {
+  render(<Toaster />)
+  show({ variant: 'success', title: 'Renamed the chat', key: 'a' })
+  show({ variant: 'success', title: "Deleted 'Notes'", hold: true, key: 'b' })
+  show({ variant: 'error', title: "The chat wasn't deleted", key: 'c' })
+
+  const bars = [...document.querySelectorAll<HTMLElement>('[data-testid=toast-progress]')]
+  expect(bars.map((b) => b.style.animationDuration).sort()).toEqual(['10000ms', '3000ms'])
+})
+
+test('a toast updated in place gets a new countdown line', () => {
+  render(<Toaster />)
+  show({ variant: 'success', title: 'Copied', key: 'copy' })
+  const first = document.querySelector('[data-testid=toast-progress]')
+
+  show({ variant: 'success', title: 'Copied again', key: 'copy' })
+
+  expect(document.querySelector('[data-testid=toast-progress]')).not.toBe(first)
 })

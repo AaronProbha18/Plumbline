@@ -25,7 +25,7 @@ Note: `collections.dom` upload test flaked once during development under heavy p
 | --- | --- |
 | toasts: Variants | `toast/toast.dom.test.tsx` "an error is also an alert with its title and detail, and the others are not"; token pairs in `design-tokens.test.ts` |
 | toasts: Focus and keyboard | `toast.dom.test.tsx` "a toast is a region, does not take focus, F6 reaches the region, and Dismiss is a named button" |
-| toasts: Auto-hide | `toast.dom.test.tsx` "success and info hide after 6 s, and after 10 s when held" |
+| toasts: Auto-hide | `toast.dom.test.tsx` "success and info hide after 3 s, and after 10 s when held" |
 | toasts: Pause | `toast.dom.test.tsx` hover, focus and "focus inside a toast pauses the timer too" |
 | toasts: Sticky warnings and errors | `toast.dom.test.tsx` "warning and error stay until dismissed" |
 | toasts: Limit | `toast.dom.test.tsx` "at most 3 are visible" |

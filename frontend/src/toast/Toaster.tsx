@@ -1,5 +1,5 @@
 import { Toast } from '@base-ui/react/toast'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon, XIcon, type LucideIcon } from 'lucide-react'
 import { manager, type ToastData, type Variant } from './useToast'
 
@@ -12,6 +12,31 @@ const VARIANTS: Record<Variant, { icon: LucideIcon; chip: string }> = {
 const BUTTON =
   'inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-small font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring'
 
+/** The thin line that fills as the toast's time runs out; the toast slides out when it is full. It pauses with the timer (hover, focus, or the window out of focus). */
+function Progress({ ms, restart }: { ms: number; restart?: number }) {
+  const [away, setAway] = useState(() => !document.hasFocus())
+  useEffect(() => {
+    const on = () => setAway(false)
+    const off = () => setAway(true)
+    window.addEventListener('focus', on)
+    window.addEventListener('blur', off)
+    return () => {
+      window.removeEventListener('focus', on)
+      window.removeEventListener('blur', off)
+    }
+  }, [])
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] motion-reduce:hidden">
+      <span
+        key={restart} // a toast updated in place starts its line again, as its timer starts again
+        data-testid="toast-progress"
+        className="toast-progress block h-full origin-left bg-primary/60 group-data-[expanded]:[animation-play-state:paused]"
+        style={{ animationDuration: `${ms}ms`, animationPlayState: away ? 'paused' : undefined }}
+      />
+    </span>
+  )
+}
+
 function Item({ toast }: { toast: Toast.Root.ToastObject<ToastData> }) {
   const variant = (toast.type ?? 'info') as Variant
   const { icon: Icon, chip } = VARIANTS[variant]
@@ -19,7 +44,7 @@ function Item({ toast }: { toast: Toast.Root.ToastObject<ToastData> }) {
   return (
     <Toast.Root
       toast={toast}
-      className={`flex rounded-[14px] border bg-card py-3.5 pr-3.5 pl-4 shadow-lg outline-none transition duration-200 ease-out focus-visible:ring-3 focus-visible:ring-ring data-[starting-style]:translate-y-2 data-[starting-style]:opacity-0 data-[ending-style]:translate-x-4 data-[ending-style]:opacity-0 motion-reduce:transition-none ${variant === 'warning' ? 'border-warning-border' : 'border-border'}`}
+      className={`group relative flex overflow-hidden rounded-[14px] border bg-card py-3.5 pr-3.5 pl-4 shadow-lg outline-none transition duration-200 ease-out focus-visible:ring-3 focus-visible:ring-ring data-[starting-style]:translate-y-2 data-[starting-style]:opacity-0 data-[ending-style]:translate-x-4 data-[ending-style]:opacity-0 motion-reduce:transition-none ${variant === 'warning' ? 'border-warning-border' : 'border-border'}`}
     >
       <Toast.Content className="flex min-w-0 grow gap-3">
         <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${chip}`}>
@@ -58,6 +83,7 @@ function Item({ toast }: { toast: Toast.Root.ToastObject<ToastData> }) {
           <XIcon aria-hidden="true" className="size-[15px]" />
         </Toast.Close>
       </Toast.Content>
+      {toast.timeout ? <Progress ms={toast.timeout} restart={toast.updateKey} /> : null}
     </Toast.Root>
   )
 }
