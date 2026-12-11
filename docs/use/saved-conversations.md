@@ -19,7 +19,8 @@ Plumbline names a chat after its first question, shortened if it is long.
 ## Continue or start another
 
 Ask in a reopened chat and the new answer is added to it. Choose
-**New chat** in the sidebar to start a fresh one.
+**New chat** in the sidebar to start a fresh one. The logo
+at the top of the sidebar also starts a new chat.
 
 ## Rename a chat
 

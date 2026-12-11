@@ -30,7 +30,7 @@ src/
   shell/  route.ts     useRoute(), navigate(): pages over the History API
           collapsed.ts sidebar collapse, kept in localStorage
           chatTarget.ts   what the chat pane shows: syncTarget, newChat, adopt
-          Sidebar.tsx  navigation: New chat, the Chats section, Documents, Unanswered (count), Connectors and quality, Settings, the Model card, docs link
+          Sidebar.tsx  navigation: the logo link (a new chat), New chat, the Chats section, Documents, Unanswered (count), Connectors and quality, Settings, the Model card, docs link
           health.ts    the chat model id from `/health` and `useModelStatus` (`GET /models/chat/status`: on load, every 60 s, `recheck` with `refresh=true`) and `useEmbeddingStatus` (`GET /models/embeddings/status`: on load and when the document count changes; null on failure, so no banner)
           SidebarDrawer.tsx  menu button + the sidebar as a drawer below md
           AppShell.tsx layout and page switch
