@@ -6,7 +6,7 @@ import { useQuality } from './quality/useQuality'
 import { useUnanswered } from './unanswered/useUnanswered'
 import { AppShell } from './shell/AppShell'
 import { useCollapsed } from './shell/collapsed'
-import { adopt, leavesAfterDelete, newChat, syncTarget, type Target } from './shell/chatTarget'
+import { adopt, newChat, syncTarget, type Target } from './shell/chatTarget'
 import { useChatModel, useEmbeddingStatus, useModelStatus } from './shell/health'
 import { navigate, replace, useChatId, useRoute } from './shell/route'
 
@@ -48,11 +48,20 @@ export default function App() {
       onNewChat={startNewChat}
       chats={{
         items: conversations.conversations,
+        loadFailed: !!conversations.message,
+        onRetry: conversations.refresh,
         currentId: page === 'chat' ? next.id : undefined,
-        message: conversations.message,
         onRename: (id, title) => void conversations.rename(id, title),
-        onDelete: async (id) => {
-          if (leavesAfterDelete(await conversations.remove(id), id, next.id)) startNewChat()
+        onDelete: (id) => {
+          const chat = conversations.conversations.find((c) => c.conversation_id === id)
+          if (!chat) return
+          // The open chat moves to a new chat when its toast appears; Undo returns to it (nothing else can have opened meanwhile: any move sends the delete).
+          conversations.remove(
+            chat,
+            id === next.id
+              ? { onHide: startNewChat, onUnhide: () => window.location.pathname === '/' && navigate(`/app/chats/${encodeURIComponent(id)}`) }
+              : undefined,
+          )
         },
       }}
       unansweredCount={unanswered.counts.open}

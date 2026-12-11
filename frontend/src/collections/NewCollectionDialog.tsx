@@ -1,9 +1,10 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { toasts } from '../toast/useToast'
 import { createCollection } from './api'
 import { field } from './CollectionActions'
-import { SAVE_FAILURE, saveMessage } from './saveMessage'
+import { saveMessage } from './saveMessage'
 
 type Props = {
   /** The title of the document the new collection is for; null while closed. */
@@ -26,14 +27,24 @@ export function NewCollectionDialog({ title, onClose, onCreate }: Props) {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
+    await create()
+  }
+
+  async function create() {
     try {
       const result = await createCollection(name)
-      const message = saveMessage(result)
-      setError(message)
+      setError(saveMessage(result)) // validation (duplicate, invalid name) stays next to the field
       if (result.kind !== 'saved') return
       await onCreate(result.collection.id)
+      toasts.show({ variant: 'success', title: `Created '${result.collection.name}'`, detail: `Added '${title}' to it.` })
     } catch {
-      setError(SAVE_FAILURE)
+      toasts.show({
+        variant: 'error',
+        key: 'collection-save-failed',
+        title: `Couldn't create '${name}'`,
+        detail: 'Check the connection and try again.',
+        actions: [{ label: 'Try again', onClick: () => void create() }],
+      })
       return
     }
     close()

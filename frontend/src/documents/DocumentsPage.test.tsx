@@ -110,7 +110,7 @@ describe('DocumentsPage', () => {
 
 describe('uploadAndRefresh', () => {
   const file = new File(['x'], 'a.pdf')
-  const outcome = (kind: UploadOutcome['kind']): UploadOutcome => ({ kind, message: kind })
+  const outcome = (kind: UploadOutcome['kind']): UploadOutcome => ({ kind })
 
   it('refreshes once for a newly indexed file and returns the outcome', async () => {
     const refresh = vi.fn()

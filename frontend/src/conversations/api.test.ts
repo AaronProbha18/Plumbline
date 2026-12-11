@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { deleteConversation, getConversation, listConversations, renameConversation } from './api'
+import { conversationUrl, getConversation, listConversations, renameConversation } from './api'
 
 function respond(status: number, body?: object) {
   vi.stubGlobal(
@@ -108,27 +108,9 @@ describe('renameConversation', () => {
   })
 })
 
-describe('deleteConversation', () => {
-  it('reports deleted on 204', async () => {
-    respond(204)
-
-    expect(await deleteConversation('conv_A')).toBe('deleted')
-    const [url, init] = (fetch as any).mock.calls[0]
-    expect(url).toBe('/conversations/conv_A')
-    expect(init.method).toBe('DELETE')
-  })
-
-  it('encodes the id and reports not-found on 404', async () => {
-    respond(404)
-
-    expect(await deleteConversation('a/b')).toBe('not-found')
-    expect((fetch as any).mock.calls[0][0]).toBe('/conversations/a%2Fb')
-  })
-
-  it('throws on a server error and when offline', async () => {
-    respond(500)
-    await expect(deleteConversation('conv_A')).rejects.toThrow()
-    offline()
-    await expect(deleteConversation('conv_A')).rejects.toThrow()
+describe('conversationUrl', () => {
+  it('encodes the id', () => {
+    expect(conversationUrl('conv_A')).toBe('/conversations/conv_A')
+    expect(conversationUrl('a/b')).toBe('/conversations/a%2Fb')
   })
 })

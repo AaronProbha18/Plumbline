@@ -19,6 +19,8 @@ const row = (id: string, question: string, reason: 'not_in_documents' | 'marked_
   may_be_answered: false,
 })
 
+const faults = { list: 0, restore: 0 } // how many of the next list / restore calls fail with a 500
+
 // A stateful stub of the unanswered API; an unknown request throws so a missed endpoint fails the test.
 function stubApi(items: ReturnType<typeof row>[], failDismiss = false, recheck: 'resolved' | 'still' | 'error' = 'still') {
   const dismissed: { id: string; body: unknown }[] = []
@@ -32,6 +34,7 @@ function stubApi(items: ReturnType<typeof row>[], failDismiss = false, recheck: 
     const path = new URL(url, 'http://x').pathname
     if (method === 'GET' && path === '/unanswered') {
       lists.n++
+      if (faults.list > 0) return faults.list-- && new Response(null, { status: 500 })
       const wantDismissed = new URL(url, 'http://x').searchParams.get('dismissed') === 'true'
       const isDismissed = (id: string) => dismissed.some((d) => d.id === id) && !restored.includes(id)
       const nDismissed = items.filter((i) => isDismissed(i.id)).length
@@ -52,6 +55,7 @@ function stubApi(items: ReturnType<typeof row>[], failDismiss = false, recheck: 
       return json({ resolved: false })
     }
     if (method === 'POST' && path.endsWith('/restore')) {
+      if (faults.restore > 0) return faults.restore-- && new Response(null, { status: 500 })
       restored.push(path.split('/')[2])
       return new Response(null, { status: 204 })
     }
@@ -74,6 +78,7 @@ beforeEach(() => {
   sessionStorage.clear()
 })
 afterEach(() => {
+  faults.list = faults.restore = 0
   cleanup()
   vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
@@ -144,6 +149,21 @@ test('the sidebar count drops on dismiss and returns on restore, and Restore bri
   expect(await screen.findByText('Refund window?')).toBeTruthy()
 })
 
+test('a failed list load is inline with Try again, not a toast, and Try again loads it', async () => {
+  stubApi([row('uq_1', 'Refund window?', 'not_in_documents')])
+  faults.list = 1
+  const user = userEvent.setup()
+  render(<App />)
+
+  expect(await screen.findByText("Couldn't load unanswered questions.")).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.queryByText('Nothing here yet', { exact: false })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByText('Refund window?')).toBeTruthy()
+  expect(screen.queryByText("Couldn't load unanswered questions.")).toBeNull()
+})
+
 test('a failed dismiss shows an error and does not refresh the lists or the sidebar count', async () => {
   const api = stubApi([row('uq_1', 'Refund window?', 'not_in_documents')], true)
   const user = userEvent.setup()
@@ -153,9 +173,40 @@ test('a failed dismiss shows an error and does not refresh the lists or the side
 
   await user.click(screen.getByRole('button', { name: 'Dismiss: Refund window?' }))
 
-  expect(await screen.findByText("Couldn't update that question. Try again.")).toBeTruthy()
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't dismiss 'Refund window?'")
+  expect(screen.getByRole('button', { name: 'Try again', hidden: true })).toBeTruthy()
   expect(api.lists.n).toBe(before)
   expect(screen.getByText('Refund window?')).toBeTruthy()
+})
+
+test('a failed Undo restore is an error toast with Try again, which restores again; there is no inline message', async () => {
+  const api = stubApi([row('uq_1', 'Refund window?', 'not_in_documents')])
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Dismiss: Refund window?' }))
+  faults.restore = 1
+
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't restore 'Refund window?'")
+  expect(screen.queryByText(/Couldn't update that question/)).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Try again', hidden: true }))
+  await vi.waitFor(() => expect(api.restored).toEqual(['uq_1'])) // the failed call is not recorded by the stub
+  expect(await screen.findByText('Refund window?')).toBeTruthy()
+})
+
+test('a failed Restore from the Dismissed list is an error toast with Try again', async () => {
+  stubApi([row('uq_1', 'Refund window?', 'not_in_documents')])
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Dismiss: Refund window?' }))
+  await user.click(await screen.findByRole('button', { name: 'Dismissed 1' }))
+  await screen.findByText('Reason: Fixed')
+  faults.restore = 1
+
+  await user.click(screen.getByRole('button', { name: 'Restore: Refund window?' }))
+
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't restore 'Refund window?'")
 })
 
 test('Undo after a dismiss restores the question', async () => {
@@ -164,18 +215,19 @@ test('Undo after a dismiss restores the question', async () => {
   render(<App />)
 
   await user.click(await screen.findByRole('button', { name: 'Dismiss: Refund window?' }))
+  expect(await screen.findByText("Dismissed 'Refund window?'")).toBeTruthy()
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
 
   expect(api.restored).toEqual(['uq_1'])
   expect(await screen.findByText('Refund window?')).toBeTruthy()
 })
 
-test('the Undo toast goes away after eight seconds', async () => {
+test('the Undo toast goes away after ten seconds', async () => {
   stubApi([row('uq_1', 'Refund window?', 'not_in_documents')])
   const real = globalThis.setTimeout
   let hide: (() => void) | undefined
   vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number, ...args: unknown[]) => {
-    if (ms === 8000) {
+    if (ms === 10_000) {
       hide = fn
       return 0
     }
@@ -188,7 +240,7 @@ test('the Undo toast goes away after eight seconds', async () => {
   expect(await screen.findByRole('button', { name: 'Undo' })).toBeTruthy()
   await act(async () => hide!())
 
-  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull())
 })
 
 test('the Open and Dismissed tabs show their counts, which follow a dismiss', async () => {
@@ -214,7 +266,9 @@ test('Re-check on a row now answered removes it and says which document answered
 
   expect(api.rechecked).toEqual(['uq_1'])
   await vi.waitFor(() => expect(screen.queryByText('Refund window?', { selector: 'p' })).toBeNull())
-  expect(screen.getByText('Now answered: "Refund window?" (Leave policy)')).toBeTruthy()
+  expect(screen.getByText("'Refund window?' is now answered")).toBeTruthy()
+  expect(screen.getByText("Answered from 'Leave policy'.")).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'View' })).toBeTruthy()
 })
 
 test('Re-check on a row still not answered keeps it and the mark clears', async () => {
@@ -299,12 +353,47 @@ test('Re-check all starts one job, announces its progress and ends with the summ
 
   jobs.job = { ...jobs.job, state: 'succeeded', done: 3, result: { resolved: 1, still: 1, failed: ['uq_2'] } }
 
-  const summary = await screen.findByText('Re-checked 3 questions: 1 now answered, 1 failed', {}, { timeout: 3000 })
-  expect(summary.closest('[aria-live="polite"]')).toBeTruthy()
+  expect(await screen.findByText('Re-checked 3 questions', {}, { timeout: 3000 })).toBeTruthy()
+  expect(screen.getByText('1 now answered, 1 failed.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'View' })).toBeTruthy()
+  expect(screen.queryByText('Re-checking 1 of 3')).toBeNull() // the progress ends with the job
   await vi.waitFor(() => expect(api.lists.n).toBeGreaterThan(listsBefore))
   expect(screen.getAllByText('Re-check failed. Try again.')).toHaveLength(1)
   expect((screen.getByRole('button', { name: 'Re-check all' }) as HTMLButtonElement).disabled).toBe(false)
   expect(sessionStorage.getItem('plumbline.recheckAllJob')).toBeNull()
+})
+
+test('a job that succeeds with no result ends the progress and says Re-check all finished.', async () => {
+  stubApi(three())
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText('First?')
+  const jobs = stubJob()
+  await user.click(screen.getByRole('button', { name: 'Re-check all' }))
+  expect(await screen.findByText('Re-checking 1 of 3')).toBeTruthy()
+
+  jobs.job = { ...jobs.job, state: 'succeeded', done: 3, result: null }
+
+  expect(await screen.findByText('Re-check all finished.', {}, { timeout: 3000 })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'View' })).toBeTruthy()
+  expect(screen.queryByText(/Re-checking \d of \d/)).toBeNull()
+  expect((screen.getByRole('button', { name: 'Re-check all' }) as HTMLButtonElement).disabled).toBe(false)
+})
+
+test('a row Re-check does not hide the progress or the summary of a Re-check all that follows', async () => {
+  stubApi(three())
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText('First?')
+  await user.click(screen.getByRole('button', { name: 'Re-check: First?' }))
+  await screen.findByText('Still not answered')
+  const jobs = stubJob()
+
+  await user.click(screen.getByRole('button', { name: 'Re-check all' }))
+
+  expect(await screen.findByText('Re-checking 1 of 3')).toBeTruthy()
+  jobs.job = { ...jobs.job, state: 'succeeded', done: 3, result: { resolved: 0, still: 3, failed: [] } }
+  expect(await screen.findByText('Re-checked 3 questions', {}, { timeout: 3000 })).toBeTruthy()
 })
 
 test('a failed job says Re-check all stopped', async () => {
@@ -316,8 +405,8 @@ test('a failed job says Re-check all stopped', async () => {
 
   await user.click(screen.getByRole('button', { name: 'Re-check all' }))
 
-  const text = await screen.findByText('Re-check all stopped. Try again.')
-  expect(text.closest('[aria-live="polite"]')).toBeTruthy()
+  expect((await screen.findByRole('alert')).textContent).toContain('Re-check all stopped')
+  expect(screen.getByRole('button', { name: 'Try again', hidden: true })).toBeTruthy()
   expect((screen.getByRole('button', { name: 'Re-check all' }) as HTMLButtonElement).disabled).toBe(false)
 })
 

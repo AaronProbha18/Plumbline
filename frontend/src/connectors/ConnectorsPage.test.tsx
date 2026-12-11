@@ -73,7 +73,7 @@ describe('ConnectorsView', () => {
   })
 
   it('has the title, intro and the 0.80 explainer with its link, in every state', () => {
-    for (const html of [view(), view({ connectors: null }), view({ connectorsMessage: "Couldn't load connectors. Try again." })]) {
+    for (const html of [view(), view({ connectors: null }), view({ connectorsMessage: "Couldn't load connectors." })]) {
       expect(html).toContain('>Connectors and quality</h1>')
       expect(html).toContain('A connector reads one file type and turns it into passages Plumbline can cite.')
       expect(html).toContain('The bar is 0.80 on correctness, faithfulness and abstention.')
@@ -135,13 +135,14 @@ describe('ConnectorsView', () => {
     }
   })
 
-  it('shows only the message when a read fails', () => {
+  it('shows the failure inline with Try again, and no cards, no loading line and no Build your own, when a read fails', () => {
     for (const over of [
-      { connectorsMessage: "Couldn't load connectors. Try again." },
-      { quality: null, qualityMessage: "Couldn't load quality. Try again." },
+      { connectorsMessage: "Couldn't load connectors." },
+      { quality: null, qualityMessage: "Couldn't load quality." },
     ]) {
-      const html = view(over)
-      expect(html).toContain("Couldn&#x27;t load")
+      const html = view({ ...over, onRetry: () => {} })
+      expect(html).toContain((over.connectorsMessage ?? over.qualityMessage)!.replace("'", '&#x27;'))
+      expect(html).toContain('>Try again</button>')
       expect(html).not.toContain('<section')
       expect(html).not.toContain('Build your own')
       expect(html).not.toContain('Loading')

@@ -21,8 +21,8 @@ const item = (over: Partial<UnansweredItem> = {}): UnansweredItem => ({
 })
 const counts = { open: 2, dismissed: 1 }
 const noop = { onDismiss: () => {}, onDismissed: () => {}, onRestore: () => {}, onRecheck: () => {} }
-const view = (items: UnansweredItem[], extra: { message?: string; days?: 7 | 30 | 90 | null; dismissed?: boolean } = {}) =>
-  renderToStaticMarkup(<UnansweredView items={items} counts={counts} message={extra.message ?? ''} days={extra.days ?? 30} onDays={() => {}} {...noop} dismissed={extra.dismissed ?? false} />)
+const view = (items: UnansweredItem[], extra: { days?: 7 | 30 | 90 | null; dismissed?: boolean } = {}) =>
+  renderToStaticMarkup(<UnansweredView items={items} counts={counts} days={extra.days ?? 30} onDays={() => {}} {...noop} dismissed={extra.dismissed ?? false} />)
 
 function find(node: ReactNode, match: (el: ReactElement<Record<string, any>>) => boolean): ReactElement<Record<string, any>> | null {
   if (!node || typeof node !== 'object') return null
@@ -42,7 +42,7 @@ describe('UnansweredView', () => {
   it('says how many exist when the tab has more groups than are listed', () => {
     const many = Array.from({ length: 100 }, (_, i) => item({ id: `uq_${i}`, question: `Q${i}?` }))
     const html = renderToStaticMarkup(
-      <UnansweredView items={many} counts={{ open: 250, dismissed: 0 }} message="" days={30} onDays={() => {}} {...noop} dismissed={false} />,
+      <UnansweredView items={many} counts={{ open: 250, dismissed: 0 }} days={30} onDays={() => {}} {...noop} dismissed={false} />,
     )
     expect(html).toContain('Showing the 100 most recent of 250')
   })
@@ -75,7 +75,7 @@ describe('UnansweredView', () => {
   it('handles a plain click as navigation and leaves modified clicks alone', () => {
     const pushState = vi.fn()
     vi.stubGlobal('window', { history: { pushState }, location: { pathname: '/' }, addEventListener() {}, removeEventListener() {} })
-    const tree = UnansweredView({ items: [item()], counts, message: '', days: 30, onDays: () => {}, ...noop, dismissed: false })
+    const tree = UnansweredView({ items: [item()], counts, days: 30, onDays: () => {}, ...noop, dismissed: false })
     const link = find(tree, (el) => el.type === 'a')!
     const event = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, preventDefault: vi.fn() }
     link.props.onClick({ ...event, ctrlKey: true })
@@ -90,14 +90,14 @@ describe('UnansweredView', () => {
 
     expect(html).not.toMatch(/<select\b|<option\b/)
     expect(html).toMatch(/<button[^>]*role="combobox"[^>]*aria-label="Date range"[^>]*>.*Last 30 days/)
-    expect(renderToStaticMarkup(<UnansweredView items={[]} counts={counts} message="" days={null} onDays={() => {}} {...noop} dismissed={false} />)).toContain('All time')
+    expect(renderToStaticMarkup(<UnansweredView items={[]} counts={counts} days={null} onDays={() => {}} {...noop} dismissed={false} />)).toContain('All time')
   })
 
-  it('takes no room above the list for the empty status lines', () => {
+  it('takes no room above the list for the empty status line', () => {
     const html = view([item()])
     const statuses = html.match(/<p role="status"[^>]*>/g) ?? []
 
-    expect(statuses).toHaveLength(2)
+    expect(statuses).toHaveLength(1)
     for (const s of statuses) {
       expect(s).toContain('empty:-mb-4') // an empty line cancels the column gap after it
       expect(s).not.toContain('min-h-5') // no reserved height
@@ -148,7 +148,7 @@ describe('UnansweredView', () => {
   it('maps the Open and Dismissed buttons and calls Restore with the id', () => {
     const onDismissed = vi.fn()
     const onRestore = vi.fn()
-    const tree = UnansweredView({ items: [item()], counts, message: '', days: 30, onDays: () => {}, ...noop, onDismissed, onRestore, dismissed: true })
+    const tree = UnansweredView({ items: [item()], counts, days: 30, onDays: () => {}, ...noop, onDismissed, onRestore, dismissed: true })
     find(tree, (el) => el.type === 'button' && el.props.children === 'Open 2')!.props.onClick()
     expect(onDismissed).toHaveBeenLastCalledWith(false)
     find(tree, (el) => el.type === 'button' && el.props.children === 'Dismissed 1')!.props.onClick()
@@ -159,7 +159,7 @@ describe('UnansweredView', () => {
 
   it('shows the empty state only when there are no rows and nothing was dismissed', () => {
     const none = { open: 0, dismissed: 0 }
-    const empty = (c = none) => renderToStaticMarkup(<UnansweredView items={[]} counts={c} message="" days={30} onDays={() => {}} {...noop} dismissed={false} />)
+    const empty = (c = none) => renderToStaticMarkup(<UnansweredView items={[]} counts={c} days={30} onDays={() => {}} {...noop} dismissed={false} />)
     expect(empty()).toContain('Nothing here yet')
     expect(view([item()])).not.toContain('Nothing here yet')
     expect(empty({ open: 0, dismissed: 3 })).not.toContain('Nothing here yet')
@@ -167,16 +167,12 @@ describe('UnansweredView', () => {
 
   it('after the last question is dismissed, says so and links to the Dismissed tab', () => {
     const onDismissed = vi.fn()
-    const tree = UnansweredView({ items: [], counts: { open: 0, dismissed: 3 }, message: '', days: 30, onDays: () => {}, ...noop, onDismissed, dismissed: false })
+    const tree = UnansweredView({ items: [], counts: { open: 0, dismissed: 3 }, days: 30, onDays: () => {}, ...noop, onDismissed, dismissed: false })
     expect(renderToStaticMarkup(tree)).toContain('No open questions · ')
     expect(find(tree, (el) => el.type === 'button' && el.props.children === 'Dismissed 3')).not.toBeNull() // the tab reads the same count
     const link = find(tree, (el) => el.props.children === '3 dismissed')!
     link.props.onClick()
     expect(onDismissed).toHaveBeenLastCalledWith(true)
-  })
-
-  it('shows a failure in a status region', () => {
-    expect(view([], { message: "Couldn't load unanswered questions. Try again." })).toMatch(/role="status"[^>]*>Couldn(&#x27;|')t load/)
   })
 })
 
@@ -192,7 +188,7 @@ describe('UnansweredView re-check', () => {
 
   it('disables the button while a row is re-checking', () => {
     const html = renderToStaticMarkup(
-      <UnansweredView items={[item()]} counts={counts} message="" days={30} onDays={() => {}} {...noop} dismissed={false} rowState={{ uq_1: 'busy' }} />,
+      <UnansweredView items={[item()]} counts={counts} days={30} onDays={() => {}} {...noop} dismissed={false} rowState={{ uq_1: 'busy' }} />,
     )
     expect(html).toMatch(/<button[^>]*aria-label="Re-check: What is the refund window\?"[^>]*disabled/)
   })
@@ -200,7 +196,7 @@ describe('UnansweredView re-check', () => {
   it('keeps "Still not answered" neutral, and a failed re-check in the danger colour', () => {
     const html = (state: 'still' | 'error') =>
       renderToStaticMarkup(
-        <UnansweredView items={[item()]} counts={counts} message="" days={30} onDays={() => {}} {...noop} dismissed={false} rowState={{ uq_1: state }} />,
+        <UnansweredView items={[item()]} counts={counts} days={30} onDays={() => {}} {...noop} dismissed={false} rowState={{ uq_1: state }} />,
       )
 
     expect(html('still')).toMatch(/<span role="status">Still not answered<\/span>/)
@@ -222,7 +218,7 @@ describe('UnansweredView re-check all', () => {
   it('disables Re-check all with nothing listed, and the row buttons while it runs', () => {
     expect(view([])).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Re-check all/)
     const html = renderToStaticMarkup(
-      <UnansweredView items={[item()]} counts={counts} message="" days={30} onDays={() => {}} {...noop} dismissed={false} running progress="Re-checking 1 of 1" />,
+      <UnansweredView items={[item()]} counts={counts} days={30} onDays={() => {}} {...noop} dismissed={false} running progress="Re-checking 1 of 1" />,
     )
     expect(html).toMatch(/<button[^>]*aria-label="Re-check: What is the refund window\?"[^>]*disabled/)
     expect(html).toContain('Re-checking 1 of 1')

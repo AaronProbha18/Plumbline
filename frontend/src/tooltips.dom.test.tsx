@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ChatPane } from './chat/ChatPane'
 import { ChatHeader } from './chat/ChatHeader'
-import { EmbeddingMismatchToast } from './chat/EmbeddingMismatchToast'
 import { ScopedChat } from './chat/ScopedChat'
 import { RowMenu } from './collections/RowMenu'
 import { ChatRowView } from './conversations/ChatList'
@@ -14,6 +13,8 @@ import { UnansweredView } from './unanswered/UnansweredPage'
 import { Sidebar } from './shell/Sidebar'
 import { SidebarDrawer } from './shell/SidebarDrawer'
 import { ThemeToggle } from './shell/ThemeToggle'
+import { Toaster } from './toast/Toaster'
+import { toasts } from './toast/useToast'
 
 beforeEach(() => {
   // jsdom has no ResizeObserver, which Base UI's positioning and the thread viewport need.
@@ -102,8 +103,9 @@ describe('icon-only buttons say their name', () => {
     expect(screen.getByRole('menuitemcheckbox', { name: 'HR' })).toBeTruthy()
   })
 
-  it('shows Dismiss on the embedding toast x', () => {
-    ui(<EmbeddingMismatchToast indexed={['a:1']} configured="b:2" onDismiss={noop} />)
+  it('shows Dismiss on the toast x', () => {
+    ui(<Toaster />)
+    act(() => void toasts.show({ variant: 'warning', key: 'tip', title: 'Your documents use a different embedding model' }))
     expect(tipOf('Dismiss')).toBe('Dismiss')
   })
 
@@ -223,7 +225,7 @@ describe('disabled controls say why', () => {
     <UnansweredView
       {...props}
       counts={{ open: props.items.length, dismissed: 0 }}
-      message=""
+
       days={30}
       onDays={noop}
       onDismiss={noop}

@@ -13,7 +13,6 @@ const chats: ChatsProps = {
     { conversation_id: 'conv_B', title: 'Pet policy', updated_at: '2026-11-01T10:00:00Z' },
   ],
   currentId: 'conv_A',
-  message: '',
   onRename: () => {},
   onDelete: () => {},
 }

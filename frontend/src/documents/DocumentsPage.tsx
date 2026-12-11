@@ -1,20 +1,22 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PageBody, PageHeader } from '../shell/PageHeader'
+import { useToast } from '../toast/useToast'
 import { type Collection, setMembership } from '../collections/api'
 import { CollectionActions } from '../collections/CollectionActions'
 import { CollectionsPanel, type Selection } from '../collections/CollectionsPanel'
+import { useHeldCollections } from '../collections/held'
 import { Icon } from '../collections/Icon'
 import { NewCollectionDialog } from '../collections/NewCollectionDialog'
 import { useCollections } from '../collections/useCollections'
 import { useConnectors } from '../connectors/useConnectors'
-import { type UploadOutcome, uploadDocument } from '../upload/api'
+import { uploadDocument } from '../upload/api'
 import type { DocumentSummary } from './api'
 import { DocumentList } from './DocumentList'
 import { type TypeFilter, description, filterBySelection, filterDocuments, uploadAndRefresh } from './pageLogic'
+import { showUploadResult } from './uploadToast'
 
-const FAILED: UploadOutcome['kind'][] = ['unsupported', 'unreadable', 'embedding-mismatch', 'error']
 const TYPES: [TypeFilter, string][] = [
   ['all', 'All'],
   ['pdf', 'PDF'],
@@ -31,35 +33,43 @@ type Props = {
 }
 
 /** Documents page: collections panel, upload, search by title, filter by type, list with delete + confirm. */
-export function DocumentsPage({ documents, message, refresh, remove }: Props) {
+export function DocumentsPage({ documents: loaded, message, refresh, remove }: Props) {
   const [query, setQuery] = useState('')
   const [type, setType] = useState<TypeFilter>('all')
   const [busy, setBusy] = useState(false)
   const [dragging, setDragging] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
-  const [outcome, setOutcome] = useState<UploadOutcome | null>(null)
   const [pending, setPending] = useState<DocumentSummary | null>(null)
   const { collections, message: collectionsMessage, refresh: refreshCollections } = useCollections()
   const { connectors } = useConnectors()
+  const held = useHeldCollections()
+  // A collection whose delete is held is gone from the rows as well: a document left in none counts as Unsorted.
+  const documents = useMemo(() => loaded.map((d) => (d.collections.some((c) => held.has(c.id)) ? { ...d, collections: d.collections.filter((c) => !held.has(c.id)) } : d)), [loaded, held])
   const [newFor, setNewFor] = useState<DocumentSummary | null>(null)
-  const [actionMessage, setActionMessage] = useState('')
+  const toast = useToast()
+  const loadFailures = ([[message, refresh], [collectionsMessage, refreshCollections]] as [string, () => void][]).filter(([text]) => text)
   const [chosen, setChosen] = useState<Selection>('all')
   // A collection that no longer exists falls back to everything.
   const selected = collections.some((c) => c.id === chosen) || chosen === 'unsorted' ? chosen : 'all'
 
+  // The picked file and the dropped file both come here: it goes into the collection that is selected.
   async function send(file: File) {
-    setBusy(true)
-    const inCollection = selected === 'all' || selected === 'unsorted' ? undefined : selected
-    setOutcome(await uploadAndRefresh(file, reloadBoth, (f, c) => uploadDocument(f, c, connectors?.flatMap((k) => k.extensions)), inCollection))
-    setBusy(false)
+    await upload(file, selected === 'all' || selected === 'unsorted' ? undefined : selected)
   }
 
   async function onUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget
     const file = input.files?.[0]
     if (!file) return
-    await send(file)
     input.value = '' // allow re-uploading the same file
+    await send(file)
+  }
+
+  async function upload(file: File, inCollection?: string) {
+    setBusy(true)
+    const outcome = await uploadAndRefresh(file, reloadBoth, (f, c) => uploadDocument(f, c, connectors?.flatMap((k) => k.extensions)), inCollection)
+    setBusy(false)
+    showUploadResult(file, outcome, () => void upload(file, inCollection))
   }
 
   function reloadBoth() {
@@ -70,9 +80,14 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
   async function toggle(document: DocumentSummary, collection: Collection, member: boolean) {
     try {
       await setMembership(collection.id, document.document_id, member)
-      setActionMessage('')
     } catch {
-      setActionMessage("Couldn't change the collections. Try again.")
+      toast.show({
+        variant: 'error',
+        key: `membership-failed:${document.document_id}:${collection.id}`,
+        title: `Couldn't ${member ? 'add' : 'remove'} '${document.title}' ${member ? 'to' : 'from'} '${collection.name}'`,
+        detail: 'Check the connection and try again.',
+        actions: [{ label: 'Try again', onClick: () => void toggle(document, collection, member) }],
+      })
     }
     reloadBoth()
   }
@@ -87,7 +102,6 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
   const inSelection = filterBySelection(documents, selected)
   const shown = filterDocuments(inSelection, query, type)
   const emptyCollection = collections.find((c) => c.id === selected && inSelection.length === 0 && !query.trim())
-  const failed = !busy && outcome !== null && FAILED.includes(outcome.kind)
 
   return (
     <>
@@ -147,13 +161,18 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
             <Icon name="upload" />
             Drop a PDF or Word document here, or use Upload. Plumbline answers only from indexed documents.
           </div>
-          <p
-            role="status"
-            aria-live="polite"
-            className={`mt-1 min-h-5 text-sm ${failed ? 'text-destructive' : 'text-muted-foreground'}`}
-          >
-            {busy ? 'Uploading…' : (outcome?.message ?? '')}
+          <p role="status" aria-live="polite" className="mt-1 min-h-5 text-sm text-muted-foreground">
+            {busy ? 'Uploading…' : ''}
           </p>
+          {/* A page that can't load its data says so here, with a way to try again: not a toast. */}
+          {loadFailures.map(([text, retry]) => (
+            <p key={text} role="status" className="mt-1 flex flex-wrap items-center gap-3 text-sm text-foreground">
+              {text}
+              <Button type="button" variant="outline" onClick={retry} className="min-h-9 px-3">
+                Try again
+              </Button>
+            </p>
+          ))}
 
           <div className="my-4 flex flex-wrap items-center gap-3">
             <label className="relative flex min-w-56 flex-1 items-center">
@@ -201,9 +220,6 @@ export function DocumentsPage({ documents, message, refresh, remove }: Props) {
               onNewCollection={setNewFor}
             />
           )}
-          <p role="status" aria-live="polite" className="mt-2 min-h-5 text-sm text-destructive">
-            {message || collectionsMessage || actionMessage}
-          </p>
 
           <NewCollectionDialog
             title={newFor?.title ?? null}

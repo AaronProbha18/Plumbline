@@ -4,16 +4,18 @@
 //   2. no rendered element has a native `title` attribute.
 // A new view with an icon-only button goes in `views`. A control a view cannot show (for example one that needs a running answer) is not covered.
 import { act, cleanup, render } from '@testing-library/react'
+import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider, WithTooltip } from '@/components/ui/tooltip'
 import { ChatHeader } from './chat/ChatHeader'
-import { EmbeddingMismatchToast } from './chat/EmbeddingMismatchToast'
 import { ScopedChat } from './chat/ScopedChat'
 import { RowMenu } from './collections/RowMenu'
 import { ChatRowView } from './conversations/ChatList'
 import { DocumentList } from './documents/DocumentList'
 import { Sidebar } from './shell/Sidebar'
 import { SidebarDrawer } from './shell/SidebarDrawer'
+import { Toaster } from './toast/Toaster'
+import { toasts } from './toast/useToast'
 
 const noop = () => {}
 const chat = { conversation_id: 'conv_A', title: 'Refund window', updated_at: '2026-11-02T10:00:00Z' }
@@ -26,7 +28,7 @@ const sidebar = (collapsed: boolean) => (
     collapsed={collapsed}
     onToggleCollapse={noop}
     onNewChat={noop}
-    chats={{ items: [chat], message: '', onRename: noop, onDelete: noop }}
+    chats={{ items: [chat], onRename: noop, onDelete: noop }}
     chatModel="fake:chat"
     modelStatus={{ status: 'unavailable', reason: 'Model server not reachable' }}
     embeddingMismatch
@@ -39,6 +41,12 @@ const saved = {
   turns: [{ answer_id: 'ans_1', question: 'What is the refund window?', answer: 'Thirty days.\n\n```\nrefund --all\n```', abstained: false, scope: null, citations: [] }],
 }
 
+/** The toast region with one warning in it. */
+function ShownToast() {
+  useEffect(() => void toasts.show({ variant: 'warning', key: 'guard', title: 'Your documents use a different embedding model' }), [])
+  return <Toaster />
+}
+
 const views: [string, React.ReactNode][] = [
   ['the sidebar, expanded', sidebar(false)],
   ['the sidebar, collapsed', sidebar(true)],
@@ -47,7 +55,7 @@ const views: [string, React.ReactNode][] = [
   ['a chat row being renamed', <ChatRowView key="r" {...row} mode="rename" />],
   ['a document row', <DocumentList key="l" documents={[{ document_id: 'doc_A', title: 'Returns', connector: 'pdf', created_at: '2026-11-01T10:00:00Z', collections: [] }]} onDelete={noop} />],
   ['a collections menu', <RowMenu key="m" title="Returns" collections={[]} memberOf={[]} onToggle={noop} onNew={noop} />],
-  ['the embedding toast', <EmbeddingMismatchToast key="t" indexed={['a:1']} configured="b:2" onDismiss={noop} />],
+  ['a toast', <ShownToast key="t" />],
   ['the chat header', <ChatHeader key="h" title="Refund window" documentCount={1} />],
   ['a new chat', <ScopedChat key="n" title="t" documentCount={1} onConversation={noop} />],
   ['a saved chat with an answer', <ScopedChat key="s" title="t" documentCount={1} saved={saved} onConversation={noop} />],

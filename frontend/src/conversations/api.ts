@@ -23,6 +23,8 @@ export type ConversationDetail = {
 }
 
 const path = (id: string) => `/conversations/${encodeURIComponent(id)}`
+/** The DELETE target of a chat, sent by `holdDelete`. */
+export const conversationUrl = path
 
 /** GET /conversations, newest first. Throws on any failure; the caller shows a generic message. */
 export async function listConversations(): Promise<ConversationSummary[]> {
@@ -52,12 +54,4 @@ export async function renameConversation(id: string, title: string): Promise<Ren
   if (response.status === 404) return { kind: 'not-found' }
   if (!response.ok) throw new Error(`rename conversation failed (${response.status})`)
   return { kind: 'renamed', title: (await response.json()).title }
-}
-
-/** DELETE /conversations/{id}. Throws on anything but 204 and 404. */
-export async function deleteConversation(id: string): Promise<'deleted' | 'not-found'> {
-  const response = await fetch(path(id), { method: 'DELETE' })
-  if (response.status === 204) return 'deleted'
-  if (response.status === 404) return 'not-found'
-  throw new Error(`delete conversation failed (${response.status})`)
 }

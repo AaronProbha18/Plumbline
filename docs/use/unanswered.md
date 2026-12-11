@@ -58,7 +58,7 @@ Choose **Dismiss** to hide a question you don't need to act on.
   real problem** or **Other**, with an optional note of up to 500
   characters.
 
-A bar offers **Undo** for a few seconds. Later, open the **Dismissed** list
+A message offers **Undo** for 10 seconds. Later, open the **Dismissed** list
 and choose **Restore**. A dismissed question stays dismissed when it is
 asked again, and the row counts how many times it was asked since. Dismissed
 questions are not in the number in the sidebar.
