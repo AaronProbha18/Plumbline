@@ -96,6 +96,12 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
       {statusText[modelStatus.status]}
     </span>
   )
+  const logo = (
+    <>
+      <img src="/favicon.svg" alt="" className="size-7 shrink-0" />
+      <span className={label}>Plumbline</span>
+    </>
+  )
   return (
     <nav
       aria-label="Main"
@@ -104,12 +110,26 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
       {/* Collapsed: the expand button sits over the logo and shows on hover or focus. It stays
           focusable (opacity, not display), so keyboard users reach it. */}
       <div className={`group/head relative flex items-center gap-2 ${collapsed ? 'h-8 justify-center' : 'justify-between'}`}>
-        <span
-          className={`flex items-center gap-2.5 px-1.5 text-lg font-semibold tracking-tight ${collapsed ? 'group-hover/head:opacity-0 group-has-[:focus-visible]/head:opacity-0' : ''}`}
-        >
-          <img src="/favicon.svg" alt="" className="size-7 shrink-0" />
-          <span className={label}>Plumbline</span>
-        </span>
+        {collapsed ? (
+          <span className="flex items-center gap-2.5 px-1.5 text-lg font-semibold tracking-tight group-hover/head:opacity-0 group-has-[:focus-visible]/head:opacity-0">
+            {logo}
+          </span>
+        ) : (
+          // The same link and click handling as a page link, but it starts a new chat like the button below.
+          <a
+            href="/"
+            aria-label="Plumbline, new chat"
+            onClick={(e) => {
+              if (!isPlainClick(e)) return
+              e.preventDefault()
+              onNewChat()
+              onNavigate?.()
+            }}
+            className="flex min-h-9 items-center gap-2.5 rounded-lg px-1.5 text-lg font-semibold tracking-tight outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring"
+          >
+            {logo}
+          </a>
+        )}
         {onToggleCollapse && (
           <WithTooltip label={collapseLabel} side="right">
             <Button
