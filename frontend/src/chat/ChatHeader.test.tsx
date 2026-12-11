@@ -34,16 +34,19 @@ describe('ChatHeader', () => {
     expect(withoutSwitch).not.toMatch(/<(button|input|select|textarea|a)\b/)
   })
 
-  it('puts the theme switch last, after the scope control, and keeps it on the first row', () => {
+  it('is one row at any width: title truncates, then scope control, then the switch, nothing wraps', () => {
     const html = renderToStaticMarkup(
-      <ChatHeader title="t" documentCount={3}>
+      <ChatHeader title="A very long chat title that cannot fit at 360 px wide" documentCount={3}>
         <span>scope control</span>
       </ChatHeader>,
     )
 
     expect(html.indexOf('scope control')).toBeLessThan(html.indexOf('role="switch"'))
-    expect(html).toContain('<div class="min-w-0 flex-1">') // the title never decides the wrap
-    expect(html).toContain('<div class="order-2 shrink-0 sm:order-3">') // the switch is its own non-shrinking item
-    expect(html).toContain('<div class="order-3 w-full sm:order-2 sm:w-auto"><span>scope control') // the scope control wraps, not the switch
+    expect(html.indexOf('<h1')).toBeLessThan(html.indexOf('scope control'))
+    expect(html).not.toContain('flex-wrap') // no second row
+    expect(html).not.toContain('w-full')
+    expect(html).toContain('<div class="min-w-0 flex-1">') // the title takes the spare width
+    expect(html).toMatch(/<h1 class="truncate /)
+    expect(html).toContain('<div class="shrink-0"><span>scope control') // neither control shrinks or moves
   })
 })

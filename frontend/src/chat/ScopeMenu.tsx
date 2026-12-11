@@ -1,6 +1,7 @@
 import { Menu } from '@base-ui/react/menu'
 import { CheckIcon, ChevronDownIcon, FolderIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { WithTooltip } from '@/components/ui/tooltip'
 import type { Collection } from '../collections/api'
 import type { Scope } from './adapter'
 
@@ -15,7 +16,7 @@ type Props = {
 const item =
   'flex cursor-default items-center gap-2 rounded-md px-3 py-1.5 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground'
 
-/** What the chat searches: All documents, or the collections ticked. Unticking the last one returns to All documents. */
+/** What the chat searches: All documents, or the collections ticked. Below `sm` the trigger is its icon alone; the accessible name is the same. Unticking the last one returns to All documents. */
 export function ScopeMenu({ collections, totalDocuments, scope, onChange }: Props) {
   const names = scope?.length ? scope.map((c) => c.name).join(', ') : 'All documents'
   const toggle = (c: Collection, on: boolean) => {
@@ -25,13 +26,15 @@ export function ScopeMenu({ collections, totalDocuments, scope, onChange }: Prop
   }
   return (
     <Menu.Root>
-      <Menu.Trigger
-        render={<Button variant="outline" size="sm" aria-label={`Search scope: ${names}`} className="max-w-64 justify-start gap-2" />}
-      >
-        <FolderIcon aria-hidden="true" className="size-3.5" />
-        <span className="truncate">{names}</span>
-        <ChevronDownIcon aria-hidden="true" className="size-3.5" />
-      </Menu.Trigger>
+      <WithTooltip label={`Search scope: ${names}`}>
+        <Menu.Trigger
+          render={<Button variant="outline" size="sm" aria-label={`Search scope: ${names}`} className="w-7 px-0 sm:w-auto sm:max-w-64 sm:justify-start sm:gap-2 sm:px-2.5" />}
+        >
+          <FolderIcon aria-hidden="true" className="size-3.5" />
+          <span className="hidden truncate sm:block">{names}</span>
+          <ChevronDownIcon aria-hidden="true" className="hidden size-3.5 sm:block" />
+        </Menu.Trigger>
+      </WithTooltip>
       <Menu.Portal>
         <Menu.Positioner align="start" sideOffset={4}>
           <Menu.Popup className="w-72 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg">

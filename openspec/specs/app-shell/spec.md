@@ -167,7 +167,9 @@ colour scheme, including when it changes while the app is open. A toggle to the
 theme the OS already shows SHALL remove the stored theme; a toggle to the other
 theme SHALL store it per browser in `localStorage`. The stored theme SHALL be
 applied before the page first draws. The switch SHALL stay on the first row of
-the header at narrow widths.
+the header at narrow widths. Below 640 px, a chat header SHALL be one row:
+the title (truncated), the scope switcher as an icon button keeping its
+accessible name, and the theme switch.
 
 #### Scenario: Follows the OS by default
 
@@ -216,6 +218,18 @@ the header at narrow widths.
 - **GIVEN** the OS asks for reduced motion
 - **WHEN** the theme is toggled
 - **THEN** the knob moves without a slide
+
+#### Scenario: Narrow chat header
+
+- **GIVEN** a chat with a long title in a window 360 px wide
+- **WHEN** the header renders
+- **THEN** it is one row of title, scope switcher as an icon button and theme switch; the title truncates; the icon and the switch stay on the first row; and the switcher keeps its name "Search scope: …" and opens the same menu
+
+#### Scenario: Pages with a page action
+
+- **GIVEN** a page with a page action, below 640 px
+- **WHEN** the header renders
+- **THEN** it keeps its second row, unchanged by the chat header rule
 
 ### Requirement: Tooltips
 
