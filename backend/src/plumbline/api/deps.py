@@ -84,12 +84,23 @@ def get_llm(settings: Cfg) -> _LazyLLM:
 Conn = Annotated[psycopg.Connection, Depends(get_conn)]
 
 
-def make_retriever(conn: psycopg.Connection, embeddings: object) -> Retriever:
-    return PgVectorRetriever(conn, embeddings)
+def make_retriever(
+    conn: psycopg.Connection, embeddings: object, *, model: str | None
+) -> Retriever:
+    return PgVectorRetriever(conn, embeddings, model=model)
 
 
-def get_retriever(conn: Conn, embeddings: Annotated[object, Depends(get_embeddings)]):
-    return make_retriever(conn, embeddings)
+def get_retriever(
+    conn: Conn, embeddings: Annotated[object, Depends(get_embeddings)], settings: Cfg
+):
+    return make_retriever(conn, embeddings, model=settings.embeddings)
+
+
+def get_left_out(conn: Conn, settings: Cfg):
+    """How many documents in a search scope the model filter leaves out."""
+    return lambda scope: documents_service.count_not_searched(
+        conn, settings.embeddings, scope
+    )
 
 
 def get_chat_status(settings: Cfg, refresh: bool = False) -> dict[str, str | None]:

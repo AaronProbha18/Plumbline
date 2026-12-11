@@ -41,5 +41,5 @@ the two agree. Write the id exactly the same way each time:
 different models. Documents added before Plumbline recorded the model are
 taken to be indexed with the model set the first time you start this version.
 
-The two ways out, and the steps, are in
+Chat searches only documents indexed with the configured model. The two ways out, and the steps, are in
 [Troubleshooting](troubleshooting.md#embedding-model-mismatch).

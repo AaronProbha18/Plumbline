@@ -410,7 +410,7 @@ def test_recheck_route_builds_its_retriever_through_make_retriever(
             request_conns.append(c)
             yield c
 
-    def spy(conn, embeddings):
+    def spy(conn, embeddings, *, model):
         made.append(conn)
         return fake
 
@@ -436,7 +436,7 @@ def test_recheck_all_handler_builds_its_retriever_through_make_retriever(
         job_conns.append(conn)
         return inner(conn, payload, progress)
 
-    def spy(conn, embeddings):
+    def spy(conn, embeddings, *, model):
         made.append(conn)
         return fake
 

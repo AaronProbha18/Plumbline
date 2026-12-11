@@ -71,7 +71,7 @@ def _seed(conn, angles, public_id="doc_A", hash_="a"):
 
 
 def _retriever(conn, vectors):
-    return PgVectorRetriever(conn, MapEmbeddings(vectors))
+    return PgVectorRetriever(conn, MapEmbeddings(vectors), model=None)
 
 
 def _stored(conn):
@@ -158,7 +158,7 @@ def test_model_and_retrieval_run_outside_any_transaction(conn):
             seen.append(conn.info.transaction_status)
             return super().retrieve(question, scope, top_k)
 
-    retriever = Retriever(conn, MapEmbeddings({ONE: _unit(0)}))
+    retriever = Retriever(conn, MapEmbeddings({ONE: _unit(0)}), model=None)
 
     model = ScriptedModel(
         f"{ONE} [1]", on_call=lambda: seen.append(conn.info.transaction_status)

@@ -405,6 +405,27 @@ def test_unanswered_recheck_all_new_then_existing(
     assert existing.json() == new.json()
 
 
+@needs_db
+def test_documents_re_embed_new_then_existing(
+    client, db, spy, job_runner, job_handlers, monkeypatch
+):
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "model-b")
+    started = spy(documents_service, "start_re_embed")
+    release = threading.Event()
+    job_handlers["re_embed"] = lambda conn, payload, progress: release.wait(5) and {}
+
+    def job_id(pair):
+        return {"job_id": pair[0]}
+
+    new = check(client, "POST", "/documents/re-embed", started, 202, job_id)
+    existing = check(client, "POST", "/documents/re-embed", started, 200, job_id)
+    release.set()
+    _finished(job_runner, new.json()["job_id"])
+
+    assert new.json()["job_id"].startswith("job_")
+    assert existing.json() == new.json()
+
+
 # starter questions
 
 
@@ -668,5 +689,6 @@ def test_embedding_status(client, db, spy, monkeypatch):
     r = check(client, "GET", "/models/embeddings/status", status)
 
     assert r.content == (
-        b'{"status":"mismatch","configured":"fake:b","indexed":["fake:a"],"unrecorded":2}'
+        b'{"status":"mismatch","configured":"fake:b","indexed":["fake:a"],"unrecorded":2,'
+        b'"pending_documents":3,"re_embed_job_id":null}'
     )

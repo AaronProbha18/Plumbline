@@ -51,6 +51,15 @@ def indexed_models(conn: psycopg.Connection) -> list[str]:
     ]
 
 
+def active_re_embed_job(conn: psycopg.Connection) -> tuple[str, int, int] | None:
+    """`(public id, done, total)` of the queued or running `re_embed` job, if any.
+    Lives here, not in the documents repo: `ingest` may import only core and connectors."""
+    return conn.execute(
+        "SELECT public_id, done, total FROM jobs"
+        " WHERE kind = 're_embed' AND state IN ('queued', 'running')"
+    ).fetchone()
+
+
 def is_mismatch(indexed: list[str], configured: str) -> bool:
     """The one mismatch rule: any recorded model differs from the configured one, as exact
     strings. An empty list (no documents, or all unknown) is never a mismatch."""
@@ -68,7 +77,7 @@ def ingest(
     """`embedding_model` is the configured id, recorded on the document. None means none
     is configured: nothing is checked and the document records NULL (unknown). Raises
     EmbeddingModelMismatch before parsing or embedding when documents were indexed with
-    another model."""
+    another model; while a re-embed job is active the message says so, with its progress."""
     content_hash = hashlib.sha256(data).hexdigest()
     if existing := _existing(conn, content_hash):
         return existing
@@ -84,6 +93,12 @@ def ingest(
     if embedding_model and is_mismatch(
         indexed := indexed_models(conn), embedding_model
     ):
+        if job := active_re_embed_job(conn):
+            raise EmbeddingModelMismatch(
+                "Re-embedding is in progress"
+                + (f" ({job[1]} of {job[2]})" if job[2] else "")
+                + ". Upload again when it finishes."
+            )
         raise EmbeddingModelMismatch(
             f"Documents are indexed with {', '.join(indexed)}, but PLUMBLINE_EMBEDDINGS is"
             f" {embedding_model}. Switch PLUMBLINE_EMBEDDINGS back to the indexed model,"

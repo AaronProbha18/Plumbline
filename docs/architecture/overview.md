@@ -11,7 +11,7 @@ page at a time: the chat, a Documents page, a Connectors page and an Unanswered 
 
 ```mermaid
 flowchart LR
-  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}; GET /quality; GET /models/chat/status; GET /models/embeddings/status; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck; POST /unanswered/recheck-all; GET /starter-questions; GET /jobs/{job_id}| API[FastAPI create_app in api/app.py]
+  UI[Browser: React + assistant-ui] -->|POST, GET, DELETE /documents; POST /documents/samples; POST /chat SSE; POST /feedback; GET, PATCH, DELETE /conversations; GET, POST, PATCH, DELETE /collections; PUT, DELETE /collections/{id}/documents/{document_id}; GET /quality; GET /models/chat/status; GET /models/embeddings/status; GET /connectors; GET /unanswered; POST /unanswered/{id}/dismiss, /restore, /recheck; POST /unanswered/recheck-all; POST /documents/re-embed; GET /starter-questions; GET /jobs/{job_id}| API[FastAPI create_app in api/app.py]
   API --> DOCS[features/documents: service -> repo] --> DB
   DOCS --> ING[ingest.pipeline.ingest]
   API --> G[answering.graph.build_graph]
@@ -78,7 +78,9 @@ goes:
    `SELECT DISTINCT embedding_model ... WHERE embedding_model IS NOT NULL`, compared as
    exact strings (`nomic-embed-text` and `nomic-embed-text:latest` differ); NULL rows are
    unknown and left out; an empty library is never a mismatch. A byte-identical re-upload
-   returns the existing document before this check, since it writes nothing.
+   returns the existing document before this check, since it writes nothing. While a
+   `re_embed` job is active the message is "Re-embedding is in progress (3 of 12). Upload
+   again when it finishes." (the job's progress); the check itself is the same.
 4. `connector.parse` → sections with locators. If the file is unreadable:
    `ParseError` → **422**.
 5. `ingest.chunking.chunk` splits each section on its own, so every chunk keeps
@@ -119,8 +121,9 @@ see [Troubleshooting](../run/troubleshooting.md#embedding-model-mismatch).
 ### Error codes
 
 Some errors carry a stable `code` next to `detail`: branch on it, not on `detail`. A
-`PlumblineError` subclass may set `code` (a value of `core/vocab.ErrorCode`, today only
-`embedding_model_mismatch`); `api/errors.py` adds it to the body only when present, so every
+`PlumblineError` subclass may set `code` (a value of `core/vocab.ErrorCode`: today
+`embedding_model_mismatch`, `embedding_dimension_mismatch` and
+`embedding_provider_unavailable`); `api/errors.py` adds it to the body only when present, so every
 other error body is exactly `{"detail"}`.
 
 ### Delete: `DELETE /documents/{document_id}`
@@ -149,7 +152,9 @@ other error body is exactly `{"detail"}`.
    stream is `scope_empty` then `done` (no `answer_id`), with no graph run
    and nothing recorded.
 2. `answering.graph.build_graph` runs `retrieve` (a `Retriever`, `infra/pgvector.py`: exact cosine
-   top-k). With a scope, `Scope.collection_ids` filters the chunk query in SQL
+   top-k) over chunks of documents whose `embedding_model` is the configured one or not yet
+   recorded (always; no filter when no model is configured), so a query vector is never compared
+   with another model's vectors. With a scope, `Scope.collection_ids` filters the chunk query in SQL
    (documents in those collections) before ranking, so top-k only sees
    in-scope chunks; without one the query is unchanged. Unsorted documents
    are searched only with All documents.
@@ -328,6 +333,29 @@ A conversation is a title plus the `answers` rows that point at it, in
    inserted; this process's own active job is never touched. Run one API process until a queue is
    decided (F43). Other requests are served while a job runs: the work is off
    the request path, on its own thread and connection.
+
+### Re-embed documents: `POST /documents/re-embed`
+
+1. `features/documents/service.start_re_embed` embeds one probe string with the
+   configured model and compares its length with `chunks.embedding`'s dimension
+   (`pg_attribute.atttypmod`). A difference is **409** `embedding_dimension_mismatch` with a
+   message saying a migration is needed; a probe that can't connect, or no model set, is
+   **503** `embedding_provider_unavailable`; both before any job row or write. Otherwise it submits `re_embed` (same
+   **202** / **200** rule as Re-check all).
+2. The handler (`documents.service.re_embed`) loops: take the lowest-id document whose
+   `embedding_model` is not the configured one (read from the table each round), embed its
+   stored chunk text in batches of 64, then in one transaction set the model and update
+   each chunk's vector in place (chunk ids, and so starter questions, stay). A document
+   that fails keeps its old vectors, goes into `failed` and is skipped for the rest of the
+   run; after 3 provider errors in a row (a success resets the count) the job ends `failed`
+   with the error `embedding model unreachable` (`core.errors.JobFailed`). Result: `{"re_embedded", "failed": [public ids]}`. `jobs.kind` allows `re_embed`
+   (migration `0012`).
+3. `GET /models/embeddings/status` adds `pending_documents` (documents not on the
+   configured model) and `re_embed_job_id`. In `POST /chat`, an abstention with documents
+   in scope on another model (documents with no model recorded are searched) says how many weren't searched, and
+   `record_answer` does not create an unanswered row for it.
+4. Uploads are still refused with `embedding_model_mismatch` while any document is on
+   another model, so none arrives during a run (see the upload message above).
 
 ### Starter questions: the job and `GET /starter-questions`
 

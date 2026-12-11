@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from plumbline.answering.retrieval import DEFAULT_TOP_K
 from plumbline.api.deps import get_embeddings, get_llm, make_retriever
 from plumbline.api.errors import register
+from plumbline.core.errors import JobFailed
 from plumbline.core.settings import Settings
 from plumbline.features.chat import routes as chat
 from plumbline.features.collections import routes as collections
@@ -37,7 +38,7 @@ def _recheck_all_handler(settings: Settings) -> Handler:
         return unanswered_service.recheck_all(
             conn,
             payload,
-            retriever=make_retriever(conn, embeddings),
+            retriever=make_retriever(conn, embeddings, model=settings.embeddings),
             llm=llm,
             threshold=settings.abstain_threshold,
             progress=progress,
@@ -54,10 +55,28 @@ def _starter_questions_handler(settings: Settings) -> Handler:
         return starter_questions_service.sweep(
             conn,
             llm,
-            make_retriever(conn, embeddings),
+            make_retriever(conn, embeddings, model=settings.embeddings),
             settings.abstain_threshold,
             DEFAULT_TOP_K,  # the chat's own top_k: the check asks what answering would retrieve
             progress,
+        )
+
+    return handler
+
+
+def _re_embed_handler(settings: Settings) -> Handler:
+    """Re-embed, run on the job's own connection with the model the routes use."""
+    embeddings = get_embeddings(settings)
+
+    def handler(conn, payload, progress):
+        if not settings.embeddings:
+            raise JobFailed("no embedding model configured")
+        return documents_service.re_embed(
+            conn,
+            payload,
+            embeddings=embeddings,
+            model=settings.embeddings,
+            progress=progress,
         )
 
     return handler
@@ -76,6 +95,7 @@ def create_app() -> FastAPI:
             {
                 "recheck_all": _recheck_all_handler(settings),
                 "starter_questions": _starter_questions_handler(settings),
+                "re_embed": _re_embed_handler(settings),
             },
         )
         try:

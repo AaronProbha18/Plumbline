@@ -77,13 +77,14 @@ def graph(monkeypatch):
     return _use
 
 
-def _run(recorder=None, scoper=None, request=None, search=None):
+def _run(recorder=None, scoper=None, request=None, search=None, left_out=None):
     return service.answer(
         request or _request(),
         search=search or FakeRetriever(),
         llm="llm",
         recorder=recorder or FakeRecorder(),
         scoper=scoper or Scoper(),
+        left_out=left_out or (lambda scope: 0),
         threshold=0.3,
     )
 
@@ -206,3 +207,46 @@ def test_unscoped_search_passes_the_all_documents_scope(graph):
 
     assert fake.built[0] == (retriever, "llm", 0.3)
     assert fake.invoked[0]["scope"] == Scope()
+
+
+@pytest.mark.parametrize(
+    ("skipped", "message"),
+    [
+        (1, "1 document uses another embedding model and wasn't searched."),
+        (3, "3 documents use another embedding model and weren't searched."),
+    ],
+)
+def test_abstaining_with_documents_left_out_says_so(graph, skipped, message):
+    graph(ABSTAINED)
+    recorder, asked = FakeRecorder(), []
+
+    def left_out(scope):
+        asked.append(scope)
+        return skipped
+
+    events = _run(recorder=recorder, left_out=left_out)
+
+    assert events[0] == ("abstain", {"message": message})
+    assert asked == [Scope()]
+    recorded = recorder.calls[0][1]
+    assert (recorded["answer"], recorded["not_searched"]) == (message, skipped)
+
+
+def test_left_out_wording_replaces_the_scoped_refusal(graph):
+    graph(ABSTAINED)
+    scope = {"has_documents": True, "pks": [1], "scope": [{"id": "col_1", "name": "A"}]}
+    asked = []
+
+    events = _run(scoper=Scoper(scope), left_out=lambda s: asked.append(s) or 2)
+
+    assert events[0][1]["message"].startswith("2 documents use another")
+    assert asked == [Scope((1,))]
+
+
+def test_an_answer_never_asks_what_was_left_out(graph):
+    graph(ANSWERED)
+
+    def left_out(scope):
+        raise AssertionError("not asked")
+
+    assert _run(left_out=left_out)[-1][0] == "done"

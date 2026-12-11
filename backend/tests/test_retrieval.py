@@ -48,7 +48,7 @@ def test_returns_nearest_first(conn):
         ("mid", "p. 3", _unit(45)),
     )
 
-    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)))
+    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)), model=None)
 
     results = retriever.retrieve("q", Scope(), DEFAULT_TOP_K)
 
@@ -64,7 +64,7 @@ def test_returns_nearest_first(conn):
 def test_score_is_cosine_similarity(conn):
     _seed(conn, ("same", "p. 1", _unit(0)), ("orthogonal", "p. 2", _unit(90)))
 
-    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)))
+    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)), model=None)
 
     scores = {r.text: r.score for r in retriever.retrieve("q", Scope(), DEFAULT_TOP_K)}
 
@@ -75,13 +75,13 @@ def test_score_is_cosine_similarity(conn):
 def test_top_k_limits_results(conn):
     _seed(conn, *[(f"c{i}", "p. 1", _unit(i * 10)) for i in range(6)])
 
-    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)))
+    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)), model=None)
 
     assert len(retriever.retrieve("q", Scope(), 2)) == 2
 
 
 def test_empty_index_returns_empty(conn):
-    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)))
+    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)), model=None)
 
     assert retriever.retrieve("q", Scope(), DEFAULT_TOP_K) == []
 
@@ -115,7 +115,7 @@ def _seed_scoped(conn):
 
 
 def _texts(conn, scope):
-    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)))
+    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)), model=None)
     return sorted(r.text for r in retriever.retrieve("q", scope, DEFAULT_TOP_K))
 
 
@@ -133,7 +133,7 @@ def test_scope_filters_before_ranking(conn):
         "UPDATE chunks SET embedding = %s::vector WHERE text = 'a'", (str(_unit(80)),)
     )
 
-    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)))
+    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)), model=None)
     got = retriever.retrieve("q", Scope((cols["hr"],)), 1)
 
     assert [r.text for r in got] == ["a"]
@@ -153,7 +153,7 @@ def test_empty_scope_returns_nothing_and_unsorted_only_unscoped(conn):
 
 def test_empty_collection_list_returns_nothing(conn):
     _seed(conn, ("only", "p. 1", _unit(0)))
-    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)))
+    retriever = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)), model=None)
 
     assert [r.text for r in retriever.retrieve("q", Scope(), DEFAULT_TOP_K)] == ["only"]
     assert retriever.retrieve("q", Scope(()), DEFAULT_TOP_K) == []
@@ -167,3 +167,41 @@ def test_one_default_top_k_serves_the_graph_and_the_eval_runner():
 
     assert defaults == dict.fromkeys(defaults, DEFAULT_TOP_K)
     assert DEFAULT_TOP_K == 5  # answers are unchanged
+
+
+def test_only_documents_on_the_configured_model_are_ranked(conn):
+    _seed(conn, ("old", "p. 1", _unit(0)))  # exact match, but model A
+    (doc_b,) = conn.execute(
+        "INSERT INTO documents (public_id, content_hash, title, filename, connector,"
+        " embedding_model) VALUES ('doc_B', repeat('b', 64), 'New', 'n.pdf', 'pdf', 'b')"
+        " RETURNING id"
+    ).fetchone()
+    conn.execute("UPDATE documents SET embedding_model = 'a' WHERE public_id = 'doc_A'")
+    conn.execute(
+        "INSERT INTO chunks (document_id, ordinal, text, locator, embedding)"
+        " VALUES (%s, 0, 'new', 'p. 1', %s::vector)",
+        (doc_b, str(_unit(60))),
+    )
+    embeddings = FixedEmbeddings(_unit(0))
+
+    only_b = PgVectorRetriever(conn, embeddings, model="b").retrieve("q", Scope(), 5)
+    unfiltered = PgVectorRetriever(conn, embeddings, model=None).retrieve(
+        "q", Scope(), 5
+    )
+
+    assert [r.text for r in only_b] == ["new"]
+    assert [r.text for r in unfiltered] == ["old", "new"]  # no model configured
+    assert (
+        PgVectorRetriever(conn, embeddings, model="c").retrieve("q", Scope(), 5) == []
+    )
+
+
+def test_documents_with_no_model_recorded_are_still_searched(conn):
+    """An upgrade leaves old documents with no model until the app fills it in."""
+    _seed(conn, ("old", "p. 1", _unit(0)))  # doc_A: embedding_model NULL
+
+    hits = PgVectorRetriever(conn, FixedEmbeddings(_unit(0)), model="b").retrieve(
+        "q", Scope(), 5
+    )
+
+    assert [r.text for r in hits] == ["old"]

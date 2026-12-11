@@ -123,7 +123,7 @@ def test_every_stored_sample_question_is_answered_with_citations(client, db):
     result = service.sweep(
         db,
         FakeWriter(),
-        make_retriever(db, client.embeddings),
+        make_retriever(db, client.embeddings, model=None),
         THRESHOLD,
         TOP_K,
         lambda done, total: None,
@@ -163,7 +163,7 @@ def test_the_job_error_text_holds_no_internals(db, job_runner, job_handlers):
         (doc, str(_vector("text"))),
     )
     job_handlers["starter_questions"] = lambda conn, payload, progress: service.sweep(
-        conn, Down(), make_retriever(conn, emb), THRESHOLD, TOP_K, progress
+        conn, Down(), make_retriever(conn, emb, model=None), THRESHOLD, TOP_K, progress
     )
 
     job_id, _ = job_runner.submit("starter_questions", {})

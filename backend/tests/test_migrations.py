@@ -657,3 +657,30 @@ def test_downgrade_0011_drops_embedding_model(migrate, database_url):
     assert _embedding_model_columns(database_url) == []
     migrate()  # upgrades cleanly again
     assert _embedding_model_columns(database_url) == [("text", "YES")]
+
+
+def test_one_active_job_per_kind_covers_re_embed(migrate, database_url):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        conn.execute(_JOB, ("job_r1", "re_embed", "running"))
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            conn.execute(_JOB, ("job_r2", "re_embed", "queued"))
+
+
+def test_downgrade_0012_refuses_while_re_embed_jobs_exist(migrate, database_url):
+    migrate()
+    with psycopg.connect(database_url) as conn:
+        conn.execute(_JOB, ("job_r1", "re_embed", "succeeded"))
+
+    with pytest.raises(Exception, match="delete re_embed jobs first"):
+        command.downgrade(Config(INI), "0011")
+
+    with psycopg.connect(database_url) as conn:
+        conn.execute("DELETE FROM jobs")
+    command.downgrade(Config(INI), "0011")
+    with (
+        psycopg.connect(database_url) as conn,
+        pytest.raises(psycopg.errors.CheckViolation),
+    ):
+        conn.execute(_JOB, ("job_r3", "re_embed", "queued"))
+    migrate()  # upgrades cleanly again

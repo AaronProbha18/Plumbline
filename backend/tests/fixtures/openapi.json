@@ -454,6 +454,21 @@
             "title": "Indexed",
             "type": "array"
           },
+          "pending_documents": {
+            "title": "Pending Documents",
+            "type": "integer"
+          },
+          "re_embed_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Re Embed Job Id"
+          },
           "status": {
             "enum": [
               "ok",
@@ -471,7 +486,9 @@
           "status",
           "configured",
           "indexed",
-          "unrecorded"
+          "unrecorded",
+          "pending_documents",
+          "re_embed_job_id"
         ],
         "title": "EmbeddingStatus",
         "type": "object"
@@ -664,7 +681,8 @@
           "kind": {
             "enum": [
               "recheck_all",
-              "starter_questions"
+              "starter_questions",
+              "re_embed"
             ],
             "title": "Kind",
             "type": "string"
@@ -875,6 +893,19 @@
           "judge"
         ],
         "title": "QualityModels",
+        "type": "object"
+      },
+      "ReEmbedResponse": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "ReEmbedResponse",
         "type": "object"
       },
       "RecheckAllRequest": {
@@ -1760,6 +1791,24 @@
           }
         },
         "summary": "Upload Document"
+      }
+    },
+    "/documents/re-embed": {
+      "post": {
+        "operationId": "re_embed_documents_documents_re_embed_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReEmbedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Re Embed Documents"
       }
     },
     "/documents/samples": {

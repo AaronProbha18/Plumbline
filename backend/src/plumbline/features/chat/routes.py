@@ -6,6 +6,7 @@ from fastapi.responses import StreamingResponse
 
 from plumbline.api.deps import (
     Cfg,
+    get_left_out,
     get_llm,
     get_recorder,
     get_retriever,
@@ -28,6 +29,7 @@ def chat(
     llm: Annotated[object, Depends(get_llm)],
     recorder: Annotated[object, Depends(get_recorder)],
     scoper: Annotated[object, Depends(get_scoper)],
+    left_out: Annotated[object, Depends(get_left_out)],
     settings: Cfg,
 ) -> StreamingResponse:
     events = service.answer(
@@ -36,6 +38,7 @@ def chat(
         llm=llm,
         recorder=recorder,
         scoper=scoper,
+        left_out=left_out,
         threshold=settings.abstain_threshold,
     )
     return StreamingResponse(

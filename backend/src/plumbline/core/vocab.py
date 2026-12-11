@@ -6,4 +6,8 @@ FeedbackReason = Literal[
     "wrong", "incomplete", "wrong_source", "should_have_answered", "other"
 ]
 
-ErrorCode = Literal["embedding_model_mismatch"]
+ErrorCode = Literal[
+    "embedding_model_mismatch",
+    "embedding_dimension_mismatch",
+    "embedding_provider_unavailable",
+]

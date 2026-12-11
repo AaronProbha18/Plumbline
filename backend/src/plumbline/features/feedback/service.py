@@ -47,7 +47,9 @@ def record_answer(
         conversation_id,
         None if scope is None else json.dumps(scope),
     )
-    if result["abstained"]:
+    # `not_searched`: it abstained only because documents on another embedding model
+    # were left out (chat service), so it is not an unanswered question.
+    if result["abstained"] and not result.get("not_searched"):
         unanswered_service.ensure_row(conn, answer_id)
     return answer_id
 

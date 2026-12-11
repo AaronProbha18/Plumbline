@@ -130,7 +130,8 @@ in `create_app()`.
 | 200 | (also) `GET /connectors` always; a connector that failed to load or declares another contract version is not listed |
 | 404 | (also) `POST /documents/samples` when the samples directory is missing; the body is fixed text and the path is logged |
 | 409 | (also) `POST /documents` and `POST /documents/samples` when a stored document was indexed with another embedding model than `PLUMBLINE_EMBEDDINGS`; body `{"detail", "code": "embedding_model_mismatch"}`, refused before parsing, embedding or any write |
-| 200 | (also) `GET /models/embeddings/status`: `{status: "ok" \| "mismatch", configured, indexed, unrecorded}`, a database query only, no model call |
+| 200 | (also) `GET /models/embeddings/status`: `{status: "ok" \| "mismatch", configured, indexed, unrecorded, pending_documents, re_embed_job_id}`, a database query only, no model call |
+| 202 | `POST /documents/re-embed`: `{job_id}`, a new `re_embed` job (200 with the running job's id when one is active). 409 `code: embedding_dimension_mismatch` when the configured model's vectors don't fit `chunks.embedding` (needs a migration), 503 `code: embedding_provider_unavailable` when the probe embed fails; both before any job row or write |
 | 415 | no connector handles the file type; the message lists the supported types |
 | 422 | the connector can't read the file (`ParseError`), or the request body is invalid (for `/feedback`: unknown rating or reason, a reason on thumbs up, a comment over 2000 characters; for `PATCH /conversations/{id}`: a title that is empty or over 200 characters after trimming, or a missing `title`) |
 | 500 | anything else; the client never sees internal details |

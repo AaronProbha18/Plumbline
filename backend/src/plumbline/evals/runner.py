@@ -112,7 +112,12 @@ def _eval_connector(
             doc_stems[result.document_id] = f.stem
             if progress:
                 progress.advance(step)
-        graph = build_graph(PgVectorRetriever(conn, embeddings), llm, threshold, top_k)
+        graph = build_graph(
+            PgVectorRetriever(conn, embeddings, model=settings.embeddings),
+            llm,
+            threshold,
+            top_k,
+        )
         step = progress and progress.add_task(f"{name}: questions", total=len(items))
         for item in items:
             start = time.perf_counter()
