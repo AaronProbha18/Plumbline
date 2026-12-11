@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from '@/App'
 import { holdDelete } from '../toast/holdDelete'
+import { SidebarDrawer } from './SidebarDrawer'
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
 const sse = (...events: [string, unknown][]) =>
@@ -122,4 +123,16 @@ test('collapsed, the logo is not a link', async () => {
   render(<App />)
   await screen.findByLabelText('Ask a question about your documents')
   expect(screen.queryByRole('link', { name: 'Plumbline, new chat' })).toBeNull()
+})
+
+test('in the drawer, tapping the logo starts a new chat and closes the drawer', async () => {
+  const onNewChat = vi.fn()
+  const user = userEvent.setup()
+  render(<SidebarDrawer page="chat" documentCount={0} unansweredCount={0} onNewChat={onNewChat} />)
+  await user.click(screen.getByRole('button', { name: 'Open menu' }))
+
+  await user.click(await screen.findByRole('link', { name: 'Plumbline, new chat' }))
+
+  expect(onNewChat).toHaveBeenCalledOnce()
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
