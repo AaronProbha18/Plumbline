@@ -20,4 +20,4 @@ Starts after #204 (#112) merges: merge `main` in once, then begin. Task 3.1 also
 
 ## 4. Docs
 
-- [ ] 4.1 Backend guide (spans, levels, the pinned `gen_ai.*` version), `privacy.md` tracing row (what each level holds; `full` exports question and passage text; hosted Langfuse is a third party; delete-everything can't reach exported data). `mkdocs build --strict`, `check_links.py`.
+- [ ] 4.1 Backend guide (spans, levels, the pinned `gen_ai.*` version), `privacy.md` tracing row (what each level holds; `full` exports question and passage text; hosted Langfuse is a third party; delete-everything can't reach exported data). `mkdocs build --strict`, `check_links.py`. Remove the "Export arrives with #205" box from `docs/run/tracing.md` (#206), and check its settings table against the settings as built.
