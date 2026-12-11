@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { trySamples } from '../documents/useDocuments'
 import { isPlainClick, navigate } from '../shell/route'
+import { useToast } from '../toast/useToast'
 
 const STEPS = [
   { title: 'Add documents', text: 'PDF or Word. They stay on your machine.' },
@@ -10,9 +11,9 @@ const STEPS = [
   { title: 'Check the source', text: 'Open the cited passage to see where the answer came from.' },
 ]
 
-type ViewProps = { error: string; busy: boolean; onUpload: () => void; onTry: () => void }
+type ViewProps = { busy: boolean; onUpload: () => void; onTry: () => void }
 
-export function FirstRunView({ error, busy, onUpload, onTry }: ViewProps) {
+export function FirstRunView({ busy, onUpload, onTry }: ViewProps) {
   return (
     <div className="flex h-full items-center justify-center overflow-y-auto p-10">
       <div className="flex w-full max-w-[40rem] flex-col items-center gap-5 text-center">
@@ -42,9 +43,6 @@ export function FirstRunView({ error, busy, onUpload, onTry }: ViewProps) {
         <p className="text-small text-muted-foreground">
           The samples are four short documents from a fictional outdoor-gear shop.
         </p>
-        <p role="status" className="text-sm text-destructive empty:hidden">
-          {error}
-        </p>
         <ol className="mt-3 flex w-full flex-wrap gap-3 text-left">
           {STEPS.map(({ title, text }, i) => (
             <li key={title} className="flex min-w-[180px] flex-1 flex-col gap-1.5 rounded-xl border border-border p-4">
@@ -64,15 +62,25 @@ export function FirstRunView({ error, busy, onUpload, onTry }: ViewProps) {
 /** The chat area when no documents are indexed. `onIndexed` runs after the samples are in. */
 export function FirstRun({ onIndexed }: { onIndexed: () => void }) {
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const toast = useToast()
 
   async function onTry() {
     setBusy(true)
     const failure = await trySamples()
     setBusy(false)
-    setError(failure)
-    if (!failure) onIndexed()
+    if (failure) {
+      toast.show({
+        variant: 'error',
+        key: 'samples-failed',
+        title: "Couldn't add the sample documents",
+        detail: 'Check the connection and try again.',
+        actions: [{ label: 'Try again', onClick: () => void onTry() }],
+      })
+      return
+    }
+    toast.show({ variant: 'success', title: 'Added the sample documents' })
+    onIndexed()
   }
 
-  return <FirstRunView error={error} busy={busy} onUpload={() => navigate('/app/documents')} onTry={onTry} />
+  return <FirstRunView busy={busy} onUpload={() => navigate('/app/documents')} onTry={onTry} />
 }

@@ -40,7 +40,7 @@ describe('loadDocuments', () => {
   })
 
   it('returns null and the message on a 500 or a network error', async () => {
-    const failed = { documents: null, message: "Couldn't load documents. Try again." }
+    const failed = { documents: null, message: "Couldn't load documents." }
     stubFetch(500)
     expect(await loadDocuments()).toEqual(failed)
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))

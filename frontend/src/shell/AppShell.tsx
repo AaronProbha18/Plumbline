@@ -1,5 +1,5 @@
-import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { useCallback, useEffect } from 'react'
 import { ScopedChat } from '../chat/ScopedChat'
 import { FirstRun } from '../chat/FirstRun'
 import { DocumentsPage } from '../documents/DocumentsPage'
@@ -15,6 +15,9 @@ import type { EmbeddingStatus, ModelStatus } from './health'
 import { navigate, type Page } from './route'
 import { Sidebar } from './Sidebar'
 import { SidebarDrawer } from './SidebarDrawer'
+import { DOCS_URL } from '@/lib/docsSite'
+import { Toaster } from '../toast/Toaster'
+import { useToast } from '../toast/useToast'
 
 type Props = {
   page: Page
@@ -61,15 +64,31 @@ export function AppShell({
   onDismissNotice,
 }: Props) {
   const count = documents.documents.length
-  // Dismissed per mismatch, held here because the chat remounts for each chat; a different mismatch shows again.
-  const mismatchKey = embeddingStatus ? `${embeddingStatus.configured}|${embeddingStatus.indexed.join(',')}` : null
-  const [dismissedKey, setDismissedKey] = useState<string | null>(null)
+  // The mismatch is a warning toast, shown when the status first says so and again for a different mismatch; the marker in the
+  // sidebar reopens it. Keyed on the two model strings, not the status object, so a refetch does not bring back a dismissed toast.
+  const toast = useToast()
   const mismatch = embeddingStatus?.status === 'mismatch'
-  // The sidebar marker reopens the toast, which lives on the chat page: go back to the open chat from elsewhere.
-  const showMismatch = () => {
-    setDismissedKey(null)
-    if (page !== 'chat') navigate(chat.id ? `/app/chats/${encodeURIComponent(chat.id)}` : '/')
-  }
+  const configured = embeddingStatus?.configured ?? ''
+  const indexedKey = embeddingStatus?.indexed.join(',') ?? ''
+  const showMismatch = useCallback(
+    () =>
+      toast.show({
+        variant: 'warning',
+        key: 'embedding-mismatch',
+        title: 'Your documents use a different embedding model',
+        detail: 'Answers may miss relevant passages until the setting matches.',
+        mono: `${indexedKey.replaceAll(',', ', ')} \u2192 ${configured}`,
+        actions: [
+          { label: 'How to fix', onClick: () => void window.open(`${DOCS_URL}run/troubleshooting/#embedding-model-mismatch`, '_blank', 'noopener') },
+          { label: 'Go to Documents', onClick: () => navigate('/app/documents') },
+        ],
+      }),
+    [toast, configured, indexedKey],
+  )
+  useEffect(() => {
+    if (mismatch && configured) showMismatch()
+    else toast.dismiss('embedding-mismatch') // the mismatch is gone (say, the documents were deleted)
+  }, [mismatch, configured, showMismatch, toast])
   const firstRun = documents.loaded && count === 0 && !documents.message
   const opening = chat.id !== undefined && !chat.adopted // a saved chat is being opened
   // The list is the source for the title, so a rename shows here as soon as it refreshes.
@@ -78,6 +97,8 @@ export function AppShell({
     (saved.status === 'found' ? saved.conversation.title : 'New chat')
   return (
     <div className="flex h-dvh">
+      {/* First, so it is subscribed before any page's mount effect shows a toast: the manager keeps none for a late region. */}
+      <Toaster />
       <div className="hidden md:block">
         <Sidebar
           page={page}
@@ -94,8 +115,13 @@ export function AppShell({
         />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="border-b border-border p-1 md:hidden">
+        {/* Below md the sidebar is hidden: this bar holds the menu button and the app name, so it never holds the button alone. */}
+        <div className="flex items-center gap-1 border-b border-border p-1 md:hidden">
           <SidebarDrawer page={page} documentCount={count} unansweredCount={unansweredCount} onNewChat={onNewChat} chats={chats} chatModel={chatModel} modelStatus={modelStatus} embeddingMismatch={mismatch} onShowEmbeddingMismatch={showMismatch} />
+          <span className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <img src="/favicon.svg" alt="" className="size-6 shrink-0" />
+            Plumbline
+          </span>
         </div>
         {/* Always mounted, so a screen reader announces the text when it appears. */}
         <div className={notice ? 'flex items-center gap-3 border-b border-border bg-muted px-4 py-2' : undefined}>
@@ -119,8 +145,6 @@ export function AppShell({
                 key={chat.key}
                 title={title}
                 documentCount={count}
-                embeddingStatus={mismatchKey === dismissedKey ? null : embeddingStatus}
-                onDismissEmbedding={() => setDismissedKey(mismatchKey)}
                 saved={saved.status === 'found' ? saved.conversation : undefined}
                 onConversation={onConversation}
                 onAnswer={onAnswer}
@@ -143,7 +167,7 @@ export function AppShell({
         )}
         {page === 'connectors' && (
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <ConnectorsPage quality={quality.quality} qualityMessage={quality.message} documents={documents.documents} />
+            <ConnectorsPage quality={quality.quality} qualityMessage={quality.message} qualityRetry={quality.retry} documents={documents.documents} />
           </div>
         )}
         {page === 'unanswered' && (

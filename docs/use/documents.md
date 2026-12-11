@@ -8,8 +8,8 @@ documents listed here. It reads PDF and Word (DOCX) files.
 
 ## Add a document
 
-Choose **Upload**, or **Browse files** in the box on the page, and pick a
-file. Plumbline shows one of these messages under the box:
+Choose **Upload** and pick a file, or drop a file on the strip under the
+title. Plumbline shows one of these messages under the strip:
 
 - "Indexed" with the title and the number of sections: the document is
   ready to ask about.
@@ -44,8 +44,8 @@ documents.
 - **New collection** asks for a name of 1 to 100 characters. Two
   collections can't share a name.
 - With a collection selected, **Rename** changes its name and **Delete**
-  removes it after you confirm. Its documents stay; any left in no
-  collection show as Unsorted.
+  removes it after you confirm. A message offers **Undo** for 10 seconds.
+  Its documents stay; any left in no collection show as Unsorted.
 - On a document's row, the menu with the three dots lists your
   collections as tick boxes under "Add to collections". Tick or untick to
   add the document to a collection or remove it. **New collection** there

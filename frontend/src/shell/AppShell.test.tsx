@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import type { ChatsProps } from '../conversations/ChatList'
 import type { Saved } from '../conversations/useConversation'
 import type { Target } from './chatTarget'
-import type { EmbeddingStatus } from './health'
 import type { Page } from './route'
 import { AppShell } from './AppShell'
 
@@ -28,45 +27,10 @@ const render = (
       chats={chats}
       unansweredCount={0}
       documents={{ ...documents, ...docs }}
-      quality={{ quality: null, message: '' }}
-    />,
-  )
-const mismatch: EmbeddingStatus = { status: 'mismatch', configured: 'ollama:b', indexed: ['ollama:a'], unrecorded: 0 }
-const renderWith = (embeddingStatus: Parameters<typeof AppShell>[0]['embeddingStatus']) =>
-  renderToStaticMarkup(
-    <AppShell
-      page="chat"
-      collapsed={false}
-      onToggleCollapse={() => {}}
-      chat={{ key: 0, adopted: false }}
-      saved={{ status: 'loading' }}
-      onConversation={() => {}}
-      onNewChat={() => {}}
-      unansweredCount={0}
-      documents={documents}
-      quality={{ quality: null, message: '' }}
-      embeddingStatus={embeddingStatus}
+      quality={{ quality: null, message: '', retry: () => {} }}
     />,
   )
 const THREAD = 'aria-label="Ask a question about your documents"'
-
-describe('AppShell embedding model toast', () => {
-  it('names both models on a mismatch and leaves the chat in place', () => {
-    const html = renderWith(mismatch)
-
-    expect(html).toContain('ollama:a')
-    expect(html).toContain('ollama:b')
-    expect(html).toContain(THREAD)
-  })
-
-  it.each([
-    ['ok', { status: 'ok', configured: 'ollama:a', indexed: ['ollama:a'], unrecorded: 0 }],
-    ['not loaded or failed', null],
-    ['not asked', undefined],
-  ] as [string, EmbeddingStatus | null | undefined][])('shows no toast when the status is %s', (_, status) => {
-    expect(renderWith(status)).not.toContain('different embedding model')
-  })
-})
 
 describe('AppShell', () => {
   it('shows the chat, not the Documents page, on the chat page', () => {
@@ -112,6 +76,15 @@ describe('AppShell', () => {
     expect(html).toContain('aria-label="Open menu"')
   })
 
+  it('below md the bar holds the app name beside the menu button, never the button alone', () => {
+    const html = render('chat')
+    const bar = html.match(/<div class="[^"]*\bmd:hidden\b[^"]*">(.*?<\/span>)<\/div>/)?.[1] ?? ''
+
+    expect(bar).toContain('aria-label="Open menu"')
+    expect(bar).toMatch(/<span[^>]*>(?:<img[^>]*>)?Plumbline<\/span>/)
+    expect(html.match(/<div class="[^"]*\bmd:hidden\b[^"]*">/)?.[0]).toMatch(/\bflex\b/)
+  })
+
   it('has no upload bar on any page but Documents', () => {
     expect(render('chat')).not.toContain('Upload a PDF or Word document')
     expect(render('documents')).toContain('Upload a PDF or Word document')
@@ -140,7 +113,7 @@ describe('AppShell', () => {
     })
 
     it('shows the chat when the list failed to load', () => {
-      const html = render('chat', { ...empty, message: "Couldn't load documents. Try again." })
+      const html = render('chat', { ...empty, message: "Couldn't load documents." })
       expect(html).not.toContain(HEADLINE)
       expect(html).toContain(THREAD)
       expect(html).toContain('Answers cite the passage they came from') // unknown count reads like "has documents"
@@ -203,7 +176,6 @@ describe('AppShell chat header', () => {
   const list = (title: string): ChatsProps => ({
     items: [{ conversation_id: 'conv_A', title, updated_at: '2026-11-02T10:00:00Z' }],
     currentId: 'conv_A',
-    message: '',
     onRename: () => {},
     onDelete: () => {},
   })

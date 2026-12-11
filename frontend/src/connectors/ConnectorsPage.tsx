@@ -1,6 +1,7 @@
 import type { DocumentSummary } from '../documents/api'
 import { countByConnector } from '../documents/pageLogic'
 import { PageBody, PageHeader } from '../shell/PageHeader'
+import { Button } from '@/components/ui/button'
 import type { Quality } from '../quality/api'
 import type { Connector } from './api'
 import { ConnectorCard } from './ConnectorCard'
@@ -18,10 +19,12 @@ type ViewProps = {
   quality: Quality | null
   qualityMessage: string
   documents: DocumentSummary[]
+  /** Reads again whatever failed to load; the failure is shown inline with a Try again button. */
+  onRetry?: () => void
 }
 
 /** The page body; pure, so it can be rendered statically. */
-export function ConnectorsView({ connectors, connectorsMessage, quality, qualityMessage, documents }: ViewProps) {
+export function ConnectorsView({ connectors, connectorsMessage, quality, qualityMessage, documents, onRetry }: ViewProps) {
   const message = connectorsMessage || qualityMessage
   const counts = countByConnector(documents)
   let body = null
@@ -38,16 +41,20 @@ export function ConnectorsView({ connectors, connectorsMessage, quality, quality
       <PageBody>
         <div className="max-w-6xl space-y-6">
           <p className="flex flex-wrap items-center gap-2.5 text-sm">
-            <span aria-hidden="true" className="h-3.5 w-0.5 bg-foreground" />
             The bar is 0.80 on correctness, faithfulness and abstention. A connector below it still works, but its answers
             are less reliable.
             <a href={MEASURED_URL} target="_blank" rel="noreferrer" className={link}>
               How it's measured
             </a>
           </p>
-          <p role="status" aria-live="polite" className={`min-h-5 text-sm ${message ? 'text-destructive' : 'text-muted-foreground'}`}>
+          <p role="status" aria-live="polite" className="min-h-5 text-sm text-muted-foreground">
             {message || body}
           </p>
+          {message && (
+            <Button type="button" variant="outline" onClick={onRetry} className="min-h-9 px-3">
+              Try again
+            </Button>
+          )}
           {loaded && (
             <>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(21rem,1fr))] gap-5">
@@ -74,7 +81,12 @@ export function ConnectorsView({ connectors, connectorsMessage, quality, quality
 }
 
 /** Connectors page: one card per loaded connector, with its latest quality result. */
-export function ConnectorsPage(props: Pick<ViewProps, 'quality' | 'documents'> & { qualityMessage: string }) {
-  const { connectors, message } = useConnectors()
-  return <ConnectorsView {...props} connectors={connectors} connectorsMessage={message} />
+export function ConnectorsPage({ qualityRetry, ...props }: Pick<ViewProps, 'quality' | 'documents'> & { qualityMessage: string; qualityRetry: () => void }) {
+  const { connectors, message, retry } = useConnectors()
+  // A failed read is shown inline, with Try again for whichever read failed; the page shows no cards.
+  const onRetry = () => {
+    if (message) retry()
+    if (props.qualityMessage) qualityRetry()
+  }
+  return <ConnectorsView {...props} connectors={connectors} connectorsMessage={message} onRetry={onRetry} />
 }

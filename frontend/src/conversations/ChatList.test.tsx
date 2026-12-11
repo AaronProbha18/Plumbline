@@ -9,7 +9,6 @@ const other = { conversation_id: 'conv_B', title: 'Pet policy', updated_at: '202
 
 const chats = (extra: Partial<ChatsProps> = {}): ChatsProps => ({
   items: [chat, other],
-  message: '',
   onRename: () => {},
   onDelete: () => {},
   ...extra,
@@ -32,6 +31,22 @@ function find(node: ReactNode, match: (el: ReactElement<Record<string, any>>) =>
   const el = node as ReactElement<Record<string, any>>
   return match(el) ? el : find(el.props?.children, match)
 }
+
+describe('ChatList load failure', () => {
+  it('shows the failure inline with Try again, even with no chats', () => {
+    const html = renderToStaticMarkup(<ChatList chats={chats({ items: [], loadFailed: true, onRetry: () => {} })} />)
+
+    expect(html).toContain("Couldn&#x27;t load chats.")
+    expect(html).toContain('>Try again</button>')
+  })
+
+  it('keeps the chats it has above the failure', () => {
+    const html = renderToStaticMarkup(<ChatList chats={chats({ loadFailed: true, onRetry: () => {} })} />)
+
+    expect(html).toContain('Refund window')
+    expect(html).toContain("Couldn&#x27;t load chats.")
+  })
+})
 
 describe('ChatList', () => {
   it('renders nothing when there are no chats', () => {
@@ -83,13 +98,6 @@ describe('ChatList', () => {
     expect(html).toContain('aria-label="Rename Refund window"')
     expect(html).toContain('aria-label="Delete Refund window"')
   })
-
-  it('shows a failure message from the last rename or delete', () => {
-    const html = renderToStaticMarkup(<ChatList chats={chats({ message: "Couldn't delete the chat. Try again." })} />)
-
-    expect(html).toMatch(/<p role="status"[^>]*>Couldn&#x27;t delete the chat\. Try again\.<\/p>/)
-    expect(renderToStaticMarkup(<ChatList chats={chats()} />)).not.toContain('role="status"')
-  })
 })
 
 describe('ChatRowView modes', () => {
@@ -111,6 +119,16 @@ describe('ChatRowView modes', () => {
     expect(html).toContain('>Delete<')
     expect(html).toContain('>Cancel<')
     expect(html).not.toContain('href=')
+  })
+
+  it('delete: gives the confirmation its own padded block, the question above the buttons', () => {
+    const html = row('delete')
+    const group = html.match(/<div role="group"[^>]*>/)?.[0] ?? ''
+
+    expect(group).toContain('aria-label="Delete Refund window"')
+    expect(group).toMatch(/\bflex-col\b/)
+    expect(group).toMatch(/\bp-2\.5\b/)
+    expect(html.indexOf('Delete this chat?')).toBeLessThan(html.indexOf('>Delete<'))
   })
 
   it('Delete in the confirmation calls onConfirmDelete; Cancel calls onCancel', () => {

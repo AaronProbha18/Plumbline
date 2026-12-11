@@ -107,3 +107,4 @@ nav:
           - 0004 YAML data model: adr/0004-yaml-data-model.md
           - 0005 Backend feature packages: adr/0005-backend-feature-packages.md
           - 0006 Theme switch: adr/0006-theme-switch.md
+          - 0007 Toasts and held deletes: adr/0007-toasts-and-held-deletes.md

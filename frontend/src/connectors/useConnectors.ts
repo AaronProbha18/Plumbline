@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { type Connector, listConnectors } from './api'
 
 /** Loads /connectors; returns the list, or the message to show on any failure. */
@@ -6,7 +6,7 @@ export async function connectorsOutcome(): Promise<{ connectors: Connector[] } |
   try {
     return { connectors: await listConnectors() }
   } catch {
-    return { message: "Couldn't load connectors. Try again." }
+    return { message: "Couldn't load connectors." }
   }
 }
 
@@ -14,18 +14,22 @@ export async function connectorsOutcome(): Promise<{ connectors: Connector[] } |
 export function useConnectors() {
   const [connectors, setConnectors] = useState<Connector[] | null>(null)
   const [message, setMessage] = useState('')
+  const [version, setVersion] = useState(0)
+  const retry = useCallback(() => setVersion((v) => v + 1), [])
 
   useEffect(() => {
     let stale = false
     connectorsOutcome().then((outcome) => {
       if (stale) return
-      if ('connectors' in outcome) setConnectors(outcome.connectors)
-      else setMessage(outcome.message)
+      if ('connectors' in outcome) {
+        setConnectors(outcome.connectors)
+        setMessage('')
+      } else setMessage(outcome.message)
     })
     return () => {
       stale = true
     }
-  }, [])
+  }, [version])
 
-  return { connectors, message }
+  return { connectors, message, retry }
 }
