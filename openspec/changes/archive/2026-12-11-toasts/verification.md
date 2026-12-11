@@ -7,7 +7,7 @@ Run in this session on `feat/212-toasts` (HEAD after the round-2 commits, `origi
 | `npm run lint` (frontend/) | pass, exit 0 |
 | `npx tsc -b` (frontend/) | pass, exit 0 |
 | `npm run build` (frontend/) | pass, exit 0 (chunk-size warning only) |
-| `npm test -- --testTimeout=60000 --maxWorkers=3` (frontend/) | pass: 73 files, 618 tests. The raised timeout is because other worktrees load the machine; default 5 s timeouts were seen to flake under that load |
+| `npm test -- --testTimeout=60000 --maxWorkers=3` (frontend/) | pass: 73 files, 621 tests. The raised timeout is because other worktrees load the machine; default 5 s timeouts were seen to flake under that load |
 | `openspec validate toasts` | "Change 'toasts' is valid" |
 | `python scripts/check_contrast.py` | contrast ok (docs site). App toast pairs are in `frontend/src/design-tokens.test.ts`, part of the vitest run |
 | `python scripts/check_links.py` | links ok (478 files) |
@@ -60,6 +60,8 @@ N/A per eval-plan (no retrieval, prompt or answer change).
 - Backend returns 200 `created: false` for a duplicate upload (not 409); 409 with `code: embedding_model_mismatch` is the model mismatch. The copy "'name' is already indexed" could not be compared with #210's test because #210 was not on `origin/main` when checked. Compare once it lands.
 - Held-collection ids are released when a fresh load no longer lists them (covers confirmed send and 404).
 - `scripts/check_contrast.py` checks the docs site, so the toast colour pairs went into the app's `design-tokens.test.ts` instead.
+- Success and info toasts hide after 3 s (was 6 s in the issue), with a thin countdown line that fills before the toast slides out; the line pauses with the timer, including when the window loses focus, and is hidden under reduced motion. Undo toasts stay 10 s; warnings and errors stay until dismissed. Spec, ADR 0007 and the frontend guide say so. Per user decision.
+- `UploadOutcome.message` removed (no UI read it, and one value carried server text).
 - Safari keepalive check pending the #135 M1 run.
 
 ## Verdict

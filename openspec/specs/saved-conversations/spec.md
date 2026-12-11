@@ -141,3 +141,19 @@ The sidebar SHALL show a **Chats** section listing conversations, and SHALL hide
 - **GIVEN** the list
 - **WHEN** used by keyboard, in light and dark mode
 - **THEN** each row is reachable with an accessible name, the current one is announced (`aria-current="page"`), and text meets 4.5:1 contrast
+
+### Requirement: Undo a chat delete
+
+Deleting a chat SHALL use a held delete with Undo. If the person is viewing that chat, they SHALL move to a new chat when the toast appears, and Undo SHALL bring the chat back and return them to it.
+
+#### Scenario: Delete the open chat, then Undo
+
+- **GIVEN** the person is viewing a chat
+- **WHEN** they delete it, then press Undo within 10 s
+- **THEN** they were moved to a new chat when the toast appeared, and Undo shows the chat in the list again and opens it
+
+#### Scenario: Delete another chat
+
+- **GIVEN** a chat that isn't open
+- **WHEN** the person deletes it
+- **THEN** it leaves the list at once, and the open chat doesn't change
