@@ -6,7 +6,6 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-import httpx
 import psycopg
 
 import plumbline.features.collections.service as collections_service
@@ -20,9 +19,11 @@ from plumbline.core.errors import (
 from plumbline.core.protocols import JobRunner
 from plumbline.core.retrieval import Scope
 from plumbline.features.documents import repo
+from plumbline.features.starter_questions.service import UNREACHABLE
 from plumbline.ingest import ParseError
 from plumbline.ingest.pipeline import (
     UnsupportedFileType,
+    active_re_embed_job,
     indexed_models,
     ingest,
     is_mismatch,
@@ -32,8 +33,6 @@ log = logging.getLogger(__name__)
 
 _PROBE = "dimension probe"
 _BATCH = 64  # chunk texts per embedding call
-# The provider is down, as starter_questions.service.UNREACHABLE defines it.
-_PROVIDER_DOWN = (ConnectionError, httpx.ConnectError, httpx.ConnectTimeout)
 _MAX_UNREACHABLE = 3  # in a row
 _UNREACHABLE = "embedding model unreachable"
 
@@ -133,21 +132,29 @@ def embedding_status(conn: psycopg.Connection, configured: str | None) -> dict:
         "pending_documents": repo.count_not_on_model(conn, configured)
         if configured
         else 0,
-        "re_embed_job_id": repo.active_re_embed_job(conn),
+        "re_embed_job_id": (job[0] if (job := active_re_embed_job(conn)) else None),
     }
 
 
 def start_re_embed(
-    conn: psycopg.Connection, runner: JobRunner, embeddings: object
+    conn: psycopg.Connection,
+    runner: JobRunner,
+    embeddings: object,
+    model: str | None,
 ) -> tuple[str, bool]:
     """Submit a `re_embed` job after checking the configured model's vectors fit the
     `chunks.embedding` column. Returns `(job_id, created)`; `created` is False when one
     is already running. Raises EmbeddingDimensionMismatch (409) on a different dimension and
-    EmbeddingProviderUnavailable (503) when the probe fails, before any job row is created
+    EmbeddingProviderUnavailable (503) when no model is configured or the probe can't
+    connect (any other probe error stays a 500), before any job row is created
     or vector written."""
+    if not model:
+        raise EmbeddingProviderUnavailable(
+            "No embedding model is configured. Set PLUMBLINE_EMBEDDINGS."
+        )
     try:
         got = len(embeddings.embed_query(_PROBE))
-    except Exception as exc:  # any provider failure, or no model set: one clear 503
+    except UNREACHABLE as exc:  # anything else is a bug or a bad answer: a 500
         log.exception("embedding probe failed")
         raise EmbeddingProviderUnavailable(
             "The embedding model could not be reached. Check PLUMBLINE_EMBEDDINGS"
@@ -206,16 +213,12 @@ def re_embed(
         try:
             re_embedded += _re_embed_document(conn, pending.pk, embeddings, model)
             unreachable = 0
-        except _PROVIDER_DOWN:
+        except Exception as exc:
             log.exception("re-embedding failed for document %s", pending.pk)
             failed.append(pending.public_id)
-            unreachable += 1
+            unreachable = unreachable + 1 if isinstance(exc, UNREACHABLE) else 0
             if unreachable >= _MAX_UNREACHABLE:
                 raise JobFailed(_UNREACHABLE) from None
-        except Exception:
-            log.exception("re-embedding failed for document %s", pending.pk)
-            failed.append(pending.public_id)
-            unreachable = 0
         done += 1
 
 
@@ -227,9 +230,7 @@ def count_not_searched(
     model is configured: retrieval filters nothing then."""
     if not model:
         return 0
-    return repo.count_not_on_model(
-        conn, model, scope.collection_ids, unknown_counts=False
-    )
+    return repo.count_on_other_model(conn, model, scope.collection_ids)
 
 
 def list_documents(conn: psycopg.Connection) -> list[dict]:

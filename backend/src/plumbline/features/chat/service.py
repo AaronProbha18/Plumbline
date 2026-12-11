@@ -46,9 +46,8 @@ def answer(
         # An answer that can't be recorded can't be rated, so it is not streamed.
         if result["abstained"] and (skipped := left_out(where)):
             result["answer"] = _not_searched(skipped)
-            result["not_searched"] = (
-                skipped  # record_answer: not an unanswered question
-            )
+            # record_answer reads this: not an unanswered question
+            result["not_searched"] = skipped
         elif scope is not None and result["abstained"]:
             names = ", ".join(s["name"] for s in scope["scope"])
             result["answer"] = f"I can't answer that from {names}."

@@ -24,6 +24,8 @@ from plumbline.connectors.registry import load_connectors
 from plumbline.core.retrieval import Scope
 from plumbline.core.settings import Settings
 from plumbline.evals.golden import load_golden
+
+# Private names on purpose: reuses the runner's internals instead of copying them.
 from plumbline.evals.runner import EVALS_DIR, _isolated_db, _sample
 from plumbline.evals.scoring import aggregate, score_question
 from plumbline.features.chat import service as chat

@@ -83,9 +83,12 @@ def re_embed_documents(
     conn: Conn,
     embeddings: Annotated[object, Depends(get_embeddings)],
     runner: Runner,
+    settings: Cfg,
     response: Response,
 ) -> dict:
-    job_id, created = service.start_re_embed(conn, runner, embeddings)
+    job_id, created = service.start_re_embed(
+        conn, runner, embeddings, settings.embeddings
+    )
     if not created:
         response.status_code = 200  # the running job, not a new one
     return {"job_id": job_id}

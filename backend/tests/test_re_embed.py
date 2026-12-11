@@ -56,7 +56,7 @@ def test_a_matching_dimension_submits_the_job(conn, rows):
         _seed_row(conn)
     runner = FakeJobRunner()
 
-    assert service.start_re_embed(conn, runner, FakeEmbeddings(dim=8)) == (
+    assert service.start_re_embed(conn, runner, FakeEmbeddings(dim=8), B) == (
         "job_x",
         True,
     )
@@ -70,7 +70,7 @@ def test_a_different_dimension_is_refused_and_changes_nothing(conn, rows):
     runner = FakeJobRunner()
 
     with pytest.raises(EmbeddingDimensionMismatch) as err:
-        service.start_re_embed(conn, runner, FakeEmbeddings(dim=4))
+        service.start_re_embed(conn, runner, FakeEmbeddings(dim=4), B)
 
     assert str(err.value) == (
         "The configured embedding model makes 4-dimension vectors, but the index"
@@ -367,7 +367,8 @@ def test_a_plain_abstention_is_still_unanswered(conn):
 
 
 @pytest.fixture
-def api(conn, database_url, job_runner, job_handlers):
+def api(conn, database_url, job_runner, job_handlers, monkeypatch):
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", B)
     job_handlers["re_embed"] = lambda c, payload, progress: service.re_embed(
         c, payload, embeddings=FakeEmbeddings(), model=B, progress=progress
     )
@@ -446,7 +447,7 @@ def test_a_probe_failure_is_a_503_error_and_submits_nothing(conn):
     runner = FakeJobRunner()
 
     with pytest.raises(EmbeddingProviderUnavailable):
-        service.start_re_embed(conn, runner, Down())
+        service.start_re_embed(conn, runner, Down(), B)
 
     assert runner.submitted == []
 
@@ -560,3 +561,42 @@ def test_the_real_handler_fails_the_job_when_no_model_is_configured(conn, monkey
 
     with pytest.raises(JobFailed, match="no embedding model configured"):
         _re_embed_handler(Settings.from_env())(conn, {}, lambda *a: None)
+
+
+class _Broken:
+    def embed_query(self, text):
+        raise ValueError("bad response from the model")
+
+
+def test_a_probe_error_that_is_not_a_connection_failure_is_not_a_503(conn):
+    runner = FakeJobRunner()
+
+    with pytest.raises(ValueError):
+        service.start_re_embed(conn, runner, _Broken(), B)
+
+    assert runner.submitted == []
+
+
+def test_post_re_embed_with_a_non_connection_probe_error_is_a_500(api, conn):
+    app.dependency_overrides[get_embeddings] = _Broken
+
+    r = api.post("/documents/re-embed")
+
+    assert r.status_code == 500
+    assert "bad response" not in r.text
+    assert conn.execute("SELECT count(*) FROM jobs").fetchone() == (0,)
+
+
+def test_post_re_embed_with_no_model_configured_is_a_503_with_its_code(
+    api, conn, monkeypatch
+):
+    monkeypatch.delenv("PLUMBLINE_EMBEDDINGS")
+
+    r = api.post("/documents/re-embed")
+
+    assert r.status_code == 503
+    assert r.json() == {
+        "detail": "No embedding model is configured. Set PLUMBLINE_EMBEDDINGS.",
+        "code": "embedding_provider_unavailable",
+    }
+    assert conn.execute("SELECT count(*) FROM jobs").fetchone() == (0,)

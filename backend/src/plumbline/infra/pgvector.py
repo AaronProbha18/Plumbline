@@ -12,11 +12,9 @@ class PgVectorRetriever:
         self.model = model
 
     def retrieve(self, question: str, scope: Scope, top_k: int) -> list[RetrievedChunk]:
-        """Top-k chunks, only from documents recorded under `model` or under none yet
-        (a query vector is only comparable with vectors of the same model; documents
-        from before the model was recorded are taken to be on it; `model` None, no model
-        configured, filters nothing). With `scope.collection_ids`, only from documents in those
-        collections."""
+        """Top-k chunks from documents on `model` or with no model recorded. A query
+        vector compares only with vectors of its own model. `model` None filters nothing.
+        With `scope.collection_ids`, only from documents in those collections."""
         query = str(list(self.embeddings.embed_query(question)))
         conditions, args = [], ()
         if self.model is not None:

@@ -407,8 +407,9 @@ def test_unanswered_recheck_all_new_then_existing(
 
 @needs_db
 def test_documents_re_embed_new_then_existing(
-    client, db, spy, job_runner, job_handlers
+    client, db, spy, job_runner, job_handlers, monkeypatch
 ):
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "model-b")
     started = spy(documents_service, "start_re_embed")
     release = threading.Event()
     job_handlers["re_embed"] = lambda conn, payload, progress: release.wait(5) and {}

@@ -32,38 +32,29 @@ def count_unrecorded(conn: psycopg.Connection) -> int:
     ).fetchone()[0]
 
 
-def count_not_on_model(
-    conn: psycopg.Connection,
-    model: str,
-    collection_ids: tuple[int, ...] | None = None,
-    *,
-    unknown_counts: bool = True,
-) -> int:
-    """Documents not recorded under `model`. `unknown_counts` says whether documents
-    with no model recorded count (the status: they are still to be re-embedded) or not
-    (retrieval searches them, so they are not left out). With `collection_ids`, only
-    those in one of the collections."""
-    differs = "IS DISTINCT FROM" if unknown_counts else "<>"
-    where, args = "", (model,)
-    if collection_ids is not None:
-        where = (
-            " AND id IN (SELECT document_id FROM document_collections"
-            " WHERE collection_id = ANY(%s))"
-        )
-        args += (list(collection_ids),)
+def count_not_on_model(conn: psycopg.Connection, model: str) -> int:
+    """Documents not recorded under `model`, unknown included: still to be re-embedded."""
     return conn.execute(
-        f"SELECT count(*) FROM documents WHERE embedding_model {differs} %s" + where,
-        args,
+        "SELECT count(*) FROM documents WHERE embedding_model IS DISTINCT FROM %s",
+        (model,),
     ).fetchone()[0]
 
 
-def active_re_embed_job(conn: psycopg.Connection) -> str | None:
-    """Public id of the queued or running `re_embed` job, if any."""
-    row = conn.execute(
-        "SELECT public_id FROM jobs"
-        " WHERE kind = 're_embed' AND state IN ('queued', 'running')"
-    ).fetchone()
-    return row[0] if row else None
+def count_on_other_model(
+    conn: psycopg.Connection,
+    model: str,
+    collection_ids: tuple[int, ...] | None = None,
+) -> int:
+    """Documents recorded under another model than `model`: the ones retrieval leaves
+    out (unknown ones are searched). With `collection_ids`, only those in one of the
+    collections."""
+    return conn.execute(
+        "SELECT count(*) FROM documents WHERE embedding_model <> %s"
+        " AND (%s::bigint[] IS NULL OR id IN (SELECT document_id FROM"
+        " document_collections WHERE collection_id = ANY(%s)))",
+        (model, None if collection_ids is None else list(collection_ids))
+        + (None if collection_ids is None else list(collection_ids),),
+    ).fetchone()[0]
 
 
 def fill_unrecorded_model(conn: psycopg.Connection, model: str) -> int:

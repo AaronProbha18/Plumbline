@@ -339,7 +339,7 @@ A conversation is a title plus the `answers` rows that point at it, in
 1. `features/documents/service.start_re_embed` embeds one probe string with the
    configured model and compares its length with `chunks.embedding`'s dimension
    (`pg_attribute.atttypmod`). A difference is **409** `embedding_dimension_mismatch` with a
-   message saying a migration is needed; a probe that fails (provider down, no model set) is
+   message saying a migration is needed; a probe that can't connect, or no model set, is
    **503** `embedding_provider_unavailable`; both before any job row or write. Otherwise it submits `re_embed` (same
    **202** / **200** rule as Re-check all).
 2. The handler (`documents.service.re_embed`) loops: take the lowest-id document whose
