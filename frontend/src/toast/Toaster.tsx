@@ -19,7 +19,7 @@ function Item({ toast }: { toast: Toast.Root.ToastObject<ToastData> }) {
   return (
     <Toast.Root
       toast={toast}
-      className={`flex rounded-[14px] border bg-card py-3.5 pr-3.5 pl-4 shadow-lg outline-none focus-visible:ring-3 focus-visible:ring-ring ${variant === 'warning' ? 'border-warning-border' : 'border-border'}`}
+      className={`flex rounded-[14px] border bg-card py-3.5 pr-3.5 pl-4 shadow-lg outline-none transition duration-200 ease-out focus-visible:ring-3 focus-visible:ring-ring data-[starting-style]:translate-y-2 data-[starting-style]:opacity-0 data-[ending-style]:translate-x-4 data-[ending-style]:opacity-0 motion-reduce:transition-none ${variant === 'warning' ? 'border-warning-border' : 'border-border'}`}
     >
       <Toast.Content className="flex min-w-0 grow gap-3">
         <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${chip}`}>
