@@ -5,4 +5,4 @@
 
 ## 2. Docs
 
-- [ ] 2.1 `docs/use/saved-conversations.md` (next to New chat): "the logo also starts a new chat"; the frontend guide's `Sidebar.tsx` entry mentions the logo link. `scripts/check_links.py` passes
+- [x] 2.1 `docs/use/saved-conversations.md` (next to New chat): "the logo also starts a new chat"; the frontend guide's `Sidebar.tsx` entry mentions the logo link. `scripts/check_links.py` passes
