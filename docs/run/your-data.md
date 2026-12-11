@@ -60,7 +60,7 @@ docker compose up
 
 Open **Settings** in the sidebar. In **Your data**, **Delete everything** asks
 you to type `delete everything` before it deletes anything. There is no undo.
-Afterwards you see a message and an empty new chat.
+Afterwards you see a confirmation toast and an empty new chat.
 
 | | Always deleted | Deleted with "Also delete documents" |
 | --- | --- | --- |

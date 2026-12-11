@@ -14,6 +14,7 @@ const ALLOWED: Record<string, string> = {
   'connectors/ConnectorsPage.tsx': 'loading and empty states, and a page that cannot load (with Try again)',
   'conversations/ChatList.tsx': 'the chat list that cannot load (with Try again)',
   'documents/DocumentsPage.tsx': '"Uploading..." and a list that cannot load (with Try again)',
+  'settings/DeleteEverything.tsx': 'the failure message inside the confirm dialog, next to its field',
   'shell/AppShell.tsx': 'loading state of a chat',
   'shell/Sidebar.tsx': 'embedding-model marker',
   'unanswered/UnansweredPage.tsx': 'running progress, per-row state and a list that cannot load (with Try again)',

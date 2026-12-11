@@ -57,7 +57,7 @@ async function deleteFromSettings(user: ReturnType<typeof userEvent.setup>, incl
   await user.click(within(dialog).getByRole('button', { name: 'Delete everything' }))
 }
 
-test('after deleting history from a saved chat: success message, empty new chat, All documents, lists refreshed', async () => {
+test('after deleting history from a saved chat: success toast, empty new chat, All documents, lists refreshed', async () => {
   const api = stubApi()
   window.history.replaceState(null, '', '/app/chats/conv_1')
   const user = userEvent.setup()
@@ -67,7 +67,7 @@ test('after deleting history from a saved chat: success message, empty new chat,
 
   await deleteFromSettings(user, false)
 
-  expect(await screen.findByText('Your history was deleted.')).toBeTruthy()
+  expect(await screen.findByText('Deleted your history')).toBeTruthy()
   expect(window.location.pathname).toBe('/')
   expect(screen.queryByText('Fourteen days.')).toBeNull()
   expect(await screen.findByText('Ask about your documents')).toBeTruthy()
@@ -78,7 +78,7 @@ test('after deleting history from a saved chat: success message, empty new chat,
   expect(screen.getAllByText('Unanswered (0)').length).toBeGreaterThan(0)
 }, SLOW)
 
-test('after deleting documents too: the message says so, documents are refetched and the first-run screen returns', async () => {
+test('after deleting documents too: the toast says so, documents are refetched and the first-run screen returns', async () => {
   const api = stubApi()
   const user = userEvent.setup()
   render(<App />)
@@ -86,38 +86,26 @@ test('after deleting documents too: the message says so, documents are refetched
 
   await deleteFromSettings(user, true)
 
-  expect(await screen.findByText('Your history and documents were deleted.')).toBeTruthy()
+  expect(await screen.findByText('Deleted your history and documents')).toBeTruthy()
   await waitFor(() => expect(api.count('GET /documents')).toBe(2))
   expect(await screen.findByText('Ask questions about your documents')).toBeTruthy()
   expect(screen.getAllByText('Documents (0)').length).toBeGreaterThan(0)
 }, SLOW)
 
-test('the success message can be dismissed', async () => {
+test('the success toast can be dismissed', async () => {
   stubApi()
   const user = userEvent.setup()
   render(<App />)
   await screen.findByText('Ask about your documents')
   await deleteFromSettings(user, false)
-  await screen.findByText('Your history was deleted.')
+  await screen.findByText('Deleted your history')
 
   await user.click(screen.getByRole('button', { name: 'Dismiss' }))
 
-  expect(screen.queryByText('Your history was deleted.')).toBeNull()
+  expect(screen.queryByText('Deleted your history')).toBeNull()
 }, SLOW)
 
-test('the success message is a status, so it is announced', async () => {
-  stubApi()
-  const user = userEvent.setup()
-  render(<App />)
-  await screen.findByText('Ask about your documents')
-  await deleteFromSettings(user, false)
-
-  const message = await screen.findByText('Your history was deleted.')
-
-  expect(message.getAttribute('role')).toBe('status')
-}, SLOW)
-
-test('a failed delete leaves the person on Settings in the open dialog, with no message and the chat untouched', async () => {
+test('a failed delete leaves the person on Settings in the open dialog, with no toast and the chat untouched', async () => {
   const api = stubApi({ failDelete: true })
   window.history.replaceState(null, '', '/app/chats/conv_1')
   const user = userEvent.setup()
@@ -128,7 +116,7 @@ test('a failed delete leaves the person on Settings in the open dialog, with no 
 
   expect(await within(await screen.findByRole('alertdialog')).findByText("Couldn't delete your data. Try again.")).toBeTruthy()
   expect(window.location.pathname).toBe('/app/settings')
-  expect(screen.queryByText('Your history was deleted.')).toBeNull()
+  expect(screen.queryByText('Deleted your history')).toBeNull()
   expect(api.count('GET /conversations')).toBe(1)
   expect(screen.getByText('Fourteen days.')).toBeTruthy() // the hidden chat is still mounted
 }, SLOW)

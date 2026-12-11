@@ -434,8 +434,7 @@ A conversation is a title plus the `answers` rows that point at it, in
 5. The UI is the Settings page (`/app/settings`, sidebar item above the Model card), "Your data" section.
    "Delete everything" opens an alert dialog where the person types the phrase; on success the app opens an
    empty new chat (so the scope resets to All documents), refreshes the Chats list, the Unanswered count and,
-   if documents were deleted, the documents, and shows a `role="status"` message (inline until the shared toast
-   of #212 exists).
+   if documents were deleted, the documents, and shows a success toast.
 
 ### Review feedback: `plumbline-feedback-export`
 

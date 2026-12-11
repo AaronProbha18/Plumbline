@@ -1,4 +1,3 @@
-import { Button } from '@/components/ui/button'
 import { useCallback, useEffect } from 'react'
 import { ScopedChat } from '../chat/ScopedChat'
 import { FirstRun } from '../chat/FirstRun'
@@ -37,8 +36,6 @@ type Props = {
   embeddingStatus?: EmbeddingStatus | null // null until loaded, or when the check failed
   onChatError?: () => void // a chat answer ended in an error event
   onDataDeleted?: (includeDocuments: boolean) => void // Settings: delete everything succeeded
-  notice?: string // a success message shown above the page; '' for none
-  onDismissNotice?: () => void
 }
 
 /** Sidebar plus one page. The chat stays mounted (hidden) while Documents shows, so it survives navigation. */
@@ -60,8 +57,6 @@ export function AppShell({
   embeddingStatus,
   onChatError,
   onDataDeleted,
-  notice,
-  onDismissNotice,
 }: Props) {
   const count = documents.documents.length
   // The mismatch is a warning toast, shown when the status first says so and again for a different mismatch; the marker in the
@@ -122,18 +117,6 @@ export function AppShell({
             <img src="/favicon.svg" alt="" className="size-6 shrink-0" />
             Plumbline
           </span>
-        </div>
-        {/* Always mounted, so a screen reader announces the text when it appears. */}
-        <div className={notice ? 'flex items-center gap-3 border-b border-border bg-muted px-4 py-2' : undefined}>
-          {/* #212 replaces this with a success toast */}
-          <p role="status" className="flex-1 text-sm text-foreground">
-            {notice}
-          </p>
-          {notice && (
-            <Button type="button" variant="ghost" size="sm" onClick={onDismissNotice}>
-              Dismiss
-            </Button>
-          )}
         </div>
         {documents.loaded && (
           <div hidden={page !== 'chat' || firstRun} className="min-h-0 flex-1">

@@ -4,6 +4,7 @@ import { useConversations } from './conversations/useConversations'
 import { useDocuments } from './documents/useDocuments'
 import { useQuality } from './quality/useQuality'
 import { useUnanswered } from './unanswered/useUnanswered'
+import { useToast } from './toast/useToast'
 import { AppShell } from './shell/AppShell'
 import { useCollapsed } from './shell/collapsed'
 import { adopt, newChat, syncTarget, type Target } from './shell/chatTarget'
@@ -24,8 +25,8 @@ export default function App() {
   const unanswered = useUnanswered(30)
   // What the chat shows. It follows the URL only while the chat page is open, so the chat
   // survives a visit to Documents; a new `key` remounts it.
+  const toast = useToast()
   const [target, setTarget] = useState<Target>(() => syncTarget({ key: 0, adopted: false }, chatId))
-  const [notice, setNotice] = useState('') // the success message after delete everything
   const next = page === 'chat' ? syncTarget(target, chatId) : target
   if (next !== target) setTarget(next)
   const saved = useConversation(next.id && !next.adopted ? next.id : undefined)
@@ -79,10 +80,8 @@ export default function App() {
         conversations.refresh()
         unanswered.refresh()
         if (includeDocuments) documents.refresh()
-        setNotice(includeDocuments ? 'Your history and documents were deleted.' : 'Your history was deleted.')
+        toast.show({ variant: 'success', title: includeDocuments ? 'Deleted your history and documents' : 'Deleted your history' })
       }}
-      notice={notice}
-      onDismissNotice={() => setNotice('')}
     />
   )
 }
