@@ -81,7 +81,7 @@ src/
   components/
     assistant-ui/elements/  vendored kit: thread.aui.tsx, markdown-text.tsx,
                             tooltip-icon-button.tsx (ADR 0003)
-    ui/                     vendored shadcn: button.tsx, tooltip.tsx
+    ui/                     vendored shadcn: button.tsx, tooltip.tsx (the shared tooltip, §5)
   lib/utils.ts              vendored `cn` helper
   hooks/                    vendored hooks (use-copy-to-clipboard.ts)
 ```
@@ -173,9 +173,18 @@ citations keep `id` and the quoted `text` along with `document_id`, `title` and
 `locator`, and carry `indexed`, so a restored citation with text expands like a
 live one. `id` and `text` are `null` for answers saved before passages were
 kept, and `text` is `null` once its document is deleted; `Citations` then shows
-`title — locator` with nothing to expand, and adds "Source no longer indexed"
-when `indexed` is false. The inline `[c3]` markers in an answer saved before
-passages were kept have no matching label.
+a card with nothing to expand, and adds "Source no longer indexed" when
+`indexed` is false.
+
+**Chips and cards.** The rule is decided per message by `citationView`
+(`chat/citationView.ts`), which `AssistantMessage` provides through
+`CitationContext`. If any citation has an `id` (`id != null`, as restore sends
+`null`), `remarkCitationChips` turns each `[cN]` that matches a citation into a
+numbered chip (numbers by first use. Once the answer is complete they are counted in the same pass, so a marker in code claims none; while it streams a plain scan counts it instead, to avoid a markdown parse per token, so a number can shift once at completion; the link carries `data-citation`, the source title and locator, and a plain `#source-` link is not a chip) linking to `#source-<message id>-<n>`, and
+a marker with no match stays plain text. If none has an `id`, the markers are
+removed and the cards show title and locator only, without a number. A card is a
+`<button aria-expanded>` when it has a passage, and a plain row otherwise. Activating a chip doesn't navigate (the app routes by URL): it opens its
+card, focuses it and scrolls it into view (`CitationChip`).
 
 **2.3 Failures throw**, so assistant-ui marks the message as failed rather
 than showing partial text:
@@ -275,7 +284,8 @@ where the CLI can't reach it), copy each file's `content` to the path the
 CLI would use, and trim it the same way. `components.json` records the
 shadcn config the CLI expects.
 
-**4.2 Native elements first.** `<details>` for expandable citations, and a
+**4.2 Native elements first.** A `<button aria-expanded>` for an expandable
+source card, and a
 real `<input type="file">` inside a `<label>`. Both are keyboard-operable
 and announced by screen readers with no custom code.
 
@@ -291,14 +301,14 @@ for an empty list, so abstentions show no sources without a special case:
 
 - **Every control has an accessible name:** the question box via
   `aria-label` ("Ask a question about your documents"), the file input via
-  its `<label>`, icon buttons via `aria-label` or the hidden tooltip text
+  its `aria-label` (it is never shown; the header Upload button opens it), icon buttons via `aria-label` or the hidden tooltip text
   ("Send message", "Stop generating", "Copy", "Regenerate", "Scroll to
-  bottom"), suggestions via their text, and each source via its
-  `<summary>`. *Checked by* `src/App.test.tsx` and
+  bottom"), suggestions via their text, each chip via its
+  `aria-label` ("Source N"), and each expandable source card via its text. *Checked by* `src/App.test.tsx` and
   `components/assistant-ui/elements/thread.aui.test.tsx`.
-- **The sidebar:** a `<nav aria-label="Main">`. The current page is `aria-current="page"` on its link. Documents is a real link whose text includes the count ("Documents (n)"). Unanswered is a real link to `/app/unanswered` whose text includes the number of groups in the last 30 days that are not dismissed ("Unanswered (n)"); `App` refreshes it through the adapter's `onAnswer`, which fires after every answer or refusal, and the Unanswered page calls the same refresh after a dismiss or restore. "Connectors and quality" is a real link to `/app/connectors`, marked current there. The Model card above the docs link shows the chat model id and its checked status in words (Checking, Active or Unavailable), never colour alone; the reason is in its `title` and accessible name, and no UI text says "Configured". `App` re-checks it with `refresh=true` when a chat answer ends in an `error` event. There is no Quality item, no Insights group and no quality state in the sidebar. Collapsed to icons, every item keeps its name as `sr-only` text, and the collapse button is "Collapse sidebar" or "Expand sidebar" with `aria-expanded`. Below `md` a button named "Open menu" opens the sidebar as a drawer, with base-ui's focus trap and Escape. *Checked by* `shell/Sidebar.test.tsx`, `shell/SidebarDrawer.test.tsx`, `shell/AppShell.test.tsx` and `shell/health.dom.test.tsx`.
+- **The sidebar:** a `<nav aria-label="Main">`. The current page is `aria-current="page"` on its link. Documents is a real link whose text includes the count ("Documents (n)"). Unanswered is a real link to `/app/unanswered` whose text includes the number of groups in the last 30 days that are not dismissed ("Unanswered (n)"); `App` refreshes it through the adapter's `onAnswer`, which fires after every answer or refusal, and the Unanswered page calls the same refresh after a dismiss or restore. "Connectors and quality" is a real link to `/app/connectors`, marked current there. The Model card above the docs link shows the chat model id and its checked status in words (Checking, Active or Unavailable), never colour alone; the reason is in a tooltip (no native `title`) and in its accessible name, and no UI text says "Configured". `App` re-checks it with `refresh=true` when a chat answer ends in an `error` event. There is no Quality item, no Insights group and no quality state in the sidebar. Collapsed to icons, every item keeps its name as `sr-only` text, and the collapse button is "Collapse sidebar" or "Expand sidebar" with `aria-expanded`. Below `md` a bar holds a button named "Open menu" and the app name, and the button opens the sidebar as a drawer, with base-ui's focus trap and Escape; no bar holds the button alone. *Checked by* `shell/Sidebar.test.tsx`, `shell/SidebarDrawer.test.tsx`, `shell/AppShell.test.tsx` and `shell/health.dom.test.tsx`.
 - **The Collections panel and row menus:** the panel is a `nav` named Collections whose buttons are named `<name>, <n> documents` and carry `aria-current` on the selected one, with a `role="status"` line "Showing <name>"; each row has chips in a list named `Collections of <title>` and a `Collections for <title>` menu button (Base UI menu: Enter opens, arrows move, Space toggles a checkbox). *Checked by* `collections/collections.dom.test.tsx`, `collections/rows.dom.test.tsx` and `documents/documents.dom.test.tsx`.
-- **The Documents page:** the file input and the Search box each have an accessible name, the type filter is a `Filter by type` group of `aria-pressed` buttons, each delete button is named `Delete <title>`, deleting asks for confirmation in an alert dialog, and loading, empty and "Uploading…" states appear in a `role="status"` region, a failed load of the documents or the collections is a line with a Try again button, and results and action failures are toasts (§10). *Checked by* `documents/DocumentList.test.tsx` and `documents/DocumentsPage.test.tsx`.
+- **The Documents page:** one upload entry: the header Upload button (a native button, the keyboard path) opens a single hidden file input, and a compact dashed strip takes dropped files (a pointer shortcut, no second picker); the file input and the Search box each have an accessible name, the type filter is a `Filter by type` group of `aria-pressed` buttons, each delete button is named `Delete <title>`, deleting asks for confirmation in an alert dialog, and loading, empty and "Uploading…" states appear in a `role="status"` region, a failed load of the documents or the collections is a line with a Try again button, and results and action failures are toasts (§10). *Checked by* `documents/DocumentList.test.tsx` and `documents/DocumentsPage.test.tsx`.
 - **The Connectors page:** each connector is a card (`<section>` named by the connector). Passes, Below bar and Not measured are words next to an `aria-hidden` icon, never colour alone; the metric bars are `aria-hidden` and the number is text; a configuration mismatch ("This result is not current") and the loading and empty text are `role="status"`; a load failure is the same line ("Couldn't load connectors.") with a Try again button. The two external links ("How it's measured", "Connector guide") are real `<a>` elements with a visible focus ring and `rel="noreferrer"`, and the "Build your own" card appears only once the page has loaded. *Checked by* `connectors/ConnectorCard.test.tsx`, `connectors/ConnectorsPage.test.tsx`, `shell/Sidebar.test.tsx` and `shell/a11y.test.tsx`.
 - **The first-run screen:** one `<h1>`; Upload documents is a real link to `/app/documents` (plain click only is handled, as in the sidebar); Try the sample documents is a native button, disabled while it runs; a failure is an error toast with a generic message and Try again. *Checked by* `chat/FirstRun.test.tsx` and `shell/a11y.test.tsx`.
 - **Feedback controls:** "Good answer" and "Bad answer" are named buttons
@@ -307,8 +317,49 @@ for an empty list, so abstentions show no sources without a special case:
   ("Feedback sent" or a generic failure with Try again) is a toast.
   *Checked by* `feedback/FeedbackControls.test.tsx` and
   `components/assistant-ui/elements/thread.aui.test.tsx`.
-- **The Unanswered page:** the Date range select is named by an `sr-only` label (a visible one is not needed because the options say what they are); each row's reason is text ("Not in your documents", "Marked wrong: wrong source"), never colour alone; each Add a document link is a real `<a href="/app/documents">` named with its question (plain click only is handled); each row has a Dismiss button named `Dismiss: <question>`; on a Marked wrong row it opens a modal dialog (base-ui `Dialog`, with its focus trap and Escape) holding a labelled form: a native `<fieldset>` of radios for the required reason with Fixed preselected, and an optional note. Focus moves to the first radio and Cancel returns it to Dismiss; a refused row dismisses at once, and either way a toast offers Undo for 10 seconds; an Open / Dismissed pair of `aria-pressed` buttons in a `<nav aria-label="Filter questions">` switches the list, and on Dismissed each row has a Restore button named `Restore: <question>` and its reason as text ("Reason: Fixed"); the empty state is text; a failed load is a line with a Try again button, and a dismiss or restore failure is an error toast with Try again; Re-check all starts one server job and its progress ("Re-checking 2 of 5") is announced in the polite live region, in `text-foreground`, a pair the contrast test measures, while its summary ("Re-checked 5 questions", detail "3 now answered, 1 failed.") is an info toast with View and "Re-check all stopped" (a 404 for the job, or the fourth failed poll in a row) is an error toast with Try again; each failed row shows its error state, and leaving the page stops polling, not the job. *Checked by* `unanswered/UnansweredPage.test.tsx`, `unanswered/unanswered.dom.test.tsx`, `unanswered/useRecheckAllJob.dom.test.tsx` and `shell/a11y.test.tsx`.
+- **The Unanswered page:** the Date range is a base-ui `Select` (a combobox with a listbox of the four ranges, keyboard and typeahead built in), not a native `<select>`, named by an `sr-only` label and its own `aria-label` (a visible one is not needed because the options say what they are); the status lines above the list take no room while empty (`empty:-mb-4`); each row's reason is text ("Not in your documents", "Marked wrong: wrong source"), never colour alone; each Add a document link is a real `<a href="/app/documents">` named with its question (plain click only is handled); each row has a Dismiss button named `Dismiss: <question>`; on a Marked wrong row it opens a modal dialog (base-ui `Dialog`, with its focus trap and Escape) holding a labelled form: a native `<fieldset>` of radios for the required reason with Fixed preselected, and an optional note. Focus moves to the first radio and Cancel returns it to Dismiss; a refused row dismisses at once, and either way a toast offers Undo for 10 seconds; an Open / Dismissed pair of `aria-pressed` buttons in a `<nav aria-label="Filter questions">` switches the list, and on Dismissed each row has a Restore button named `Restore: <question>` and its reason as text ("Reason: Fixed"); the empty state is text; a failed load is a line with a Try again button, and a dismiss or restore failure is an error toast with Try again; Re-check all starts one server job and its progress ("Re-checking 2 of 5") is announced in the polite live region, in `text-foreground`, a pair the contrast test measures, while its summary ("Re-checked 5 questions", detail "3 now answered, 1 failed.") is an info toast with View and "Re-check all stopped" (a 404 for the job, or the fourth failed poll in a row) is an error toast with Try again; each failed row shows its error state, and leaving the page stops polling, not the job. *Checked by* `unanswered/UnansweredPage.test.tsx`, `unanswered/unanswered.dom.test.tsx`, `unanswered/useRecheckAllJob.dom.test.tsx` and `shell/a11y.test.tsx`.
 - **"Added to Unanswered":** a real `<a href="/app/unanswered">` under a refusal, shown only once the refusal is recorded (it has an `answerId`); plain click only is handled. *Checked by* `chat/AddedToUnanswered.test.tsx` and `components/assistant-ui/elements/thread.aui.test.tsx`.
+- **Tooltips use the one shared component, never a native `title=`.**
+  `components/ui/tooltip.tsx` (Base UI) has one `TooltipProvider` at the app
+  root (`main.tsx`): a 500 ms delay on the first hover, then no delay to a
+  neighbouring trigger (Base UI's group, within its 400 ms `timeout`). The popup is the
+  `--tooltip` and `--tooltip-foreground` tokens. Do not add a
+  provider or a delay of your own. A tooltip opens on hover and keyboard
+  focus, closes on Esc, blur and pointer leave, and does not open on touch.
+  A `title=` attribute is never reached by the keyboard and looks different,
+  so no rendered element has one. Which helper to use:
+  - **An icon-only button** gets `WithTooltip` (or the kit's `TooltipIconButton`),
+    with the same words as its `aria-label`; the `aria-label` stays its name.
+    A tooltip may only describe: anything essential is also visible text or in the name.
+  - **Text cut off with an ellipsis or line clamp** gets `CutOffTooltip` with the full text.
+    It opens only when the text is cut off, measured when it would open. Put it on the
+    focusable element (the link, not the text inside it).
+  - **A disabled control with a reason** gets `DisabledReason`: a disabled button gets
+    no hover or focus, so the tooltip sits on a focusable wrapper that says why
+    ("Type a question to send", "No open questions"). Do not use it for a control
+    that is disabled for no reason a person can act on.
+  - A switch (`role="switch"`) may name the action in its tooltip ("Switch to dark theme")
+    while its name stays "Dark theme".
+
+  *Checked by* `tooltip-guards.dom.test.tsx`: it renders the views listed in its
+  `views` array and fails when an icon-only `<button>` there has no tooltip
+  matching its name (its `aria-label`, or the sr-only text of `TooltipIconButton`),
+  or when any rendered element has a `title` attribute. It cannot see a button no
+  listed view renders: add a view when you add an icon-only button. The 11 views:
+  - the sidebar, expanded
+  - the sidebar, collapsed
+  - the menu button
+  - a chat row
+  - a chat row being renamed
+  - a document row
+  - the collections menu
+  - a toast
+  - the chat header
+  - a new chat
+  - a saved chat with an answer
+
+  The call sites are in `tooltips.dom.test.tsx` and the timing, hand-off and
+  touch rules in `components/ui/tooltip.dom.test.tsx`.
 - **Async results are announced:** the upload result and every other result
   is a toast (§10), whose region is a labelled landmark (F6 moves to it).
 - **Focus is always visible:** controls use `focus-visible:` outline or
@@ -473,6 +524,7 @@ find the current suite".
 | Show generic text for 5xx | Show backend error details to users |
 | Use native `<details>`, `<label>`, `<input>` | Build custom widgets for the same thing |
 | Give every control a name and a visible focus | Rely on placeholder text as a label |
+| Use `WithTooltip`, `CutOffTooltip` and `DisabledReason` from `ui/tooltip.tsx` | Add a native `title=`, or a tooltip provider or delay of your own |
 | Use token utilities (`bg-background`, `text-muted-foreground`) | Add colour literals or palette classes (`amber-500`) |
 | Keep vendored kit parts trimmed to what `/chat` sends | Add kit parts for features the backend lacks |
 | Test with `renderToStaticMarkup` and stubbed `fetch` | Add jsdom for markup checks |

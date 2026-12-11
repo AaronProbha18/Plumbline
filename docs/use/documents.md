@@ -8,8 +8,8 @@ documents listed here. It reads PDF and Word (DOCX) files.
 
 ## Add a document
 
-Choose **Upload**, or **Browse files** in the box on the page, and pick a
-file. Plumbline shows one of these messages under the box:
+Choose **Upload** and pick a file, or drop a file on the strip under the
+title. Plumbline shows one of these messages under the strip:
 
 - "Indexed" with the title and the number of sections: the document is
   ready to ask about.

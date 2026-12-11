@@ -67,6 +67,15 @@ describe('AppShell', () => {
     expect(html).toContain('aria-label="Open menu"')
   })
 
+  it('below md the bar holds the app name beside the menu button, never the button alone', () => {
+    const html = render('chat')
+    const bar = html.match(/<div class="[^"]*\bmd:hidden\b[^"]*">(.*?<\/span>)<\/div>/)?.[1] ?? ''
+
+    expect(bar).toContain('aria-label="Open menu"')
+    expect(bar).toMatch(/<span[^>]*>(?:<img[^>]*>)?Plumbline<\/span>/)
+    expect(html.match(/<div class="[^"]*\bmd:hidden\b[^"]*">/)?.[0]).toMatch(/\bflex\b/)
+  })
+
   it('has no upload bar on any page but Documents', () => {
     expect(render('chat')).not.toContain('Upload a PDF or Word document')
     expect(render('documents')).toContain('Upload a PDF or Word document')

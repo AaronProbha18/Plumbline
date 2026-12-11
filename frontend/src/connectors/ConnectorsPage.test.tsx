@@ -81,6 +81,14 @@ describe('ConnectorsView', () => {
     }
   })
 
+  it('shows the 0.80 explainer as plain text, with no left border or rule', () => {
+    const html = view()
+    const callout = html.match(/<p class="[^"]*">(?:(?!<\/p>).)*The bar is 0\.80(?:(?!<\/p>).)*<\/p>/)?.[0] ?? ''
+
+    expect(callout).not.toBe('')
+    expect(callout).not.toMatch(/border-[lsr]\b|border-[lsr]-|\bw-0\.5\b|<span aria-hidden="true" class="h-/)
+  })
+
   it("opens How it's measured in a new tab on the eval results page", () => {
     const tag = view().match(/<a [^>]*href="https:\/\/plumbline-docs.netlify.app\/run\/eval-results\/"[^>]*>/)?.[0] ?? ''
     expect(tag).toContain('target="_blank"')

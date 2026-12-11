@@ -107,8 +107,13 @@ export function AppShell({
         />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="border-b border-border p-1 md:hidden">
+        {/* Below md the sidebar is hidden: this bar holds the menu button and the app name, so it never holds the button alone. */}
+        <div className="flex items-center gap-1 border-b border-border p-1 md:hidden">
           <SidebarDrawer page={page} documentCount={count} unansweredCount={unansweredCount} onNewChat={onNewChat} chats={chats} chatModel={chatModel} modelStatus={modelStatus} embeddingMismatch={mismatch} onShowEmbeddingMismatch={showMismatch} />
+          <span className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <img src="/favicon.svg" alt="" className="size-6 shrink-0" />
+            Plumbline
+          </span>
         </div>
         {documents.loaded && (
           <div hidden={page !== 'chat' || firstRun} className="min-h-0 flex-1">

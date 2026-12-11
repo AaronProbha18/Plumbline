@@ -82,7 +82,7 @@ export function CollectionActions({ current, onChanged }: Props) {
             <Button variant="outline" size="sm" aria-label={`Rename ${current.name}`} onClick={() => open('rename')}>
               Rename
             </Button>
-            <Button variant="ghost" size="sm" aria-label={`Delete ${current.name}`} onClick={() => setConfirming(true)}>
+            <Button variant="destructive" size="sm" aria-label={`Delete ${current.name}`} onClick={() => setConfirming(true)}>
               Delete
             </Button>
           </>

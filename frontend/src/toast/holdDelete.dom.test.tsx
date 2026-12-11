@@ -103,7 +103,10 @@ test('Escape on the toast sends it at once', async () => {
   hold(1)
   act(() => screen.getByRole('button', { name: 'Dismiss' }).focus())
 
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Dismiss' }), { key: 'Escape' })
+  const dismiss = screen.getByRole('button', { name: 'Dismiss' })
+  fireEvent.keyDown(dismiss, { key: 'Escape' }) // the first Escape closes the button's tooltip
+  expect(sent()).toEqual([])
+  fireEvent.keyDown(dismiss, { key: 'Escape' })
   await wait(0)
 
   expect(sent()).toEqual(['DELETE /conversations/cnv_1'])

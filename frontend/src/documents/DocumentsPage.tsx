@@ -37,6 +37,7 @@ export function DocumentsPage({ documents: loaded, message, refresh, remove }: P
   const [query, setQuery] = useState('')
   const [type, setType] = useState<TypeFilter>('all')
   const [busy, setBusy] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<DocumentSummary | null>(null)
   const { collections, message: collectionsMessage, refresh: refreshCollections } = useCollections()
@@ -51,13 +52,17 @@ export function DocumentsPage({ documents: loaded, message, refresh, remove }: P
   // A collection that no longer exists falls back to everything.
   const selected = collections.some((c) => c.id === chosen) || chosen === 'unsorted' ? chosen : 'all'
 
+  // The picked file and the dropped file both come here: it goes into the collection that is selected.
+  async function send(file: File) {
+    await upload(file, selected === 'all' || selected === 'unsorted' ? undefined : selected)
+  }
+
   async function onUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget
     const file = input.files?.[0]
     if (!file) return
-    const inCollection = selected === 'all' || selected === 'unsorted' ? undefined : selected
     input.value = '' // allow re-uploading the same file
-    await upload(file, inCollection)
+    await send(file)
   }
 
   async function upload(file: File, inCollection?: string) {
@@ -128,24 +133,33 @@ export function DocumentsPage({ documents: loaded, message, refresh, remove }: P
           />
         </div>
         <div className="min-w-0 max-w-[44rem] flex-1">
-          <div className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-border bg-muted/40 px-4 py-6 text-center">
-            <Icon name="upload" size={24} className="text-muted-foreground" />
-            <label className="flex flex-col items-center gap-1 text-sm font-semibold">
-              Upload a PDF or Word document{' '}
-              <input
-                ref={fileInput}
-                aria-label="Upload a PDF or Word document"
-                type="file"
-                accept=".pdf,.docx"
-                onChange={onUpload}
-                disabled={busy}
-                className="peer sr-only focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              />
-              <span className="mt-1 inline-flex min-h-9 cursor-pointer items-center rounded-md border border-border bg-background px-3 text-sm font-medium hover:bg-muted peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-default peer-disabled:opacity-50">
-                Browse files
-              </span>
-            </label>
-            <p className="text-sm text-muted-foreground">PDF or DOCX. Plumbline answers only from indexed documents.</p>
+          {/* The one picker: the header Upload button opens this input, which is never shown or tabbed to. The strip is a drop target only; the button is its keyboard alternative. */}
+          <input
+            ref={fileInput}
+            aria-label="Upload a PDF or Word document"
+            type="file"
+            accept=".pdf,.docx"
+            onChange={onUpload}
+            disabled={busy}
+            tabIndex={-1}
+            className="hidden"
+          />
+          <div
+            onDragOver={(e) => {
+              e.preventDefault()
+              setDragging(!busy)
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault()
+              setDragging(false)
+              const file = e.dataTransfer.files[0]
+              if (file && !busy) void send(file)
+            }}
+            className={`flex items-center gap-2 rounded-lg border border-dashed px-4 py-2.5 text-sm text-muted-foreground ${dragging ? 'border-ring bg-muted' : 'border-border bg-muted/40'}`}
+          >
+            <Icon name="upload" />
+            Drop a PDF or Word document here, or use Upload. Plumbline answers only from indexed documents.
           </div>
           <p role="status" aria-live="polite" className="mt-1 min-h-5 text-sm text-muted-foreground">
             {busy ? 'Uploading…' : ''}

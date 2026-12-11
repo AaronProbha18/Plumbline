@@ -430,3 +430,45 @@ test('leaving the page stops polling, and coming back in the same tab resumes th
 
   expect(await screen.findByText('Re-checking 2 of 3')).toBeTruthy()
 })
+
+test('the date range is the app\'s select with the same four options, defaulting to Last 30 days', async () => {
+  stubApi([row('uq_1', 'Refund window?', 'not_in_documents')])
+  const requested: string[] = []
+  const inner = fetch
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+    requested.push(url)
+    return inner(url, init)
+  })
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText('Refund window?')
+
+  const trigger = screen.getByRole('combobox', { name: 'Date range' })
+  expect(trigger.textContent).toContain('Last 30 days')
+  expect(document.querySelector('select')).toBeNull()
+  await user.click(trigger)
+  expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Last 7 days', 'Last 30 days', 'Last 90 days', 'All time'])
+
+  await user.click(await screen.findByRole('option', { name: 'Last 7 days' }))
+  await vi.waitFor(() => expect(requested.some((u) => u.includes('days=7'))).toBe(true))
+  expect(screen.getByRole('combobox', { name: 'Date range' }).textContent).toContain('Last 7 days')
+
+  await user.click(screen.getByRole('combobox', { name: 'Date range' }))
+  await user.click(await screen.findByRole('option', { name: 'All time' }))
+  await vi.waitFor(() => expect(screen.getByRole('combobox', { name: 'Date range' }).textContent).toContain('All time'))
+  expect(requested.filter((u) => u.startsWith('/unanswered')).at(-1)).not.toContain('days=')
+})
+
+test('the date range select works by keyboard: Enter opens it, arrows move, Enter picks', async () => {
+  stubApi([row('uq_1', 'Refund window?', 'not_in_documents')])
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText('Refund window?')
+
+  screen.getByRole('combobox', { name: 'Date range' }).focus()
+  await user.keyboard('{Enter}')
+  await screen.findAllByRole('option') // the popup opens after the keypress
+  await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+
+  await vi.waitFor(() => expect(screen.getByRole('combobox', { name: 'Date range' }).textContent).toContain('All time'))
+})

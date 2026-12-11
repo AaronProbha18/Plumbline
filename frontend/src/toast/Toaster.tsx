@@ -1,6 +1,7 @@
 import { Toast } from '@base-ui/react/toast'
 import { useEffect, useState } from 'react'
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon, XIcon, type LucideIcon } from 'lucide-react'
+import { WithTooltip } from '@/components/ui/tooltip'
 import { manager, type ToastData, type Variant } from './useToast'
 
 const VARIANTS: Record<Variant, { icon: LucideIcon; chip: string }> = {
@@ -75,13 +76,15 @@ function Item({ toast }: { toast: Toast.Root.ToastObject<ToastData> }) {
             </div>
           )}
         </div>
-        <Toast.Close
-          aria-label="Dismiss"
-          aria-hidden={false}
-          className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring"
-        >
-          <XIcon aria-hidden="true" className="size-[15px]" />
-        </Toast.Close>
+        <WithTooltip label="Dismiss">
+          <Toast.Close
+            aria-label="Dismiss"
+            aria-hidden={false}
+            className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring"
+          >
+            <XIcon aria-hidden="true" className="size-[15px]" />
+          </Toast.Close>
+        </WithTooltip>
       </Toast.Content>
       {toast.timeout ? <Progress ms={toast.timeout} restart={toast.updateKey} /> : null}
     </Toast.Root>

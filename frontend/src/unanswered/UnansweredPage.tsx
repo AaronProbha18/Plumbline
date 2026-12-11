@@ -1,7 +1,9 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { RefreshCwIcon, Undo2Icon, UploadIcon, XIcon } from 'lucide-react'
+import { Select } from '@base-ui/react/select'
+import { CheckIcon, ChevronDownIcon, RefreshCwIcon, Undo2Icon, UploadIcon, XIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { DisabledReason } from '@/components/ui/tooltip'
 import { REASONS } from '../feedback/reasons'
 import { PageBody, PageHeader } from '../shell/PageHeader'
 import { isPlainClick, navigate } from '../shell/route'
@@ -27,6 +29,9 @@ const RANGES: { days: Range; label: string }[] = [
   { days: 90, label: 'Last 90 days' },
   { days: null, label: 'All time' },
 ]
+
+/** The select's value for a range: `null` (All time) is "no selection" to the select, so it gets a name. */
+const rangeKey = (days: Range) => (days === null ? 'all' : String(days))
 
 const CHIP = 'inline-flex items-center rounded-full bg-muted px-2 py-[3px] text-xs font-semibold text-foreground'
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
@@ -183,27 +188,56 @@ export function UnansweredView({ items, counts, days, onDays, onDismiss, dismiss
             ))}
           </nav>
           {!dismissed && (
-            <Button type="button" variant="outline" disabled={running || items.length === 0} onClick={onRecheckAll} className="min-h-9 px-3">
-              <RefreshCwIcon aria-hidden="true" className="size-3.5 shrink-0" />
-              Re-check all
-            </Button>
+            <DisabledReason reason={running ? 'A re-check is already running' : items.length === 0 ? 'No open questions' : undefined}>
+              <Button type="button" variant="outline" disabled={running || items.length === 0} onClick={onRecheckAll} className="min-h-9 px-3">
+                <RefreshCwIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                Re-check all
+              </Button>
+            </DisabledReason>
           )}
+          {/* The label also names the select's hidden form input; the trigger keeps its own aria-label. */}
           <label>
             <span className="sr-only">Date range</span>
-            <select
-              value={String(days)}
-              onChange={(e) => onDays(e.target.value === 'null' ? null : (Number(e.target.value) as Range))}
-              className={`min-h-9 rounded-lg border border-border bg-background px-3 text-sm font-medium ${FOCUS}`}
+            <Select.Root
+              value={rangeKey(days)}
+              onValueChange={(key) => onDays(RANGES.find((r) => rangeKey(r.days) === key)!.days)}
+              items={RANGES.map((r) => ({ value: rangeKey(r.days), label: r.label }))}
             >
-              {RANGES.map((r) => (
-                <option key={String(r.days)} value={String(r.days)}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
+              <Select.Trigger
+                aria-label="Date range"
+                className={`inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium ${FOCUS}`}
+              >
+                <Select.Value />
+                <Select.Icon>
+                  <ChevronDownIcon aria-hidden="true" className="size-3.5" />
+                </Select.Icon>
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner align="end" sideOffset={4} alignItemWithTrigger={false}>
+                  <Select.Popup className="min-w-40 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg">
+                    <Select.List>
+                      {RANGES.map((r) => (
+                        <Select.Item
+                          key={rangeKey(r.days)}
+                          value={rangeKey(r.days)}
+                          className="flex cursor-default items-center gap-2 rounded-md px-3 py-1.5 text-sm outline-none focus-visible:bg-accent focus-visible:text-accent-foreground data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
+                        >
+                          <Select.ItemText className="grow">{r.label}</Select.ItemText>
+                          <Select.ItemIndicator aria-hidden="true">
+                            <CheckIcon className="size-3.5" />
+                          </Select.ItemIndicator>
+                        </Select.Item>
+                      ))}
+                    </Select.List>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
           </label>
         </div>
-        <p role="status" aria-live="polite" className="min-h-5 text-sm text-foreground">
+        {/* A live region must already be in the DOM before its text changes, or screen readers do not announce the change. So this line
+            stays mounted instead of being rendered only when it has text, and while empty it takes no room: empty:-mb-4 cancels the column's gap after it. */}
+        <p role="status" aria-live="polite" className="text-sm text-foreground empty:-mb-4">
           {progress}
         </p>
         {loadFailure && (
