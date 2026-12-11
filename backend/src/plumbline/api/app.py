@@ -13,6 +13,7 @@ from plumbline.core.settings import Settings
 from plumbline.features.chat import routes as chat
 from plumbline.features.collections import routes as collections
 from plumbline.features.conversations import routes as conversations
+from plumbline.features.data import routes as data
 from plumbline.features.documents import routes as documents
 from plumbline.features.documents import service as documents_service
 from plumbline.features.feedback import routes as feedback
@@ -125,6 +126,7 @@ def create_app() -> FastAPI:
         documents,
         chat,
         conversations,
+        data,
         collections,
         unanswered,
         starter_questions,

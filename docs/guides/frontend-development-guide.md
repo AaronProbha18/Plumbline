@@ -30,7 +30,7 @@ src/
   shell/  route.ts     useRoute(), navigate(): pages over the History API
           collapsed.ts sidebar collapse, kept in localStorage
           chatTarget.ts   what the chat pane shows: syncTarget, newChat, adopt
-          Sidebar.tsx  navigation: the logo link (a new chat), New chat, the Chats section, Documents, Unanswered (count), Connectors and quality, the Model card, docs link
+          Sidebar.tsx  navigation: the logo link (a new chat), New chat, the Chats section, Documents, Unanswered (count), Connectors and quality, Settings, the Model card, docs link
           health.ts    the chat model id from `/health` and `useModelStatus` (`GET /models/chat/status`: on load, every 60 s, `recheck` with `refresh=true`) and `useEmbeddingStatus` (`GET /models/embeddings/status`: on load and when the document count changes; null on failure, so no banner)
           SidebarDrawer.tsx  menu button + the sidebar as a drawer below md
           AppShell.tsx layout and page switch
@@ -73,9 +73,12 @@ src/
           ConnectorsPage.tsx title, intro, 0.80 explainer, card grid, Build your own card;
                              joins /connectors, /quality and /documents by connector name
   unanswered/ api.ts   GET /unanswered?days= (items plus open/dismissed counts), POST /unanswered/recheck-all, GET /jobs/{id}
-          useRecheckAllJob.ts   Re-check all as a server job: starts it, polls every second (a failed poll is retried after 1 s, 2 s, then 4 s; a 404 or the fourth failure in a row stops with "Re-check all stopped. Try again."), keeps the job id in sessionStorage, stops polling on unmount, resumes a stored id on mount
+          useRecheckAllJob.ts   Re-check all as a server job: starts it, polls every second (a failed poll is retried after 1 s, 2 s, then 4 s; the fourth failure in a row stops with "Re-check all stopped. Try again."; a 404 for a stored id drops it quietly, the job row being gone), keeps the job id in sessionStorage, stops polling on unmount, resumes a stored id on mount
           useUnanswered.ts   the refused and wrong-marked groups for a range: fetched on mount, on a range change and after refresh
           UnansweredPage.tsx title, Date range select, rows (question, Asked N times, last date, reason text, Add a document link, dismissal date and asks since on dismissed rows), Open/Dismissed tabs with counts, empty state
+  settings/ api.ts     POST /data/delete-everything (`deleteEverything`, `CONFIRM_PHRASE`)
+          SettingsPage.tsx   the "Your data" section: danger card with the deleted and kept lists, "Also delete documents", the candidates-file line
+          DeleteEverything.tsx  the button and its alert dialog: type `delete everything` to enable it; Escape or Cancel sends nothing; a failure shows a generic message
   quality/ api.ts      GET /quality
           useQuality.ts      the latest eval result, fetched once in App and passed to the Connectors page
   components/
@@ -100,7 +103,7 @@ filesystems ignore case, and TypeScript then can't tell which file
 **1.4 Pages are URLs under `/app/`.** The chat is at `/`, a saved chat at
 `/app/chats/{id}` (`chatIdFor` reads the id; `replace(path)` changes the URL
 without a history entry), Documents at `/app/documents`, Connectors at
-`/app/connectors` and Unanswered at `/app/unanswered`. A client page never reuses an API path (`/documents`,
+`/app/connectors`, Unanswered at `/app/unanswered` and Settings at `/app/settings`. A client page never reuses an API path (`/documents`,
 `/connectors`, `/conversations` and `/unanswered` are the API), so the prefix can't collide with a route. Routing is the built-in
 `shell/route.ts`: `useRoute()` reads the path and `navigate(path)` pushes
 history; back and forward work through `popstate`. There is no router
@@ -360,6 +363,7 @@ for an empty list, so abstentions show no sources without a special case:
 
   The call sites are in `tooltips.dom.test.tsx` and the timing, hand-off and
   touch rules in `components/ui/tooltip.dom.test.tsx`.
+- **Settings and Delete everything:** Settings is a real link in the sidebar above the Model card (`aria-current` there). The page has one `h1`, a "Your data" region, the deleted and kept lists as `<ul>`s under headings, and a labelled "Also delete documents" checkbox. Delete everything opens a base-ui alert dialog: focus starts in the labelled text field, the confirm button is disabled until the field equals `delete everything` exactly, Escape and Cancel close it with nothing sent, and a failure is a `role="status"` line with generic text inside the dialog (allowlisted in `toast/statusGuard.test.ts`, like the other dialog fields). After a success the app opens an empty new chat and shows a success toast ("Deleted your history", or "Deleted your history and documents"). *Checked by* `settings/settings.dom.test.tsx`, `settings/delete-everything.dom.test.tsx`, `shell/Sidebar.test.tsx` and `shell/a11y.test.tsx`.
 - **Async results are announced:** the upload result and every other result
   is a toast (§10), whose region is a labelled landmark (F6 moves to it).
 - **Focus is always visible:** controls use `focus-visible:` outline or

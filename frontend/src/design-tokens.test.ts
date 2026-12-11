@@ -156,6 +156,16 @@ describe('design tokens', () => {
     for (const c of colours) expect(PAIRS, `text-${c} is not measured`).toContainEqual(c === 'background' ? ['--background', '--foreground'] : [`--${c}`, '--background'])
   })
 
+  it('measures every text colour the Settings page uses, on the background it sits on', () => {
+    const source = ['./settings/SettingsPage.tsx', './settings/DeleteEverything.tsx']
+      .map((f) => readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf-8'))
+      .join('\n')
+    const colours = [...source.matchAll(/\btext-([a-z-]+)\b/g)].map((m) => m[1]).filter((c) => !/^(xs|sm|base|lg|xl|\d+xl|display|title|heading|lead|body|small|caption)$/.test(c))
+
+    expect(colours.length).toBeGreaterThan(0)
+    for (const c of colours) expect(PAIRS, `text-${c} is not measured`).toContainEqual([`--${c}`, '--background'])
+  })
+
   it('measures every text colour the Unanswered page uses, and the pairs its buttons use', () => {
     const source = readFileSync(fileURLToPath(new URL('./unanswered/UnansweredPage.tsx', import.meta.url)), 'utf-8')
     const colours = [...source.matchAll(/\btext-([a-z-]+)\b/g)].map((m) => m[1]).filter((c) => !/^(xs|sm|base|lg|xl|\[.*|\d+xl|display|title|heading|lead|body|small|caption)$/.test(c))

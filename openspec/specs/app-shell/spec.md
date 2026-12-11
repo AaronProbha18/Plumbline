@@ -328,3 +328,13 @@ In the expanded sidebar, the logo and name SHALL be one link to `/`, named "Plum
 - **GIVEN** the sidebar open as the phone drawer
 - **WHEN** the person taps the logo
 - **THEN** an empty new chat opens and the drawer closes
+
+### Requirement: Settings in the sidebar
+
+The sidebar SHALL show a "Settings" item at the bottom, above the model card, linking to `/app/settings`, with the same keyboard and contrast rules as the other items.
+
+#### Scenario: Open Settings
+
+- **GIVEN** the sidebar
+- **WHEN** the person activates "Settings"
+- **THEN** the Settings page opens at `/app/settings` and the item is marked current

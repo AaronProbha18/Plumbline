@@ -7,6 +7,7 @@ import {
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   PlugIcon,
+  SettingsIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -170,6 +171,7 @@ export function Sidebar({ page, documentCount, unansweredCount, collapsed, onTog
       </div>
 
       <div className="mt-auto flex flex-col gap-2.5">
+        {pageLink('/app/settings', page === 'settings', SettingsIcon, 'Settings')}
         {chatModel && !collapsed && (
           <p className="flex flex-col gap-1.5 rounded-[10px] border border-border bg-card px-3 py-2.5 text-sm font-semibold">
             <span className="flex items-center justify-between text-caption font-semibold uppercase tracking-wider text-muted-foreground">

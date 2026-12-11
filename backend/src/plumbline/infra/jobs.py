@@ -26,10 +26,24 @@ _WAIT = 5  # seconds to wait for a pool connection, as `get_conn` does
 # Startup must not hang while Postgres is down: each startup step gives up quickly.
 STARTUP_DB_WAIT = 1
 _ACTIVE = "state IN ('queued', 'running')"
+_FINISHED = "state IN ('succeeded', 'failed')"
+KEEP_FINISHED = 20  # finished rows kept per kind
 _PUBLIC = (
     "kind", "state", "done", "total", "result", "error",
     "created_at", "started_at", "finished_at",
 )  # fmt: skip
+
+
+def prune_finished(conn: Connection, kind: str) -> None:
+    """Delete the finished rows of `kind` older than the newest KEEP_FINISHED. Queued
+    and running rows are never in the WHERE. Call it inside the transaction that
+    finished a job, so the table never holds more than KEEP_FINISHED finished rows."""
+    conn.execute(
+        f"DELETE FROM jobs WHERE kind = %s AND {_FINISHED} AND id NOT IN ("
+        f" SELECT id FROM jobs WHERE kind = %s AND {_FINISHED}"
+        " ORDER BY finished_at DESC, id DESC LIMIT %s)",
+        (kind, kind, KEEP_FINISHED),
+    )
 
 
 class _Stopping(Exception):
@@ -68,11 +82,13 @@ class InProcessJobRunner:
                     return row[0], False
                 # A row of an earlier process (single-process assumption): fail it.
                 if row:
-                    conn.execute(
-                        "UPDATE jobs SET state = 'failed', error = %s, finished_at = now(),"
-                        f" updated_at = now() WHERE public_id = %s AND {_ACTIVE}",
-                        (INTERRUPTED, row[0]),
-                    )
+                    with conn.transaction():
+                        conn.execute(
+                            "UPDATE jobs SET state = 'failed', error = %s, finished_at = now(),"
+                            f" updated_at = now() WHERE public_id = %s AND {_ACTIVE}",
+                            (INTERRUPTED, row[0]),
+                        )
+                        prune_finished(conn, kind)
                 # Otherwise the active job finished between the statements. Insert again.
         raise RuntimeError(
             f"could not submit a {kind} job: its active row kept changing"
@@ -89,12 +105,17 @@ class InProcessJobRunner:
         return dict(zip(("id", *_PUBLIC), row, strict=True))
 
     def recover_interrupted(self) -> None:
-        with self._pool.connection(timeout=STARTUP_DB_WAIT) as conn:
-            conn.execute(
+        with (
+            self._pool.connection(timeout=STARTUP_DB_WAIT) as conn,
+            conn.transaction(),
+        ):
+            failed = conn.execute(
                 "UPDATE jobs SET state = 'failed', error = %s, finished_at = now(),"
-                f" updated_at = now() WHERE {_ACTIVE}",
+                f" updated_at = now() WHERE {_ACTIVE} RETURNING kind",
                 (INTERRUPTED,),
-            )
+            ).fetchall()
+            for kind in {k for (k,) in failed}:
+                prune_finished(conn, kind)
 
     def shutdown(self) -> None:
         """Stop the worker without waiting for a long job: the job stops at its next
@@ -126,18 +147,22 @@ class InProcessJobRunner:
                 return
             except Exception:
                 log.exception("job %s (%s) failed", job_id, kind)
-                self._finish(conn, job_id, "failed", None, FAILED)
+                self._finish(conn, job_id, kind, "failed", None, FAILED)
             else:
-                self._finish(conn, job_id, "succeeded", result, None)
+                self._finish(conn, job_id, kind, "succeeded", result, None)
 
     @staticmethod
-    def _finish(conn: Connection, job_id: str, state: str, result, error) -> None:
+    def _finish(
+        conn: Connection, job_id: str, kind: str, state: str, result, error
+    ) -> None:
         try:
-            conn.execute(
-                "UPDATE jobs SET state = %s, result = %s, error = %s, finished_at = now(),"
-                " updated_at = now() WHERE public_id = %s",
-                (state, None if result is None else Jsonb(result), error, job_id),
-            )
-        except Exception:  # autocommit connection: no open transaction to poison
+            with conn.transaction():
+                conn.execute(
+                    "UPDATE jobs SET state = %s, result = %s, error = %s, finished_at = now(),"
+                    " updated_at = now() WHERE public_id = %s",
+                    (state, None if result is None else Jsonb(result), error, job_id),
+                )
+                prune_finished(conn, kind)
+        except Exception:  # the transaction rolled back: no open transaction to poison
             # The row stays `running`; the next submit or restart fails it.
             log.exception("job %s: could not record %s", job_id, state)

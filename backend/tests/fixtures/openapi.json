@@ -345,6 +345,62 @@
         "title": "ConversationTurn",
         "type": "object"
       },
+      "DeleteEverythingRequest": {
+        "properties": {
+          "confirm": {
+            "title": "Confirm",
+            "type": "string"
+          },
+          "include_documents": {
+            "default": false,
+            "title": "Include Documents",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "title": "DeleteEverythingRequest",
+        "type": "object"
+      },
+      "DeleteEverythingResponse": {
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "conversations": {
+            "title": "Conversations",
+            "type": "integer"
+          },
+          "documents": {
+            "title": "Documents",
+            "type": "integer"
+          },
+          "feedback": {
+            "title": "Feedback",
+            "type": "integer"
+          },
+          "jobs": {
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "unanswered_questions": {
+            "title": "Unanswered Questions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "conversations",
+          "answers",
+          "feedback",
+          "unanswered_questions",
+          "jobs",
+          "documents"
+        ],
+        "title": "DeleteEverythingResponse",
+        "type": "object"
+      },
       "DismissRequest": {
         "properties": {
           "note": {
@@ -1702,6 +1758,44 @@
           }
         },
         "summary": "Rename Conversation"
+      }
+    },
+    "/data/delete-everything": {
+      "post": {
+        "operationId": "delete_everything_data_delete_everything_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteEverythingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteEverythingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Everything"
       }
     },
     "/documents": {
