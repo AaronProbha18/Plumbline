@@ -46,7 +46,7 @@ test('activating a chip opens its card and scrolls it into view', async () => {
   expect(screen.getByText('Within 14 days.')).toBeTruthy()
   expect(scrollIntoView).toHaveBeenCalledTimes(1)
   expect(scrollIntoView.mock.contexts[0]).toBe(card)
-  expect(document.activeElement).toBe(card)
+  await vi.waitFor(() => expect(document.activeElement).toBe(card))
 })
 
 test('a second activation keeps the card open', async () => {
@@ -85,7 +85,7 @@ test('keyboard only: Tab reaches the chips then the cards, Enter on a chip opens
   await user.tab({ shift: true })
   await user.keyboard('{Enter}') // on chip 1
   expect(card.getAttribute('aria-expanded')).toBe('true')
-  expect(document.activeElement).toBe(card)
+  await vi.waitFor(() => expect(document.activeElement).toBe(card))
   await user.keyboard(' ')
   expect(card.getAttribute('aria-expanded')).toBe('false')
 })
