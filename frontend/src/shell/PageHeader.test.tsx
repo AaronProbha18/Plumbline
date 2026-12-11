@@ -33,6 +33,15 @@ describe('PageHeader theme switch', () => {
   })
 })
 
+describe('PageHeader with an action, below sm', () => {
+  it('keeps its second row: the header wraps and the action takes a full row', () => {
+    const html = renderToStaticMarkup(<PageHeader title="T" action={<button>Go</button>} />)
+
+    expect(html).toContain('flex-wrap')
+    expect(html).toContain('order-3 w-full sm:order-2 sm:w-auto')
+  })
+})
+
 describe('PageBody', () => {
   it('applies the content padding', () => {
     const html = renderToStaticMarkup(<PageBody>x</PageBody>)
