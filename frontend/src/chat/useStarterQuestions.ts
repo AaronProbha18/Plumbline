@@ -26,7 +26,7 @@ export function useStarterQuestions(scope: Scope, { empty, hasDocuments }: { emp
         timers.forEach(clearTimeout)
         // Only when they arrive after a wait (an upload was still being indexed), not when a chat opens with them ready.
         if (!first) toasts.show({ variant: 'info', key: 'starter-questions-ready', title: 'Starter questions are ready', detail: 'They are shown on the empty chat.' })
-      }      else if (first && hasDocuments) RETRY_MS.forEach((ms) => timers.push(setTimeout(() => load(false), ms)))
+      } else if (first && hasDocuments) RETRY_MS.forEach((ms) => timers.push(setTimeout(() => load(false), ms)))
     }
     load(true)
     return () => {
