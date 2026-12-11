@@ -116,7 +116,7 @@ test('Delete everything opens an alert dialog with focus in the field, and nothi
 
   expect(dialog.getAttribute('aria-modal') ?? 'true').toBe('true')
   expect(within(dialog).getByText('Delete everything?')).toBeTruthy()
-  expect(document.activeElement).toBe(field())
+  await waitFor(() => expect(document.activeElement).toBe(field()))
   expect(field().getAttribute('aria-label') ?? field().labels?.[0]?.textContent).toContain('delete everything')
   expect(fetchMock).not.toHaveBeenCalled()
 })

@@ -38,7 +38,7 @@ test('opens and closes from the keyboard, and announces each choice with its sta
 
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('menu')).toBeNull()
-  expect(document.activeElement).toBe(trigger)
+  await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
 })
 
 test('ticking collections scopes the chat and shows the chip; unticking the last returns to All documents', async () => {

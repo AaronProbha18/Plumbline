@@ -104,7 +104,7 @@ test('a Marked wrong question asks for a reason, with focus on the first choice,
 
   const form = screen.getByRole('form', { name: 'Why dismiss: Pets allowed?' })
   expect(form).toBeTruthy()
-  expect(document.activeElement).toBe(screen.getByRole('radio', { name: /^Fixed/ }))
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('radio', { name: /^Fixed/ })))
   expect((screen.getByRole('radio', { name: /^Fixed/ }) as HTMLInputElement).checked).toBe(true) // Fixed is preselected
   for (const name of [/^Fixed/, /^Not a real problem/, /^Other/]) expect(screen.getByRole('radio', { name })).toBeTruthy()
 
@@ -126,7 +126,7 @@ test('cancelling the reason form returns focus to the Dismiss button', async () 
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
   expect(screen.queryByRole('form', { name: 'Why dismiss: Pets allowed?' })).toBeNull()
-  expect(document.activeElement).toBe(dismiss)
+  await vi.waitFor(() => expect(document.activeElement).toBe(dismiss))
   expect([...dismissed]).toEqual([])
 })
 
