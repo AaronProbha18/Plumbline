@@ -24,6 +24,7 @@ _lock = threading.Lock()
 _cached: tuple[float, tuple[str, str | None]] | None = None
 
 
+# Ollama's /api/tags; a second provider needs its own probe in PROVIDERS.
 def _list_models(
     name: str, entry: models.Provider, settings: Settings
 ) -> tuple[str, str | None]:

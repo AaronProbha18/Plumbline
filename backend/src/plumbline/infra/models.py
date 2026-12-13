@@ -46,9 +46,8 @@ def _provider(setting: str, model_id: str) -> tuple[Provider, str]:
     return entry, model
 
 
-def litellm_model(setting: str, model_id: str, kind: str) -> str:
-    """`provider:model` to LiteLLM's `prefix/model`; kind is `chat` or `embedding`."""
-    entry, model = _provider(setting, model_id)
+def litellm_model(entry: Provider, model: str, kind: str) -> str:
+    """A table entry and model name to LiteLLM's `prefix/model`; kind is `chat` or `embedding`."""
     prefix = entry.chat_prefix if kind == "chat" else entry.embedding_prefix
     return f"{prefix}/{model}"
 
@@ -120,8 +119,8 @@ class ChatModel:
     def __init__(
         self, setting: str, model_id: str, temperature: float, settings: Settings
     ):
-        entry, _ = _provider(setting, model_id)
-        self._model = litellm_model(setting, model_id, "chat")
+        entry, model = _provider(setting, model_id)
+        self._model = litellm_model(entry, model, "chat")
         self._params = {
             "temperature": temperature,
             "api_base": _api_base(entry, settings),
@@ -144,8 +143,8 @@ class ChatModel:
 
 class Embeddings:
     def __init__(self, setting: str, model_id: str, settings: Settings):
-        entry, _ = _provider(setting, model_id)
-        self._model = litellm_model(setting, model_id, "embedding")
+        entry, model = _provider(setting, model_id)
+        self._model = litellm_model(entry, model, "embedding")
         self._api_base = _api_base(entry, settings)
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:

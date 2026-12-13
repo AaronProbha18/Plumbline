@@ -62,7 +62,7 @@ def test_ollama_roundtrip():
     ],
 )
 def test_ids_translate_on_the_first_colon(model_id, kind, expected):
-    assert models.litellm_model("PLUMBLINE_LLM", model_id, kind) == expected
+    assert models.litellm_model(*models._provider("X", model_id), kind) == expected
 
 
 def test_tagged_id_keeps_its_tag():
