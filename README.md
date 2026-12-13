@@ -22,7 +22,7 @@ evaluation set.
 https://github.com/user-attachments/assets/dff6077b-1fc1-48f3-bed0-e9558695d972
 
 **Status:** pre-alpha. PDF and Word (DOCX) documents, local models via
-Ollama; other providers need an extra package (see
+Ollama; other providers are rejected at startup (see
 [Run it > Model providers](docs/run/model-providers.md)).
 
 ## How trust works
@@ -38,9 +38,9 @@ judge that is itself checked against human labels first.
 
 Plumbline runs with Docker and Ollama. The steps are in
 [Get started > Install](docs/get-started/install.md); the rest of the
-user documentation starts at the [docs home](docs/index.md). To use a
-provider other than Ollama, see
-[Run it > Model providers](docs/run/model-providers.md).
+user documentation starts at the [docs home](docs/index.md). Models are
+chosen as `provider:model` in `.env`; Ollama is the only supported
+provider (see [Run it > Model providers](docs/run/model-providers.md)).
 
 ## Development
 
@@ -50,7 +50,7 @@ docker compose up -d db                     # Postgres + pgvector only
 # in your shell. .env alone does not move the tests or Alembic.
 
 cd backend
-uv sync --extra ollama
+uv sync
 uv run alembic upgrade head                 # needs PLUMBLINE_EMBEDDING_DIM
 uv run fastapi dev src/plumbline/api/app.py   # API on :8000
 

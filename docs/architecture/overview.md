@@ -26,7 +26,7 @@ flowchart LR
   ING --> C[connectors via entry points]
   ING --> DB[(Postgres + pgvector)]
   G --> R[infra.pgvector.PgVectorRetriever] --> DB
-  ING --> M[infra/models.py: LangChain initializers]
+  ING --> M[infra/models.py: LiteLLM adapter, PROVIDERS table]
   G --> M
   M --> P[Model provider, e.g. Ollama]
 ```
@@ -51,7 +51,7 @@ goes:
 | a new search strategy (hybrid search, reranking) | a new `Retriever` in `backend/src/plumbline/infra/` beside `pgvector.py` (`PgVectorRetriever(conn, embeddings)`: exact cosine top-k, scope applied in SQL before ranking), built in the composition root that needs it (`api/deps.py`, `api/app.py`, `evals/runner.py`); callers pass `top_k` explicitly |
 | a UI page or component | `frontend/src/chat/`, `conversations/`, `documents/`, `collections/`, `connectors/`, `unanswered/` or `shell/` (navigation and layout), or a new folder per feature; vendored kit parts in `frontend/src/components/` ([guide §4.1](../guides/frontend-development-guide.md#4-components)) |
 | the quality summary the UI shows | `backend/src/plumbline/features/quality/service.py` (`GET /quality`); the Connectors page reads it |
-| the chat model's status (active or unavailable, with a fixed reason) | `backend/src/plumbline/infra/model_status.py`, called through `api/deps.get_chat_status` by `GET /models/chat/status[?refresh=true]`. An `ollama:` model is looked up with `GET {base}/api/tags` (2 s timeout); any other provider gets one tiny prompt. The result is cached in memory for 30 s per process and `refresh=true` skips the cache. Reasons are fixed ("Model server not reachable", "Model not installed", "Model check failed", "No model configured"); no URL, key or exception text reaches the client. `GET /health` is unchanged and never calls the model |
+| the chat model's status (active or unavailable, with a fixed reason) | `backend/src/plumbline/infra/model_status.py`, called through `api/deps.get_chat_status` by `GET /models/chat/status[?refresh=true]`. A provider whose `PROVIDERS` entry names a `status_probe` is checked that way (Ollama: `GET {base}/api/tags`, 2 s timeout, the base being `PLUMBLINE_MODEL_BASE_URL` or the entry's `default_api_base`); one without gets one tiny prompt. The result is cached in memory for 30 s per process and `refresh=true` skips the cache. Reasons are fixed ("Model server not reachable", "Model not installed", "Model check failed", "No model configured"); no URL, key or exception text reaches the client. `GET /health` is unchanged and never calls the model |
 | the list of loaded connectors | `features/quality/` (`GET /connectors`: `routes.py` calls `service.list_connectors`, over the registry) |
 | saved conversations (list, open, rename, delete) | `backend/src/plumbline/features/conversations/`: `routes.py` calls `service.py` (title rules, not-found and invalid-title errors, and `record_turn`, one transaction that creates or resolves the conversation, calls `features.feedback.service.record_answer` and touches the conversation), which calls `repo.py` (SQL). `POST /chat` records through the `Recorder` that `get_recorder` in `api/deps.py` builds |
 | the unanswered list (refused and wrong-marked questions), dismiss and restore | `backend/src/plumbline/features/unanswered/`: `routes.py` calls `service.py` (days, reason and not-found rules, the re-check, `ensure_row`), which calls `repo.py` (SQL), for `GET /unanswered` and `POST /unanswered/{id}/dismiss`, `/restore` and `/recheck`, and `POST /unanswered/recheck-all` (starts the Re-check all job); the Unanswered page and the sidebar count use them; `features/feedback/service.py` creates each question's row when it writes |
@@ -519,7 +519,10 @@ fails CI.
   (`plumbline.connectors.contract`), the same surface a third-party
   connector gets. If a built-in needs more, the contract is missing
   something.
-- **`core/settings.py` is the only reader of the environment.** It builds
+- **`core/settings.py` reads the environment; nothing else does, with two named
+  exceptions.** The composition roots (`api/app.py`, `evals/runner.py`) pass
+  `os.environ` to `models.validate`, and one line in `infra/models.py` sets
+  LiteLLM's price-map default. It builds
   one frozen `Settings` (`Settings.from_env()`); the API gets it per request
   through `api/deps.get_settings`, `create_app()` builds it once at startup,
   and `evals/runner.py` builds it once and passes it down. The one exception
@@ -606,9 +609,19 @@ reads `backend/` or touches Plumbline's database outside that job.
 
 Every environment variable, with examples, is in the
 [README](https://github.com/AaronProbha18/Plumbline/blob/main/README.md#quickstart-docker). Models are chosen as
-`provider:model` strings and created through LangChain's provider-agnostic
-initializers, so switching provider is a `.env` change plus installing that
-provider's package (a `pyproject.toml` extra), never a code change.
+`provider:model` strings. `infra/models.py` is the only module that imports
+`litellm` (`litellm-core`, pinned with hashes; new releases wait 7 days, and CI
+rejects known-compromised versions). It keeps `invoke(str | messages)` returning
+`.content` and `.usage`, and `embed_query` / `embed_documents`, so callers don't
+change. A `PROVIDERS` table holds everything provider-specific (LiteLLM prefix
+per call kind, extra request parameters such as Ollama's `num_ctx`, required
+environment variables, default `api_base`); the adapter never branches on a
+provider name. The app's lifespan and the eval runner reject a provider outside
+the table at startup ("unknown provider X; supported: ollama"). Ids keep the
+`provider:model` form outside the adapter. Chat calls set `temperature` and the
+context length explicitly, and LiteLLM uses its bundled price map
+(`LITELLM_LOCAL_MODEL_COST_MAP=True`). Adding a provider changes the table, its
+settings docs and a test, not code paths.
 
 ## How trust is produced
 

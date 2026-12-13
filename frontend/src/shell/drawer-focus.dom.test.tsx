@@ -13,9 +13,9 @@ test('Drawer takes focus on open and returns it to the menu button on close', as
 
   await user.click(menu)
   const dialog = await screen.findByRole('dialog')
-  expect(dialog.contains(document.activeElement)).toBe(true)
+  await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true))
 
   await user.keyboard('{Escape}')
   await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(document.activeElement).toBe(menu)
+  await vi.waitFor(() => expect(document.activeElement).toBe(menu))
 })

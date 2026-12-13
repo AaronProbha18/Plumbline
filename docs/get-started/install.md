@@ -12,6 +12,8 @@ You need:
 - [Docker](https://docs.docker.com/get-docker/) with Docker Compose.
 - [Ollama](https://ollama.com), installed and running. It runs the language
   models on your own machine, so your documents stay there.
+  It is the only supported model provider; any other provider stops Plumbline
+  at startup.
 - Git, to download Plumbline's settings and start file.
 
 !!! tip "On a Mac"

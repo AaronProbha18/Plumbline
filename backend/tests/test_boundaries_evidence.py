@@ -235,6 +235,46 @@ CASES = [
         "test_package_root_directories_are_the_adr_0005_set",
         "unexpected ['utils']",
     ),
+    (
+        "litellm-outside-models",
+        "features/documents/routes.py",
+        (None, "\nimport litellm\n"),
+        {},
+        "test_only_infra_models_imports_litellm",
+        "features/documents/routes.py imports ['litellm']",
+    ),
+    (
+        "litellm-submodule-outside-models",
+        "infra/pgvector.py",
+        (None, "\nfrom litellm.types import utils\n"),
+        {},
+        "test_only_infra_models_imports_litellm",
+        "infra/pgvector.py imports ['litellm.types'",
+    ),
+    (
+        "langchain-chat-models",
+        "answering/graph.py",
+        (None, "\nfrom langchain.chat_models import init_chat_model\n"),
+        {},
+        "test_nothing_imports_langchain_model_initialisers_or_langchain_ollama",
+        "answering/graph.py imports ['langchain.chat_models'",
+    ),
+    (
+        "langchain-embeddings-by-name",
+        "infra/models.py",
+        (None, "\nfrom langchain import embeddings\n"),
+        {},
+        "test_nothing_imports_langchain_model_initialisers_or_langchain_ollama",
+        "infra/models.py imports ['langchain.embeddings']",
+    ),
+    (
+        "langchain-ollama",
+        "infra/models.py",
+        (None, "\nimport langchain_ollama\n"),
+        {},
+        "test_nothing_imports_langchain_model_initialisers_or_langchain_ollama",
+        "imports ['langchain_ollama']",
+    ),
 ]
 
 

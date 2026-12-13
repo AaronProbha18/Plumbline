@@ -32,7 +32,7 @@ def test_builtin_connectors_use_only_the_public_contract():
         assert internal <= {"plumbline.connectors.contract"}, path.name
 
 
-def test_only_core_settings_reads_the_environment():
+def test_only_core_settings_and_composition_roots_read_the_environment():
     readers = {
         p.relative_to(PKG).as_posix()
         for p in PKG.rglob("*.py")
@@ -40,7 +40,26 @@ def test_only_core_settings_reads_the_environment():
         or "os.getenv" in p.read_text(encoding="utf-8")
     }
 
-    assert readers == {"core/settings.py"}, readers
+    # Named exception: infra/models.py sets LiteLLM's price-map default, one line
+    # (checked below). Composition roots may pass os.environ down as an argument.
+    assert readers <= {"core/settings.py", "infra/models.py"} | COMPOSITION_ROOTS, (
+        readers
+    )
+    assert "core/settings.py" in readers
+
+
+def test_infra_models_touches_the_environment_only_to_set_the_price_map():
+    lines = [
+        line
+        for line in (PKG / "infra" / "models.py")
+        .read_text(encoding="utf-8")
+        .splitlines()
+        if "os.environ" in line or "os.getenv" in line
+    ]
+
+    assert [line.strip() for line in lines] == [
+        'os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")'
+    ]
 
 
 def test_core_imports_no_io_or_other_plumbline_package():
@@ -295,6 +314,40 @@ def test_feature_schemas_import_only_pydantic_stdlib_and_core():
                 or top in sys.stdlib_module_names
                 or _in(module, "plumbline.core")
             ), f"{path.relative_to(PKG).as_posix()} imports {module}"
+
+
+_LANGCHAIN_MODEL_MODULES = {"langchain.chat_models", "langchain.embeddings"}
+
+
+def _all_imports(path: Path) -> set[str]:
+    """Dotted modules a file imports, `from langchain import chat_models` as langchain.chat_models."""
+    names = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names.update(a.name for a in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names.add(node.module)
+            names.update(f"{node.module}.{a.name}" for a in node.names)
+    return names
+
+
+def test_only_infra_models_imports_litellm():
+    for path in PKG.rglob("*.py"):
+        rel = path.relative_to(PKG).as_posix()
+        if rel == "infra/models.py":
+            continue
+        bad = {m for m in _all_imports(path) if _in(m, "litellm")}
+        assert not bad, f"{rel} imports {sorted(bad)}"
+
+
+def test_nothing_imports_langchain_model_initialisers_or_langchain_ollama():
+    for path in PKG.rglob("*.py"):
+        bad = {
+            m
+            for m in _all_imports(path)
+            if _in(m, *_LANGCHAIN_MODEL_MODULES, "langchain_ollama")
+        }
+        assert not bad, f"{path.relative_to(PKG).as_posix()} imports {sorted(bad)}"
 
 
 # The package root holds `__init__.py` and these directories (ADR 0005).
