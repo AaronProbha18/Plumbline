@@ -38,7 +38,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
-      - run: uv sync --locked --extra ollama
+      - run: python3 ../scripts/check_lock_denylist.py uv.lock # full litellm or compromised litellm-core releases
+      - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest -q -rs -n auto # -rs shows why anything skipped
@@ -71,7 +72,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       # The Ruff and oxlint hooks run from these installs.
-      - run: uv sync --locked --extra ollama
+      - run: uv sync --locked
         working-directory: backend
       - run: npm ci
         working-directory: frontend

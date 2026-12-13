@@ -242,18 +242,18 @@ def test_startup_records_the_model_on_unrecorded_documents_and_logs_the_count(
     with psycopg.connect(database_url, autocommit=True) as conn:
         _unrecorded_doc(conn, "doc_A", "a")
         _unrecorded_doc(conn, "doc_B", "b")
-        _unrecorded_doc(conn, "doc_C", "c", model="fake:old")
+        _unrecorded_doc(conn, "doc_C", "c", model="ollama:old")
 
-    with TestClient(_app(monkeypatch, database_url, "fake:new")):
+    with TestClient(_app(monkeypatch, database_url, "ollama:new")):
         pass
 
     assert _models(database_url) == [
-        ("doc_A", "fake:new"),
-        ("doc_B", "fake:new"),
-        ("doc_C", "fake:old"),  # a recorded model is never overwritten
+        ("doc_A", "ollama:new"),
+        ("doc_B", "ollama:new"),
+        ("doc_C", "ollama:old"),  # a recorded model is never overwritten
     ]
     assert _fill_logs(app_logs) == [
-        "recorded embedding model fake:new on 2 documents that had none"
+        "recorded embedding model ollama:new on 2 documents that had none"
     ]
 
 
@@ -264,14 +264,14 @@ def test_a_second_start_changes_and_logs_nothing(
     migrate()
     with psycopg.connect(database_url, autocommit=True) as conn:
         _unrecorded_doc(conn, "doc_A", "a")
-    with TestClient(_app(monkeypatch, database_url, "fake:new")):
+    with TestClient(_app(monkeypatch, database_url, "ollama:new")):
         pass
     app_logs.clear()
 
-    with TestClient(_app(monkeypatch, database_url, "fake:new")):
+    with TestClient(_app(monkeypatch, database_url, "ollama:new")):
         pass
 
-    assert _models(database_url) == [("doc_A", "fake:new")]
+    assert _models(database_url) == [("doc_A", "ollama:new")]
     assert _fill_logs(app_logs) == []
 
 
@@ -282,15 +282,15 @@ def test_a_later_start_with_another_model_leaves_ids_and_is_a_mismatch(
     migrate()
     with psycopg.connect(database_url, autocommit=True) as conn:
         _unrecorded_doc(conn, "doc_A", "a")
-    with TestClient(_app(monkeypatch, database_url, "fake:model-a")):
+    with TestClient(_app(monkeypatch, database_url, "ollama:model-a")):
         pass
 
-    with TestClient(_app(monkeypatch, database_url, "fake:model-b")):
+    with TestClient(_app(monkeypatch, database_url, "ollama:model-b")):
         pass
 
-    assert _models(database_url) == [("doc_A", "fake:model-a")]
+    assert _models(database_url) == [("doc_A", "ollama:model-a")]
     with psycopg.connect(database_url) as conn:
-        assert is_mismatch(indexed_models(conn), "fake:model-b")
+        assert is_mismatch(indexed_models(conn), "ollama:model-b")
 
 
 @pytest.mark.db
@@ -322,7 +322,7 @@ def test_no_fill_is_attempted_after_a_failed_recovery(monkeypatch):
         documents_service, "fill_unrecorded_models", lambda *a: calls.append(a)
     )
 
-    with TestClient(_app(monkeypatch, _closed_port_url(), "fake:new")):
+    with TestClient(_app(monkeypatch, _closed_port_url(), "ollama:new")):
         pass
 
     assert calls == []
@@ -347,7 +347,7 @@ def test_a_timed_out_fill_leaves_the_rows_null_and_the_next_start_fills_them(
     with monkeypatch.context() as patched:
         patched.setattr(ConnectionPool, "connection", connection)
         start = time.monotonic()
-        with TestClient(_app(monkeypatch, database_url, "fake:new")):
+        with TestClient(_app(monkeypatch, database_url, "ollama:new")):
             elapsed = time.monotonic() - start
 
     assert waits[:2] == [SHORT_WAIT, SHORT_WAIT]
@@ -357,7 +357,7 @@ def test_a_timed_out_fill_leaves_the_rows_null_and_the_next_start_fills_them(
         "could not record the embedding model" in r.getMessage() for r in app_logs
     )
 
-    with TestClient(_app(monkeypatch, database_url, "fake:new")):
+    with TestClient(_app(monkeypatch, database_url, "ollama:new")):
         pass
 
-    assert _models(database_url) == [("doc_A", "fake:new")]
+    assert _models(database_url) == [("doc_A", "ollama:new")]

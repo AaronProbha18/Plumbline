@@ -1,4 +1,5 @@
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -24,6 +25,7 @@ from plumbline.features.starter_questions import service as starter_questions_se
 from plumbline.features.system import routes as system
 from plumbline.features.unanswered import routes as unanswered
 from plumbline.features.unanswered import service as unanswered_service
+from plumbline.infra import models
 from plumbline.infra.db import make_pool
 from plumbline.infra.jobs import STARTUP_DB_WAIT, Handler, InProcessJobRunner
 
@@ -69,6 +71,9 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        models.validate(
+            settings, os.environ
+        )  # an unsupported provider stops startup here
         pool = make_pool(settings)
         pool.open(wait=False)  # the app still starts while Postgres is down
         app.state.pool = pool

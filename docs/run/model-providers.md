@@ -6,9 +6,9 @@ a `provider:model` setting, for example `ollama:llama3.1:8b`. See
 [Configuration](configuration.md) for `PLUMBLINE_LLM` and
 `PLUMBLINE_EMBEDDINGS`.
 
-## Ollama (included)
+## Ollama
 
-Ollama is the only provider included today. It runs the models on your own
+Ollama is the only supported provider today. It runs the models on your own
 machine.
 
 - Install Ollama and download the models, as in
@@ -22,25 +22,14 @@ machine.
 
 ## Other providers
 
-No other provider is included in the image yet. To use one, Plumbline has
-to be built with that provider's LangChain package:
+Plumbline rejects any provider other than Ollama when it starts, and the
+message names the supported ones, for example `PLUMBLINE_LLM: unknown
+provider google_genai; supported: ollama`. There is nothing to install or
+build: a provider becomes available when it is added to Plumbline's
+supported list, with a test.
 
-1. Add the provider's package as an extra in `backend/pyproject.toml`, next
-   to the existing `ollama` one, and update the lock file with `uv lock`
-   (the image installs from the lock file).
-2. Name your build so a later `docker compose pull` can't replace it:
-   add `PLUMBLINE_TAG=local-<extra>` to your `.env`, then build with the
-   extra's name:
-
-   ```bash
-   docker compose build --build-arg PROVIDER=<extra>
-   ```
-
-3. Set `PLUMBLINE_LLM` and `PLUMBLINE_EMBEDDINGS` to that provider's
-   `provider:model` names, then start Plumbline.
-
-With a hosted provider, the passages of your documents that Plumbline uses
-to answer a question are sent to that provider. With Ollama on your own
+If a hosted provider is added later, the passages of your documents that
+Plumbline uses to answer a question are sent to that provider. With Ollama on your own
 machine they stay there.
 
 If you change the embedding model, read the note on the vector size in

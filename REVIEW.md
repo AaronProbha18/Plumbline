@@ -51,6 +51,9 @@ Rules: [backend guide](docs/guides/backend-development-guide.md).
 - [ ] New code that can fail has a test for the failure path (§8.5).
 - [ ] New tests are parallel-safe: deterministic parameters and IDs, no
       server-wide assertions, no real multi-second waits (see the testing guide).
+- [ ] Code in `infra/` reads provider behaviour from `PROVIDERS` only; any
+      provider-specific branch, however written, is a blocking finding
+      (`test_models.py` catches the ordinary case; review the roundabout ones).
 
 ## `frontend/`
 

@@ -330,25 +330,40 @@ shown.
 ## 6. Models
 
 **6.1 Models come from `provider:model` strings** in `PLUMBLINE_LLM`,
-`PLUMBLINE_EMBEDDINGS` and `PLUMBLINE_JUDGE_LLM`, created by
-LangChain's `init_chat_model` / `init_embeddings` in `infra/models.py`. Never
-import a provider class directly.
+`PLUMBLINE_EMBEDDINGS` and `PLUMBLINE_JUDGE_LLM`, called through LiteLLM;
+`infra/models.py` is the only module that imports `litellm`. Never import a
+provider SDK directly. Chat and judge calls set `temperature` and the context
+length explicitly (a library upgrade must not change them).
 
-**6.2 A new provider is a `pyproject.toml` extra**, like `ollama`, so the
-core stays provider-free. The Docker image picks it with
-`--build-arg PROVIDER=<extra>`.
+**6.2 A new provider is a new entry in the `PROVIDERS` table** in
+`infra/models.py`: its LiteLLM prefix per call kind, provider-specific
+parameters, required environment variable names and default `api_base`. Add a
+unit test for its id translation, and update the settings docs. The adapter
+never branches on a provider name (a test checks the ordinary case; REVIEW.md
+covers the rest). A provider outside the table is rejected at startup.
 
 **6.3 The judge is separate on purpose.** Changing the chat model must not
 silently change the judge that grades it.
 
 **6.4 Remote endpoints use `PLUMBLINE_MODEL_BASE_URL`**, forwarded as
-`base_url`:
+`api_base`, falling back to the provider's default from the table:
 
 ```python
 # ✅ infra/models.py
-    base_url = Settings.from_env().model_base_url
-    return {"base_url": base_url} if base_url else {}
+def _api_base(entry: Provider, settings: Settings) -> str:
+    return settings.model_base_url or entry.default_api_base
 ```
+
+**6.5 New releases wait 7 days.** `[tool.uv] exclude-newer = "7 days"` in
+`backend/pyproject.toml` keeps `uv lock` from picking a release younger than a
+week (the lock records the span). To take a newer release sooner, say why in
+the PR and pass `--exclude-newer <timestamp>` to `uv lock --upgrade-package
+<name>`, then check the lock diff still records the 7-day span (UNVERIFIED:
+confirm this on the uv version in use). To bump a package normally, run
+`uv lock --upgrade-package <name>` and review the diff. CI also fails if the full `litellm` package (any version) or
+`litellm-core` 1.82.7, 1.82.8 or 1.107.0 resolves in `uv.lock`
+(`scripts/check_lock_denylist.py`); add a version to its `BAD_CORE` set to block
+another compromised release.
 
 ## 7. Database and migrations
 
@@ -428,7 +443,7 @@ and leaves the database at base (`tests/test_migrations.py`).
 Ollama. CI runs everything except these.
 
 **8.4 Running tests.** Start the db (`docker compose up -d db`), then from
-`backend/` `uv sync --locked --extra ollama`. `uv run pytest -q -rs` runs
+`backend/` `uv sync --locked`. `uv run pytest -q -rs` runs
 serially; `uv run pytest -q -rs -n auto` runs in parallel, as CI does (each
 worker gets its own database). Postgres on another port (#169): export
 `DATABASE_URL=postgresql://plumbline:plumbline@127.0.0.1:<port>/plumbline`;
@@ -473,7 +488,7 @@ multi-second wall-clock time.
 | Embed before writing; write in one transaction | Insert the document, then embed |
 | Expose `doc_<ULID>` only | Return internal ids or retrieval scores |
 | Log exceptions; send a generic message | Send stack traces or hostnames to clients |
-| Add a provider as a `pyproject` extra | Import a provider SDK in core code |
+| Add a provider as a `PROVIDERS` table entry | Branch on a provider name, or import a provider SDK |
 | Add a new migration revision | Edit an applied one |
 | Update `datamodel/models/plumbline/` with the revision | Merge a revision the YAML doesn't mirror |
 | Run evals after prompt or threshold changes | Edit golden answers to pass |
