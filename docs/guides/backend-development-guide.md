@@ -443,7 +443,7 @@ and leaves the database at base (`tests/test_migrations.py`).
 Ollama. CI runs everything except these.
 
 **8.4 Running tests.** Start the db (`docker compose up -d db`), then from
-`backend/` `uv sync --locked --extra ollama`. `uv run pytest -q -rs` runs
+`backend/` `uv sync --locked`. `uv run pytest -q -rs` runs
 serially; `uv run pytest -q -rs -n auto` runs in parallel, as CI does (each
 worker gets its own database). Postgres on another port (#169): export
 `DATABASE_URL=postgresql://plumbline:plumbline@127.0.0.1:<port>/plumbline`;
