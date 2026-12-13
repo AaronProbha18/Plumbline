@@ -92,3 +92,7 @@ Pre-conditions: embedding parity passed (min cosine 1.0 against 0.9999); request
 PASS
 
 The one judgement call is docx correctness at exactly the tolerance, with a same-day control that matches the baseline. A stricter reading of "within" (strictly below) would turn this into a re-run request. Scenarios without a pytest are listed under Deviations.
+
+## After merging main
+
+`origin/main` (`aff5ce9`) was merged into the branch. Re-run on the merged tree: backend `ruff check` and `ruff format --check` clean; `uv run pytest -q -n auto` 953 passed, 1 skipped; `mkdocs build --strict`, `check_links.py`, `uvx typos` and `openspec validate` clean; `check_lock_denylist.py` exit 0 on the re-resolved lock. The eval was not re-run after the merge, because the merged changes do not touch prompts, retrieval, chunking or model calls.
