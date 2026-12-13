@@ -22,4 +22,4 @@
 
 ## 6. Eval
 
-- [ ] 6.1 Full eval on the reference M1, baseline models, threshold 0.3, on a day with no other answer-quality change; compare per `eval-plan.md`; record in `verification.md` and commit the summary per #184's naming.
+- [x] 6.1 Full eval on the reference M1, baseline models, threshold 0.3, on a day with no other answer-quality change; compare per `eval-plan.md`; record in `verification.md` and commit the summary per #184's naming.
