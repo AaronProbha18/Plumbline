@@ -27,7 +27,7 @@ const render = (
       chats={chats}
       unansweredCount={0}
       documents={{ ...documents, ...docs }}
-      quality={{ quality: null, message: '' }}
+      quality={{ quality: null, message: '', retry: () => {} }}
     />,
   )
 const THREAD = 'aria-label="Ask a question about your documents"'
@@ -44,7 +44,7 @@ describe('AppShell', () => {
   it('keeps the chat mounted but hidden on the Documents page', () => {
     const html = render('documents')
 
-    expect(html).toContain('<h1 class="text-[22px] font-semibold tracking-tight">Documents</h1>')
+    expect(html).toContain('<h1 class="text-title font-semibold tracking-tight">Documents</h1>')
     const hidden = html.indexOf('<div hidden=""')
     expect(hidden).toBeGreaterThanOrEqual(0)
     expect(html.indexOf(THREAD)).toBeGreaterThan(hidden)
@@ -60,11 +60,29 @@ describe('AppShell', () => {
     for (const page of ['chat', 'documents'] as const) expect(render(page)).not.toContain('>Connectors and quality</h1>')
   })
 
+  it('shows the Settings page, with the chat mounted but hidden, on the settings page only', () => {
+    const html = render('settings')
+
+    expect(html).toContain('>Settings</h1>')
+    expect(html.indexOf('<div hidden=""')).toBeGreaterThanOrEqual(0)
+    expect(html.indexOf(THREAD)).toBeLessThan(html.indexOf('>Settings</h1>'))
+    for (const page of ['chat', 'documents'] as const) expect(render(page)).not.toContain('>Settings</h1>')
+  })
+
   it('hides the inline sidebar below md and offers a menu button there', () => {
     const html = render('chat')
 
     expect(html).toContain('class="hidden md:block"')
     expect(html).toContain('aria-label="Open menu"')
+  })
+
+  it('below md the bar holds the app name beside the menu button, never the button alone', () => {
+    const html = render('chat')
+    const bar = html.match(/<div class="[^"]*\bmd:hidden\b[^"]*">(.*?<\/span>)<\/div>/)?.[1] ?? ''
+
+    expect(bar).toContain('aria-label="Open menu"')
+    expect(bar).toMatch(/<span[^>]*>(?:<img[^>]*>)?Plumbline<\/span>/)
+    expect(html.match(/<div class="[^"]*\bmd:hidden\b[^"]*">/)?.[0]).toMatch(/\bflex\b/)
   })
 
   it('has no upload bar on any page but Documents', () => {
@@ -95,9 +113,10 @@ describe('AppShell', () => {
     })
 
     it('shows the chat when the list failed to load', () => {
-      const html = render('chat', { ...empty, message: "Couldn't load documents. Try again." })
+      const html = render('chat', { ...empty, message: "Couldn't load documents." })
       expect(html).not.toContain(HEADLINE)
       expect(html).toContain(THREAD)
+      expect(html).toContain('Answers cite the passage they came from') // unknown count reads like "has documents"
     })
 
     it('does not show first-run on the Documents page', () => {
@@ -157,7 +176,6 @@ describe('AppShell chat header', () => {
   const list = (title: string): ChatsProps => ({
     items: [{ conversation_id: 'conv_A', title, updated_at: '2026-11-02T10:00:00Z' }],
     currentId: 'conv_A',
-    message: '',
     onRename: () => {},
     onDelete: () => {},
   })

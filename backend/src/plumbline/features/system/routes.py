@@ -1,7 +1,11 @@
 from fastapi import APIRouter
 
-from plumbline.api.deps import Cfg, ChatStatus
-from plumbline.features.system.schemas import HealthResponse, ModelStatus
+from plumbline.api.deps import Cfg, ChatStatus, EmbeddingModelStatus
+from plumbline.features.system.schemas import (
+    EmbeddingStatus,
+    HealthResponse,
+    ModelStatus,
+)
 
 router = APIRouter()
 
@@ -17,4 +21,13 @@ def health(settings: Cfg) -> dict[str, str | None]:
     response_model_exclude_unset=True,
 )
 def chat_model_status(status: ChatStatus) -> dict[str, str | None]:
+    return status
+
+
+@router.get(
+    "/models/embeddings/status",
+    response_model=EmbeddingStatus,
+    response_model_exclude_unset=True,
+)
+def embedding_model_status(status: EmbeddingModelStatus) -> dict:
     return status

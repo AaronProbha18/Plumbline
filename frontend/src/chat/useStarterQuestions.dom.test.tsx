@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Scope } from './adapter'
+import { toasts } from '../toast/useToast'
 import { getStarterQuestions, type StarterQuestion } from './starterQuestions'
 import { useStarterQuestions } from './useStarterQuestions'
 
@@ -23,6 +24,27 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+})
+
+describe('starter questions ready toast', () => {
+  it('shows an info toast when questions arrive after a wait, not when they are ready on open', async () => {
+    const show = vi.spyOn(toasts, 'show')
+    get.mockResolvedValue([q('One?')])
+    renderHook(() => useStarterQuestions(null, open))
+    await settle()
+    expect(show).not.toHaveBeenCalled()
+
+    cleanup()
+    get.mockReset().mockResolvedValueOnce([]).mockResolvedValue([q('Late?')])
+    renderHook(() => useStarterQuestions(null, open))
+    await settle()
+    expect(show).not.toHaveBeenCalled()
+    await advance(10_000)
+
+    expect(show).toHaveBeenCalledOnce()
+    expect(show.mock.calls[0][0]).toMatchObject({ variant: 'info', title: 'Starter questions are ready' })
+    show.mockRestore()
+  })
 })
 
 describe('useStarterQuestions', () => {

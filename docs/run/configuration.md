@@ -30,3 +30,16 @@ The new `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` defaults
 apply only to a fresh database. If your database was created with other
 values, for example before Plumbline was renamed, set these three (or
 `DATABASE_URL`) to the values it was created with.
+
+## Changing the embedding model
+
+Plumbline records which `PLUMBLINE_EMBEDDINGS` model indexed each document.
+If you change the setting while documents indexed with another model are
+still stored, Plumbline warns you in the chat and refuses new uploads until
+the two agree. Write the id exactly the same way each time:
+`ollama:nomic-embed-text` and `ollama:nomic-embed-text:latest` count as
+different models. Documents added before Plumbline recorded the model are
+taken to be indexed with the model set the first time you start this version.
+
+The two ways out, and the steps, are in
+[Troubleshooting](troubleshooting.md#embedding-model-mismatch).

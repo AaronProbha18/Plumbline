@@ -15,10 +15,12 @@ ANSWERED = {
     "abstained": False,
     "citations": [
         {
+            "id": "c1",
             "document_id": "doc_1",
             "title": "Doc 1",
             "filename": "returns.pdf",
             "locator": "p. 1",
+            "text": "Returns are accepted within 14 days.",
         }
     ],
 }

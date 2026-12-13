@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { WithTooltip } from '@/components/ui/tooltip'
 import type { Collection } from '../collections/api'
 import { Icon } from '../collections/Icon'
 import { RowMenu } from '../collections/RowMenu'
@@ -71,9 +72,11 @@ export function DocumentList({
                     onToggle={(c, member) => onToggle(d, c, member)}
                     onNew={() => onNewCollection(d)}
                   />
-                  <Button variant="ghost" size="icon-lg" aria-label={`Delete ${d.title}`} onClick={() => onDelete(d)}>
-                    <Icon name="trash" />
-                  </Button>
+                  <WithTooltip label={`Delete ${d.title}`}>
+                    <Button variant="ghost" size="icon-lg" aria-label={`Delete ${d.title}`} onClick={() => onDelete(d)}>
+                      <Icon name="trash" />
+                    </Button>
+                  </WithTooltip>
                 </div>
               </td>
             </tr>

@@ -40,3 +40,4 @@ site/
 
 # Retrieval parity dumps (scripts/retrieval_parity.py); local only
 .parity/
+.claude/local-skills/

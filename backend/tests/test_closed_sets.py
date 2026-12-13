@@ -14,8 +14,9 @@ from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
 import plumbline
 from plumbline.api.app import app
+from plumbline.core.errors import PlumblineError
 from plumbline.core.settings import Settings
-from plumbline.core.vocab import FeedbackReason
+from plumbline.core.vocab import ErrorCode, FeedbackReason
 from plumbline.features.feedback.schemas import FeedbackRequest
 from plumbline.features.feedback.service import record_answer, save_feedback
 from plumbline.features.jobs.schemas import JobKind, JobState
@@ -91,6 +92,18 @@ def test_unanswered_reason_values(conn):
     reasons = {i["reason"] for i in list_groups(conn, None, False)["items"]}
 
     assert reasons == set(get_args(UnansweredReason))
+
+
+def _subclasses(cls):
+    for sub in cls.__subclasses__():
+        yield sub
+        yield from _subclasses(sub)
+
+
+def test_every_error_code_is_in_the_closed_set():
+    codes = {e.code for e in _subclasses(PlumblineError) if e.code}
+
+    assert codes == set(get_args(ErrorCode))
 
 
 @pytest.mark.parametrize("name", ["both_pass", "docx_fails_faithfulness"])

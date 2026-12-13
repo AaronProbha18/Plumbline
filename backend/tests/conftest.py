@@ -37,14 +37,53 @@ def database_url():
         admin.close()
 
 
+_AT_HEAD: set[str] = set()  # databases (this process) already migrated to head
+
+
 @pytest.fixture
-def migrate(database_url, monkeypatch):
-    """Run alembic on the isolated database (8-dim vectors); always ends at base."""
+def migrate(request, database_url, monkeypatch):
+    """Alembic on the isolated database (8-dim vectors).
+
+    `migrate()` (head) reuses a schema an earlier test left at head and empties its
+    tables; any other revision starts from base. Modules marked `fresh_schema` always
+    start from base and leave the database at base.
+    """
     monkeypatch.setenv("DATABASE_URL", database_url)
     monkeypatch.setenv("PLUMBLINE_EMBEDDING_DIM", "8")
     cfg = Config(Path(__file__).parents[1] / "alembic.ini")
-    yield lambda rev="head": command.upgrade(cfg, rev)
-    command.downgrade(cfg, "base")
+    reuse = request.node.get_closest_marker("fresh_schema") is None
+
+    def run(rev="head"):
+        if reuse and rev == "head":
+            if database_url in _AT_HEAD:
+                _truncate(database_url)
+            else:
+                command.upgrade(cfg, "head")
+                _AT_HEAD.add(database_url)
+            return
+        if database_url in _AT_HEAD:
+            command.downgrade(cfg, "base")
+            _AT_HEAD.discard(database_url)
+        command.upgrade(cfg, rev)
+
+    yield run
+    if not reuse or database_url not in _AT_HEAD:
+        _AT_HEAD.discard(database_url)
+        command.downgrade(cfg, "base")
+
+
+def _truncate(url):
+    with psycopg.connect(url, autocommit=True) as conn:
+        tables = conn.execute(
+            "SELECT quote_ident(tablename) FROM pg_tables"
+            " WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
+        ).fetchall()
+        if tables:
+            conn.execute(
+                "TRUNCATE "
+                + ", ".join(t for (t,) in tables)
+                + " RESTART IDENTITY CASCADE"
+            )
 
 
 @pytest.fixture

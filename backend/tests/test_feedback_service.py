@@ -87,10 +87,10 @@ def test_record_answer_opens_no_transaction_and_returns_an_ans_id(use, ensured):
     assert call[2:] == ("Q?", "a", False, "[]", "m", "e", 0.3, 5, None)
 
 
-def test_record_answer_copies_four_citation_keys_and_serialises_scope(use, ensured):
+def test_record_answer_copies_citation_keys_and_serialises_scope(use, ensured):
     fake = use()
     scope = [{"id": "col_1", "name": "HR"}]
-    cite = {**CITE, "id": "c1", "text": "not stored"}
+    cite = {**CITE, "id": "c1", "text": "the passage", "score": 0.9}
 
     _record(
         FakeConn(),
@@ -99,7 +99,7 @@ def test_record_answer_copies_four_citation_keys_and_serialises_scope(use, ensur
     )
 
     (call,) = fake.calls
-    assert json.loads(call[5]) == [CITE]
+    assert json.loads(call[5]) == [{**CITE, "id": "c1", "text": "the passage"}]
     assert call[-1] == json.dumps(scope)
 
 

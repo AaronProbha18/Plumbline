@@ -30,7 +30,7 @@ closes it and says how each acceptance criterion was met.
      unticked with a note.
    - Title: `<type>: <issue title> (#<N>)` (`<type>` is feat, fix, chore, docs or refactor).
 3. **Show** the title and body to the user and wait for approval or edits.
-4. **Create or update** on approval. Push first and stop if it fails; edit the PR and move the board only after the push succeeds:
+4. **Create or update** on approval, as one publishing chain (below):
    `git push -u origin HEAD`. If triage already opened a draft PR from this
    branch, update it: `gh pr edit <PR> --title "<title>" --body-file
    <tmpfile> --add-label <labels>`. Otherwise
@@ -46,7 +46,34 @@ closes it and says how each acceptance criterion was met.
 
 - Draft PRs only. Never mark one ready, merge, or close the issue.
 - Never pushes or posts without approval in this session.
-- Stop at the first failed command. Chain with `&&` in bash or check `$LASTEXITCODE` in PowerShell; never pipe the push into `tail`, which hides its exit status. A rejected push never leads to a PR edit or a board move.
+- Stop at the first failed command: run every push, PR, issue and board step as a publishing chain (below). A rejected push never leads to a PR edit or a board move.
 - Rebase a branch only on a real conflict, and say so first. PRs are squash-merged, so being behind `main` does not matter, and a rebase forces a force-push.
 - No secrets, real personal data, internal URLs or org names in the title,
   body or commits.
+
+## Publishing chains
+
+Every skill that pushes or changes GitHub (`rag-pr`, `rag-triage` step 6,
+`rag-quick` step 1) uses this pattern. Copy it; don't rewrite it.
+
+The Bash tool's own shell **ignores `set -e`** (`set -e; false; echo after`
+prints `after`), so the chain must run as its own `bash` process, whatever
+the session's shell is:
+
+```bash
+bash -c 'set -euo pipefail
+git fetch origin
+test -z "$(git rev-list HEAD..origin/<branch> 2>/dev/null)"   # refuse if origin has commits HEAD lacks
+git push -u origin <branch>
+test "$(git rev-parse HEAD)" = "$(git rev-parse origin/<branch>)"
+gh pr create --draft ...   # or gh pr edit
+gh issue edit <N> --remove-label <old status:*> --add-label <new status:*>
+bash scripts/board.sh <N> "<column>"'
+```
+
+- Run it through `bash -c` (or `bash script.sh`) with `set -euo pipefail`. A `&&` chain of single commands also works; a multi-line script in the Bash tool's own shell does not.
+- Order: fetch and compare, push, check the upstream, PR, issue, board. Nothing changes on GitHub until the push is confirmed. Chains without a push (labels and board only) start at the PR or issue step.
+- Never pipe a command whose exit status matters into `tail`, `head` or `grep`: the filter's status replaces it. Trim output in a separate step if needed.
+- A step that may already be done (a label set, a PR open) checks first instead of failing, so a re-run doesn't stop halfway.
+- Dry runs push only to a throwaway remote (a local `git init --bare` repo), never to a live branch.
+- PowerShell: check `$LASTEXITCODE` after each native command. `&&` is missing in Windows PowerShell 5.1, and `$ErrorActionPreference = 'Stop'` ignores native commands unless `$PSNativeCommandUseErrorActionPreference = $true`.

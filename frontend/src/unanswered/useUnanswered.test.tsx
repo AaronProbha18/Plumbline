@@ -12,7 +12,7 @@ describe('loadUnanswered', () => {
   })
 
   it('returns null and the message on a 500 or a network error', async () => {
-    const failed = { items: null, counts: { open: 0, dismissed: 0 }, message: "Couldn't load unanswered questions. Try again." }
+    const failed = { items: null, counts: { open: 0, dismissed: 0 }, message: "Couldn't load unanswered questions." }
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 500 })))
     expect(await loadUnanswered(30)).toEqual(failed)
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
@@ -30,9 +30,9 @@ describe('loadUnanswered with dismissed', () => {
 })
 
 describe('changeUnanswered', () => {
-  it('is empty on success and a generic message on any failure', async () => {
-    expect(await changeUnanswered(async () => {})).toBe('')
-    expect(await changeUnanswered(() => Promise.reject(new Error('dismiss failed (500)')))).toBe("Couldn't update that question. Try again.")
+  it('is true on success and false on any failure', async () => {
+    expect(await changeUnanswered(async () => {})).toBe(true)
+    expect(await changeUnanswered(() => Promise.reject(new Error('dismiss failed (500)')))).toBe(false)
   })
 })
 

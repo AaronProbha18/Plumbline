@@ -30,7 +30,9 @@ test approach.
 - **Tailwind CSS v4** through `@tailwindcss/vite`. `components.json`
   records the shadcn config so the CLI can add items later.
 - **Theme**: shadcn's default `neutral` tokens (`oklch()` values). Dark mode
-  follows `prefers-color-scheme`; there is no class-based toggle.
+  follows `prefers-color-scheme`; there is no class-based toggle. Superseded in
+  part by [ADR 0006](0006-theme-switch.md): the tokens are now hex and a
+  header switch sets the theme.
 - **Accessibility guarantee is kept**: every text/background pair the UI
   uses meets WCAG AA (>= 4.5:1) in both themes, enforced by
   `design-tokens.test.ts`. A default token that fails is adjusted, with the

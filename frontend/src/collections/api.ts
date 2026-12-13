@@ -1,6 +1,8 @@
 export type Collection = { id: string; name: string; document_count: number }
 
 const path = (id: string) => `/collections/${encodeURIComponent(id)}`
+/** The DELETE target of a collection, sent by `holdDelete`. */
+export const collectionUrl = path
 const memberPath = (id: string, documentId: string) => `${path(id)}/documents/${encodeURIComponent(documentId)}`
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
@@ -35,14 +37,6 @@ export async function createCollection(name: string): Promise<SaveResult> {
 export async function renameCollection(id: string, name: string): Promise<SaveResult> {
   const response = await fetch(path(id), { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify({ name }) })
   return saved(response, 200, 'rename collection')
-}
-
-/** DELETE /collections/{id}. Throws on anything but 204 and 404 (already gone). */
-export async function deleteCollection(id: string): Promise<'deleted' | 'not-found'> {
-  const response = await fetch(path(id), { method: 'DELETE' })
-  if (response.status === 204) return 'deleted'
-  if (response.status === 404) return 'not-found'
-  throw new Error(`delete collection failed (${response.status})`)
 }
 
 /** PUT (add) or DELETE (remove) /collections/{id}/documents/{documentId}. Throws on anything but 204. */

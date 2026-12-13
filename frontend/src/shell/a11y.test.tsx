@@ -17,7 +17,6 @@ const chats: ChatsProps = {
     { conversation_id: 'conv_B', title: 'Pet policy', updated_at: '2026-11-01T10:00:00Z' },
   ],
   currentId: 'conv_A',
-  message: '',
   onRename: () => {},
   onDelete: () => {},
 }
@@ -34,7 +33,7 @@ const render = (page: Page, collapsed: boolean, withChats?: ChatsProps) =>
       chats={withChats}
       unansweredCount={0}
       documents={documents}
-      quality={{ quality: null, message: '' }}
+      quality={{ quality: null, message: '', retry: () => {} }}
     />,
   )
 
@@ -60,6 +59,8 @@ describe.each([
   ['connectors', true],
   ['unanswered', false],
   ['unanswered', true],
+  ['settings', false],
+  ['settings', true],
 ] as const)('AppShell on %s, collapsed=%s', (page, collapsed) => {
   const html = render(page, collapsed)
 
@@ -67,9 +68,9 @@ describe.each([
     expect(unnamed(html)).toEqual([])
   })
 
-  it('announces the current page once, on Documents or on Connectors and quality', () => {
+  it('announces the current page once, on Documents, Connectors and quality, Unanswered or Settings', () => {
     const current = html.match(/aria-current="page"/g) ?? []
-    expect(current.length).toBe({ chat: 0, documents: 1, connectors: 1, unanswered: 1 }[page])
+    expect(current.length).toBe({ chat: 0, documents: 1, connectors: 1, unanswered: 1, settings: 1 }[page])
   })
 })
 
@@ -85,6 +86,8 @@ describe('shell sources', () => {
     '../connectors/ConnectorCard.tsx',
     '../connectors/ConnectorsPage.tsx',
     '../unanswered/UnansweredPage.tsx',
+    '../settings/SettingsPage.tsx',
+    '../settings/DeleteEverything.tsx',
   ]
   const source = (f: string) => readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf-8')
 
@@ -209,7 +212,7 @@ describe('Connectors page sources', () => {
 })
 
 describe('the first-run screen', () => {
-  const html = renderToStaticMarkup(<FirstRunView error="" busy={false} onUpload={() => {}} onTry={() => {}} />)
+  const html = renderToStaticMarkup(<FirstRunView busy={false} onUpload={() => {}} onTry={() => {}} />)
   const source = readFileSync(fileURLToPath(new URL('../chat/FirstRun.tsx', import.meta.url)), 'utf-8')
   const MEASURED = ['text-muted-foreground', 'text-foreground', 'text-destructive', 'bg-primary', 'text-primary-foreground', 'bg-muted', 'border-border']
   const COLOUR = /\b(?:text|bg|border|outline)-(?:muted-foreground|primary-foreground|foreground|background|muted|destructive|border|primary|ring)(?![A-Za-z-])/g
@@ -227,10 +230,6 @@ describe('the first-run screen', () => {
     expect(link).toContain('focus-visible:')
     expect(button).toContain('focus-visible:')
     for (const el of [link, button]) expect(el).not.toMatch(/tabindex="-1"|aria-disabled|\sdisabled=/)
-  })
-
-  it('announces an error in a status region', () => {
-    expect(html).toContain('role="status"')
   })
 
   it('uses only colours whose contrast is measured in design-tokens.test.ts', () => {

@@ -8,7 +8,7 @@ import psycopg
 from psycopg import errors
 
 from plumbline.connectors.contract import FileConnector
-from plumbline.core.errors import Unsupported
+from plumbline.core.errors import EmbeddingModelMismatch, Unsupported
 from plumbline.core.ids import new_public_id
 from plumbline.ingest.chunking import chunk
 
@@ -40,13 +40,35 @@ def _existing(conn: psycopg.Connection, content_hash: str) -> IngestResult | Non
     return IngestResult(*row, created=False) if row else None
 
 
+def indexed_models(conn: psycopg.Connection) -> list[str]:
+    """The distinct embedding models recorded on documents, sorted. NULL (unknown) is left out."""
+    return [
+        m
+        for (m,) in conn.execute(
+            "SELECT DISTINCT embedding_model FROM documents"
+            " WHERE embedding_model IS NOT NULL ORDER BY embedding_model"
+        )
+    ]
+
+
+def is_mismatch(indexed: list[str], configured: str) -> bool:
+    """The one mismatch rule: any recorded model differs from the configured one, as exact
+    strings. An empty list (no documents, or all unknown) is never a mismatch."""
+    return any(m != configured for m in indexed)
+
+
 def ingest(
     conn: psycopg.Connection,
     data: bytes,
     filename: str,
     connectors: dict[str, FileConnector],
     embeddings,
+    embedding_model: str | None,
 ) -> IngestResult:
+    """`embedding_model` is the configured id, recorded on the document. None means none
+    is configured: nothing is checked and the document records NULL (unknown). Raises
+    EmbeddingModelMismatch before parsing or embedding when documents were indexed with
+    another model."""
     content_hash = hashlib.sha256(data).hexdigest()
     if existing := _existing(conn, content_hash):
         return existing
@@ -59,6 +81,15 @@ def ingest(
             f"unsupported file type {suffix or '(none)'!r}; supported: {', '.join(supported)}"
         )
 
+    if embedding_model and is_mismatch(
+        indexed := indexed_models(conn), embedding_model
+    ):
+        raise EmbeddingModelMismatch(
+            f"Documents are indexed with {', '.join(indexed)}, but PLUMBLINE_EMBEDDINGS is"
+            f" {embedding_model}. Switch PLUMBLINE_EMBEDDINGS back to the indexed model,"
+            " or delete the documents and upload them again."
+        )
+
     doc = connector.parse(data, filename)
     chunks = chunk(doc)
     # Embed before any write: a provider failure must leave nothing stored.
@@ -68,9 +99,17 @@ def ingest(
     try:
         with conn.transaction():
             (doc_pk,) = conn.execute(
-                "INSERT INTO documents (public_id, content_hash, title, filename, connector)"
-                " VALUES (%s, %s, %s, %s, %s) RETURNING id",
-                (document_id, content_hash, doc.title, filename, connector.name),
+                "INSERT INTO documents"
+                " (public_id, content_hash, title, filename, connector, embedding_model)"
+                " VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+                (
+                    document_id,
+                    content_hash,
+                    doc.title,
+                    filename,
+                    connector.name,
+                    embedding_model,
+                ),
             ).fetchone()
             with conn.cursor() as cur:
                 cur.executemany(

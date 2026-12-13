@@ -4,10 +4,11 @@ import { useConversations } from './conversations/useConversations'
 import { useDocuments } from './documents/useDocuments'
 import { useQuality } from './quality/useQuality'
 import { useUnanswered } from './unanswered/useUnanswered'
+import { useToast } from './toast/useToast'
 import { AppShell } from './shell/AppShell'
 import { useCollapsed } from './shell/collapsed'
-import { adopt, leavesAfterDelete, newChat, syncTarget, type Target } from './shell/chatTarget'
-import { useChatModel, useModelStatus } from './shell/health'
+import { adopt, newChat, syncTarget, type Target } from './shell/chatTarget'
+import { useChatModel, useEmbeddingStatus, useModelStatus } from './shell/health'
 import { navigate, replace, useChatId, useRoute } from './shell/route'
 
 export default function App() {
@@ -18,10 +19,13 @@ export default function App() {
   const quality = useQuality()
   const chatModel = useChatModel()
   const { status: modelStatus, recheck } = useModelStatus()
+  // Re-read after the documents change: deleting the mismatched ones clears it.
+  const embeddingStatus = useEmbeddingStatus(documents.documents.length)
   const conversations = useConversations()
   const unanswered = useUnanswered(30)
   // What the chat shows. It follows the URL only while the chat page is open, so the chat
   // survives a visit to Documents; a new `key` remounts it.
+  const toast = useToast()
   const [target, setTarget] = useState<Target>(() => syncTarget({ key: 0, adopted: false }, chatId))
   const next = page === 'chat' ? syncTarget(target, chatId) : target
   if (next !== target) setTarget(next)
@@ -46,11 +50,20 @@ export default function App() {
       onNewChat={startNewChat}
       chats={{
         items: conversations.conversations,
+        loadFailed: !!conversations.message,
+        onRetry: conversations.refresh,
         currentId: page === 'chat' ? next.id : undefined,
-        message: conversations.message,
         onRename: (id, title) => void conversations.rename(id, title),
-        onDelete: async (id) => {
-          if (leavesAfterDelete(await conversations.remove(id), id, next.id)) startNewChat()
+        onDelete: (id) => {
+          const chat = conversations.conversations.find((c) => c.conversation_id === id)
+          if (!chat) return
+          // The open chat moves to a new chat when its toast appears; Undo returns to it (nothing else can have opened meanwhile: any move sends the delete).
+          conversations.remove(
+            chat,
+            id === next.id
+              ? { onHide: startNewChat, onUnhide: () => window.location.pathname === '/' && navigate(`/app/chats/${encodeURIComponent(id)}`) }
+              : undefined,
+          )
         },
       }}
       unansweredCount={unanswered.counts.open}
@@ -59,7 +72,16 @@ export default function App() {
       quality={quality}
       chatModel={chatModel}
       modelStatus={modelStatus}
+      embeddingStatus={embeddingStatus}
       onChatError={recheck}
+      onDataDeleted={(includeDocuments) => {
+        // A new chat is an empty thread with its own scope, so the scope switcher shows All documents again.
+        startNewChat()
+        conversations.refresh()
+        unanswered.refresh()
+        if (includeDocuments) documents.refresh()
+        toast.show({ variant: 'success', title: includeDocuments ? 'Deleted your history and documents' : 'Deleted your history' })
+      }}
     />
   )
 }

@@ -42,7 +42,7 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run pytest -q -rs # -rs shows why anything skipped
+      - run: uv run pytest -q -rs -n auto # -rs shows why anything skipped
 
   frontend:
     runs-on: ubuntu-latest
@@ -82,6 +82,7 @@ jobs:
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
       - run: uvx pre-commit run --all-files --show-diff-on-failure
       - run: python3 scripts/test_check_commit_msg.py
+      - run: python3 scripts/test_skill_chains.py
       - run: node --test ".claude/hooks/*.test.mjs"
 
   openspec:

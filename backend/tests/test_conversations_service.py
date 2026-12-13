@@ -108,7 +108,15 @@ def _walk(value):
 
 def test_get_shapes_public_turns_in_order_and_hides_the_internal_id(use):
     cites = [
-        {"document_id": "doc_1", "title": "T1", "locator": "p. 1", "filename": "f"},
+        {
+            "id": "c1",
+            "document_id": "doc_1",
+            "title": "T1",
+            "locator": "p. 1",
+            "filename": "f",
+            "text": "the passage",
+        },
+        # saved before passages were kept: no id, no text
         {"document_id": "doc_2", "title": "T2", "locator": "p. 2"},
     ]
     scope = [{"id": "col_1", "name": "HR"}]
@@ -133,15 +141,19 @@ def test_get_shapes_public_turns_in_order_and_hides_the_internal_id(use):
                 "scope": None,
                 "citations": [
                     {
+                        "id": "c1",
                         "document_id": "doc_1",
                         "title": "T1",
                         "locator": "p. 1",
+                        "text": "the passage",
                         "indexed": True,
                     },
                     {
+                        "id": None,
                         "document_id": "doc_2",
                         "title": "T2",
                         "locator": "p. 2",
+                        "text": None,
                         "indexed": False,
                     },
                 ],

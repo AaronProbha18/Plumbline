@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useToast } from '../toast/useToast'
 import { ThumbsDownIcon, ThumbsUpIcon } from 'lucide-react'
 import { TooltipIconButton } from '@/components/assistant-ui/elements/tooltip-icon-button'
 import { Button } from '@/components/ui/button'
@@ -40,10 +41,6 @@ export function FeedbackView({ state, onUp, onDown, onCancel, onSubmit }: ViewPr
         >
           <ThumbsDownIcon className={rated === 'down' ? 'fill-current' : undefined} />
         </TooltipIconButton>
-        <span role="status" className="text-muted-foreground text-xs">
-          {state.kind === 'saved' && 'Feedback recorded'}
-          {state.kind === 'error' && "Couldn't save feedback. Try again."}
-        </span>
       </div>
       {state.kind === 'choosing' && (
         <form
@@ -89,14 +86,28 @@ export function FeedbackView({ state, onUp, onDown, onCancel, onSubmit }: ViewPr
 /** Thumbs up/down for one recorded answer; posts to /feedback and shows the outcome. */
 export function FeedbackControls({ answerId }: { answerId: string }) {
   const [state, setState] = useState<FeedbackState>({ kind: 'idle' })
+  const toast = useToast()
+
+  function failed(rating: Rating, reason?: Reason, comment?: string) {
+    toast.show({
+      variant: 'error',
+      key: `feedback-failed:${answerId}`,
+      title: "Couldn't send your feedback",
+      detail: 'Check the connection and try again.',
+      actions: [{ label: 'Try again', onClick: () => void send(rating, reason, comment) }],
+    })
+  }
 
   async function send(rating: Rating, reason?: Reason, comment?: string) {
     setState({ kind: 'saving' })
     try {
       const result = await sendFeedback({ answerId, rating, reason, comment: comment || undefined })
       setState(result === 'saved' ? { kind: 'saved', rating } : { kind: 'error' })
+      if (result === 'saved') toast.show({ variant: 'success', title: 'Feedback sent' })
+      else failed(rating, reason, comment)
     } catch {
       setState({ kind: 'error' })
+      failed(rating, reason, comment)
     }
   }
 

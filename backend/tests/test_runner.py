@@ -1,4 +1,5 @@
 import json
+import secrets
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
@@ -93,10 +94,22 @@ def _summary(report):
     return json.loads(report.with_name("report.summary.json").read_text())
 
 
-def _eval_databases(database_url):
+@pytest.fixture
+def eval_db_suffix(monkeypatch):
+    """Tags this test's eval databases, so it never sees another worker's."""
+    suffix = secrets.token_hex(4)
+    isolated_db = runner._isolated_db
+    monkeypatch.setattr(
+        runner, "_isolated_db", lambda name, url: isolated_db(f"{name}_{suffix}", url)
+    )
+    return suffix
+
+
+def _eval_databases(database_url, suffix):
     with psycopg.connect(database_url) as conn:
         rows = conn.execute(
-            "SELECT datname FROM pg_database WHERE datname LIKE 'plumbline_eval_%'"
+            "SELECT datname FROM pg_database WHERE datname LIKE %s",
+            (f"plumbline_eval_%_{suffix}_%",),
         ).fetchall()
     return rows
 
@@ -120,6 +133,23 @@ def test_passing_run_writes_report_and_exits_0(evals_dir, tmp_path):
     assert len(pdf["golden_version"]) == 12
 
 
+def test_the_runner_records_the_configured_embedding_model(
+    evals_dir, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "fake:model-a")
+    models, real = [], runner.ingest
+
+    def spy(conn, data, filename, connectors, embeddings, embedding_model):
+        models.append(embedding_model)
+        return real(conn, data, filename, connectors, embeddings, embedding_model)
+
+    monkeypatch.setattr(runner, "ingest", spy)
+
+    _run(evals_dir, tmp_path, sample=1)
+
+    assert models and set(models) == {"fake:model-a"}
+
+
 def test_failing_connector_exits_1(evals_dir, tmp_path):
     code, report = _run(evals_dir, tmp_path, llm=FakeLLM(abstains=False))
 
@@ -128,22 +158,24 @@ def test_failing_connector_exits_1(evals_dir, tmp_path):
     assert pdf["result"] == "FAIL" and pdf["failed"] == ["abstention"]
 
 
-def test_unvalidated_judge_exits_2_without_db(evals_dir, tmp_path, database_url):
+def test_unvalidated_judge_exits_2_without_db(
+    evals_dir, tmp_path, database_url, eval_db_suffix
+):
     path = evals_dir / "judge" / "labelled.yaml"
     path.write_text(path.read_text().replace("reviewed: true", "reviewed: false"))
 
     code, report = _run(evals_dir, tmp_path)
 
     assert code == 2 and not report.exists()
-    assert _eval_databases(database_url) == []
+    assert _eval_databases(database_url, eval_db_suffix) == []
 
 
-def test_eval_databases_are_dropped(evals_dir, tmp_path, database_url):
+def test_eval_databases_are_dropped(evals_dir, tmp_path, database_url, eval_db_suffix):
     _run(evals_dir, tmp_path)
     with pytest.raises(ConnectionError):
         _run(evals_dir, tmp_path, embeddings=FailingEmbeddings())
 
-    assert _eval_databases(database_url) == []
+    assert _eval_databases(database_url, eval_db_suffix) == []
 
 
 def test_sample_keeps_ratio(evals_dir, tmp_path):

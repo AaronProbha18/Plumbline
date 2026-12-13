@@ -61,6 +61,7 @@ test('a failed job finishes the run with the failed job', async () => {
   await act(() => vi.advanceTimersByTimeAsync(1000))
 
   expect(result.current.running).toBe(false)
+  expect(result.current.lost).toBe(false) // the page shows the stopped text from the failed job itself
   expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ state: 'failed' }))
 })
 
@@ -113,7 +114,7 @@ test('a failed start is lost and does not run', async () => {
 const failPolls = (status: number) =>
   fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => (init?.method === 'POST' ? json({ job_id: 'job_1' }, 202) : new Response(null, { status })))
 
-test('a 404 for the job stops at once, clears the stored id and is lost', async () => {
+test('a 404 for the stored id means the row is gone: stops at once, clears the id and shows no error', async () => {
   sessionStorage.setItem(JOB_KEY, 'job_gone')
   failPolls(404)
   const { result } = renderHook(() => useRecheckAllJob(vi.fn()))
@@ -121,7 +122,7 @@ test('a 404 for the job stops at once, clears the stored id and is lost', async 
   await act(() => vi.advanceTimersByTimeAsync(0))
 
   expect(polls()).toBe(1)
-  expect(result.current.lost).toBe(true)
+  expect(result.current.lost).toBe(false)
   expect(result.current.running).toBe(false)
   expect(sessionStorage.getItem(JOB_KEY)).toBeNull()
 })

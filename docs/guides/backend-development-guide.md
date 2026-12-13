@@ -95,7 +95,7 @@ active job per kind (a partial unique index on `jobs`), and a handler
 job's `error` is fixed text; the exception goes to the log. A feature never
 imports `infra`, except its `cli.py`, a composition root (`tests/test_boundaries.py`). Startup fails every active job,
 and `submit` fails an active row left by another process (`jobs.runner_id`),
-so jobs assume a single API process. A handler must call `progress()`
+so jobs assume a single API process. When a job becomes `succeeded` or `failed` (`_finish`, the stale-runner path in `submit`, `recover_interrupted`), `prune_finished` keeps only the 20 newest finished rows of its kind in the same transaction; queued and running rows are never pruned. A handler must call `progress()`
 regularly: shutdown stops a job only at its next `progress()` call, so a
 handler that never calls it cannot be stopped. To add a kind: add it to the `jobs.kind`
 `CHECK` in a migration and the data model, write the handler, and register it
@@ -125,10 +125,13 @@ in `create_app()`.
 | 202 | (also) `POST /unanswered/recheck-all` with `{"days": 7 \| 30 \| 90 \| null}` started a job: `{job_id}`; 200 with the running job's id when one is already active; 422 for another `days` |
 | 200 | (also) `GET /jobs/{job_id}`: `{id, kind, state, done, total, result, error, created_at, started_at, finished_at}`; 404 "Job not found" for an unknown id; a failed job's `error` is `job failed` or `interrupted by restart` |
 | 200 | (also) `GET /starter-questions`: `{questions: [{question, document_id, document_title}]}`, at most three from different documents, newest documents first, one random question each per call; repeatable `scope` (`col_` ids, none is all documents; unknown ids are dropped, so only unknown ones give `{"questions":[]}`); public ids only |
+| 200 | (also) `POST /data/delete-everything` with JSON `{"confirm": "delete everything", "include_documents": false}`: deletes chats, answers, feedback, unanswered questions and finished jobs (and documents with what they own when `include_documents`) in one transaction; `{conversations, answers, feedback, unanswered_questions, jobs, documents}`, counts only. 422 and nothing deleted for any other `confirm`, a missing body or field, or a body that is not `Content-Type: application/json` |
 | 422 | (also) `POST /unanswered/{id}/dismiss` on a Marked wrong group without a `reason` of `fixed`, `not_a_problem` or `other`, or with a `note` over 500 characters |
 | 200 | `GET /quality` always; no usable summary is `state: "not_measured"`, never an error |
 | 200 | (also) `GET /connectors` always; a connector that failed to load or declares another contract version is not listed |
 | 404 | (also) `POST /documents/samples` when the samples directory is missing; the body is fixed text and the path is logged |
+| 409 | (also) `POST /documents` and `POST /documents/samples` when a stored document was indexed with another embedding model than `PLUMBLINE_EMBEDDINGS`; body `{"detail", "code": "embedding_model_mismatch"}`, refused before parsing, embedding or any write |
+| 200 | (also) `GET /models/embeddings/status`: `{status: "ok" \| "mismatch", configured, indexed, unrecorded}`, a database query only, no model call |
 | 415 | no connector handles the file type; the message lists the supported types |
 | 422 | the connector can't read the file (`ParseError`), or the request body is invalid (for `/feedback`: unknown rating or reason, a reason on thumbs up, a comment over 2000 characters; for `PATCH /conversations/{id}`: a title that is empty or over 200 characters after trimming, or a missing `title`) |
 | 500 | anything else; the client never sees internal details |
@@ -197,7 +200,7 @@ image sets `/app/samples`, which holds the four PDFs from
 folder). The response is `{"indexed": [...], "failed": [...]}`: each `indexed`
 item is the upload response plus `filename`, each `failed` item is
 `{"filename", "reason"}`. It is 200 even when some files fail, so callers must
-read `failed`; only `ParseError` and `UnsupportedFileType` land there, and
+read `failed`; only `ParseError` and `UnsupportedFileType` land there (an `EmbeddingModelMismatch` is not one of them: the whole call is **409**), and
 anything else is a 500 as for upload. A missing directory is a 404 with fixed
 text (the path is logged, not returned). A `failed` reason is the connector's
 fixed message, or `file could not be parsed` if it contains a path or traceback.
@@ -247,6 +250,12 @@ routes do not catch them. `api/errors.py` holds the one table from error base
 `ParseError` 422) to status code, and the eval CLI turns its errors into exit codes.
 Request errors subclass a base from `plumbline.core.errors` (`InvalidInput`,
 `Conflict`, `NotFound`, `Unsupported`; all derive from `PlumblineError`).
+
+Some errors carry a stable `code`: branch on it, not on `detail`. A subclass sets the class attribute
+`code` (a value of `core/vocab.ErrorCode`, a closed set); `api/errors.py` adds `"code"` to the body
+only for errors that have one, so every other body stays `{"detail"}`. Today only
+`EmbeddingModelMismatch(Conflict)` has one. *Enforced by* `tests/test_core_errors.py` and
+`tests/test_closed_sets.py`.
 
 **3.2 A broad `except` belongs only at a trust boundary**, where it turns
 an unknown failure into a contract outcome:
@@ -405,8 +414,13 @@ an index:
 
 **8.1 Fakes, not mocks.** Small hand-written stand-ins that behave like
 the real thing: `tests/fake_embeddings.py` (`FakeEmbeddings`,
-`FailingEmbeddings`, `FixedEmbeddings`), `tests/fake_connectors.py`, and
-recording or scripted LLMs that keep the prompts they receive.
+`FailingEmbeddings`, `FixedEmbeddings`), `tests/fake_jobs.py`
+(`FakeJobRunner`), `tests/fake_connectors.py`, `tests/fake_retriever.py`
+(`FakeRetriever`; use the real `PgVectorRetriever` on real tables when the
+test is about SQL, scoping or ranking), and recording or scripted LLMs that
+keep the prompts they receive. Layering rules are tested in
+`tests/test_boundaries.py` and `tests/test_boundaries_evidence.py`
+([ADR 0005](../adr/0005-backend-feature-packages.md)).
 
 **8.1a `/chat` tests inject a fake recorder** through the `get_recorder`
 dependency (`FakeRecorder` in `tests/test_chat_api.py`), so they need no
@@ -417,17 +431,41 @@ tables in `tests/test_conversations_record_turn.py`; `tests/test_feedback.py` ch
 
 **8.2 Database tests are marked `db`** and use the `database_url` and
 `migrate` fixtures from `tests/conftest.py`. Each run gets its own
-throwaway database. Without Postgres they **skip** with a hint; they never
-touch your dev data.
+throwaway database. Without Postgres they **skip** with a hint (a skip is
+not a pass); they never touch your dev data. `migrate()` gives an empty
+database at head: it migrates once per database and runs `TRUNCATE ...
+RESTART IDENTITY CASCADE` between tests, so never rely on data another test
+left. Mark a module `fresh_schema` only if it drives Alembic itself
+(downgrades, a revision other than head): `migrate()` then starts from base
+and leaves the database at base (`tests/test_migrations.py`).
 
 **8.3 Tests that need a real model are marked `llm`** and skip without
 Ollama. CI runs everything except these.
 
-**8.4 Test the failure paths.** Every ingestion invariant above has a test
+**8.4 Running tests.** Start the db (`docker compose up -d db`), then from
+`backend/` `uv sync --locked --extra ollama`. `uv run pytest -q -rs` runs
+serially; `uv run pytest -q -rs -n auto` runs in parallel, as CI does (each
+worker gets its own database). Postgres on another port (#169): export
+`DATABASE_URL=postgresql://plumbline:plumbline@127.0.0.1:<port>/plumbline`;
+`.env` alone does not move the tests.
+
+**8.5 Test the failure paths.** Every ingestion invariant above has a test
 in which something fails. New code that can fail needs the same.
 
-**8.5 Every spec scenario maps to a test.** `rag-verify` checks this
+**8.6 Every spec scenario maps to a test.** `rag-verify` checks this
 before a change can pass.
+
+**8.7 Tests are parallel-safe.** Parameter values and test IDs are
+deterministic: no `uuid4()` or random values in `parametrize` (use `ids=`).
+Assert only on state the test created, never server-wide (all databases,
+whole tables, global counts; tag what you create, as `eval_db_suffix` does
+in `tests/test_runner.py`). No fixed ports or shared files outside
+`tmp_path`.
+
+**8.8 No real waits.** A timeout a test would wait out is a module constant
+(`deps.BORROW_TIMEOUT`, `jobs.STARTUP_DB_WAIT`); the test shortens it with
+`monkeypatch`, in every module that imports it by name. Don't assert on
+multi-second wall-clock time.
 
 ## 9. Style
 

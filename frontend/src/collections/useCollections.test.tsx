@@ -12,7 +12,7 @@ describe('loadCollections', () => {
   })
 
   it('returns null and the message on a 500 or a network error', async () => {
-    const failed = { collections: null, message: "Couldn't load collections. Try again." }
+    const failed = { collections: null, message: "Couldn't load collections." }
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 500 })))
     expect(await loadCollections()).toEqual(failed)
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))

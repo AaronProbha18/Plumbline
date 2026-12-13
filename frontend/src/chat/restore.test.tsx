@@ -46,8 +46,8 @@ describe('turnsToMessages', () => {
 
 // Static markup of a populated thread needs ReadonlyThreadProvider (initialMessages load after
 // the first render), so this renders the same metadata the restored messages carry.
-function Restored() {
-  const messages = turnsToMessages(turns).map((m, i) => ({
+function Restored({ saved = turns }: { saved?: Turn[] }) {
+  const messages = turnsToMessages(saved).map((m, i) => ({
     id: `m${i}`,
     createdAt: new Date(0),
     attachments: [],
@@ -70,8 +70,29 @@ describe('a restored thread', () => {
     expect(html).toContain('Refund window?')
     expect(html).toContain('Refunds take 14 days')
     expect(html).toContain('aria-label="Sources"')
-    expect(html).toContain('Returns Policy — p. 1')
+    expect(html).toContain('Returns Policy')
+    expect(html).toContain('p. 1')
     expect(html).toContain('Source no longer indexed')
     expect(html).toContain('Good answer')
+  })
+
+  it('hides the [c1] marker and shows an unexpandable card for an answer saved before passages were kept', () => {
+    // restore sends id and text as null for these
+    const old: Turn[] = [{ ...turns[0], citations: [{ id: null, document_id: 'doc_1', title: 'Returns Policy', locator: 'p. 1', text: null, indexed: true }] }]
+    const html = renderToStaticMarkup(<Restored saved={old} />)
+
+    expect(html).not.toContain('[c1]')
+    expect(html).not.toContain('aria-label="Source 1"')
+    expect(html).toContain('Returns Policy')
+    expect(html.match(/aria-label="Sources"[\s\S]*?<\/section>/)?.[0]).not.toContain('<button')
+  })
+
+  it('shows a chip and an expandable card for an answer saved with its passage', () => {
+    const kept: Turn[] = [{ ...turns[0], citations: [{ id: 'c1', document_id: 'doc_1', title: 'Returns Policy', locator: 'p. 1', text: 'Within 14 days.', indexed: true }] }]
+    const html = renderToStaticMarkup(<Restored saved={kept} />)
+
+    expect(html).toContain('aria-label="Source 1"')
+    expect(html).not.toContain('[c1]')
+    expect(html).toMatch(/<button[^>]*aria-expanded="false"/)
   })
 })

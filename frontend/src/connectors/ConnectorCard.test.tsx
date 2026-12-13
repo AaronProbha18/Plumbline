@@ -66,6 +66,29 @@ describe('ConnectorCard', () => {
     expect(html).not.toContain('bg-destructive') // fills never rely on red; the text and the pill carry it
   })
 
+  it('draws the 0.80 mark on every metric, a halo keeping it visible where the fill passes it', () => {
+    const html = render({
+      ...measured,
+      result: 'FAIL',
+      connectors: { pdf: { result: 'FAIL', failed: ['correctness'], metrics: { correctness: 0.7, faithfulness: 0.88, abstention: 0.95 } } },
+    })
+    const marks = html.match(/<div class="[^"]*\bw-0\.5\b[^"]*" style="left:80%"><\/div>/g) ?? []
+
+    expect(marks).toHaveLength(3) // below the mark (0.70) and above it (0.88, 0.95)
+    for (const mark of marks) expect(mark).toContain('ring-background') // the fill and the mark are both --foreground
+    expect(html).toContain('width:70%')
+    expect(html).toContain('width:95%')
+  })
+
+  it('shows an unmeasured card one next step: the eval command, with no metrics or bars', () => {
+    const html = render(notMeasured)
+
+    expect(html.match(/<code>/g)).toHaveLength(1)
+    expect(html).toContain('Run <code>uv run plumbline-eval</code> to measure.')
+    expect(html).not.toContain('<ul')
+    expect(html).not.toContain('left:80%')
+  })
+
   it('shows Not measured with the command and no numbers when there is no valid run', () => {
     const html = render(notMeasured)
 

@@ -3,7 +3,7 @@ import { connectorsOutcome } from './useConnectors'
 
 afterEach(() => vi.unstubAllGlobals())
 
-const message = "Couldn't load connectors. Try again."
+const message = "Couldn't load connectors."
 
 describe('connectorsOutcome', () => {
   it('returns the list', async () => {

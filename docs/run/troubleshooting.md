@@ -56,8 +56,9 @@ built for that size when it is first created. If you switch to a model with
 a different size, Plumbline can't use the existing database.
 
 Even a new model with the same vector size needs your documents added
-again. Vectors from two different models can't be compared, and without
-re-adding, answers would quietly draw on poor matches with no error.
+again. Vectors from two different models can't be compared, so answers
+draw on poor matches. Plumbline now notices this and warns you; see
+[Embedding model mismatch](#embedding-model-mismatch).
 
 !!! warning "Data loss"
 
@@ -70,6 +71,38 @@ re-adding, answers would quietly draw on poor matches with no error.
    model and its vector size (see [Configuration](configuration.md)).
 4. Start Plumbline again with `docker compose up` and add your documents
    again.
+
+## Embedding model mismatch
+
+**What you see:** a toast on the chat page. It says your documents were
+indexed with one embedding model but another is configured. It stays until
+you dismiss it with ×, and comes back on the next page load. The sidebar's
+model card also shows an "Embeddings don't match" button that stays until the
+problem is fixed; click it to bring the toast back. When you upload, a message
+names both models and says the documents were indexed with a different one.
+Chat still works, but answers may be poor, and uploads and the sample
+documents are refused until this is fixed.
+Re-uploading a file that is already indexed still succeeds: nothing
+new is stored, so there is nothing to mismatch.
+
+**Why:** `PLUMBLINE_EMBEDDINGS` no longer matches the model that indexed
+your documents. Vectors from different models can't be compared, even when
+they have the same size.
+
+**Two ways to fix it:**
+
+1. Set `PLUMBLINE_EMBEDDINGS` back to the model named as indexed, and
+   restart Plumbline. Nothing is lost.
+2. Keep the new model: delete the documents on the **Documents** page, then
+   upload them again. Re-indexing in place is not available yet; it is
+   tracked in [#200](https://github.com/AaronProbha18/Plumbline/issues/200).
+   If the new model has a different vector size, follow
+   [Changing the embedding model](#changing-the-embedding-model) instead.
+
+The model ids are compared as exact text. If the toast names
+`ollama:nomic-embed-text` and `ollama:nomic-embed-text:latest`, they are
+different to Plumbline even if Ollama treats them as one model: write the id
+the way it was written when the documents were added.
 
 ## Answers are slow on a Mac
 

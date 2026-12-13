@@ -15,7 +15,6 @@ describe('uploadDocument', () => {
 
     expect(await uploadDocument(file)).toEqual({
       kind: 'indexed',
-      message: 'Indexed "Returns Policy" (3 sections).',
     })
     const [url, init] = (fetch as any).mock.calls[0]
     expect(url).toBe('/documents')
@@ -39,28 +38,53 @@ describe('uploadDocument', () => {
 
     expect(await uploadDocument(file)).toEqual({
       kind: 'already-indexed',
-      message: '"Returns Policy" is already indexed.',
     })
   })
 
-  it('shows the supported types for an unsupported file', async () => {
+  it('names the file and the accepted types for an unsupported file, not the backend detail', async () => {
     respond(415, { detail: "unsupported file type '.png'; supported: .docx, .pdf" })
+    const notes = new File(['x'], 'notes.txt')
 
-    const outcome = await uploadDocument(file)
-    expect(outcome.kind).toBe('unsupported')
-    expect(outcome.message).toContain('.docx, .pdf')
+    const outcome = await uploadDocument(notes, undefined, ['.pdf', '.docx']) // not sorted: the detail sorts them
+    expect(outcome).toEqual({
+      kind: 'unsupported',
+      detail: 'Plumbline reads .docx and .pdf files.',
+    })
+  })
+
+  it('falls back to PDF and Word (.docx) until the connector list has loaded', async () => {
+    respond(415, { detail: "unsupported file type '.png'; supported: .docx, .pdf" })
+    const notes = new File(['x'], 'notes.txt')
+
+    expect((await uploadDocument(notes)).detail).toBe('Plumbline reads PDF and Word (.docx) files.')
   })
 
   it('reports an unreadable file', async () => {
     respond(422, { detail: 'unreadable PDF: Stream has ended unexpectedly' })
 
-    expect((await uploadDocument(file)).kind).toBe('unreadable')
+    const outcome = await uploadDocument(file)
+
+    expect(outcome).toEqual({ kind: 'unreadable' }) // nothing of the server's text is kept
+  })
+
+  it('reports an embedding model mismatch, chosen by its code and not by its text', async () => {
+    respond(409, { detail: 'Documents are indexed with a, but PLUMBLINE_EMBEDDINGS is b.', code: 'embedding_model_mismatch' })
+
+    expect(await uploadDocument(file)).toEqual({ kind: 'embedding-mismatch' })
+  })
+
+  it('does not go by the message text: a 409 without the code is a plain failure', async () => {
+    respond(409, { detail: 'Documents are indexed with a, but PLUMBLINE_EMBEDDINGS is b.' })
+    expect(await uploadDocument(file)).toEqual({ kind: 'error' })
+
+    respond(409, { detail: 'x', code: 'something_else' })
+    expect((await uploadDocument(file)).kind).toBe('error')
   })
 
   it('hides internals on server errors', async () => {
     respond(500, { detail: 'psycopg OperationalError at db:5432' })
 
-    expect(await uploadDocument(file)).toEqual({ kind: 'error', message: 'Upload failed. Try again.' })
+    expect(await uploadDocument(file)).toEqual({ kind: 'error' })
   })
 
   it('handles a network failure', async () => {

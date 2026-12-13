@@ -36,7 +36,8 @@ skill orchestrates; the work happens in `rag-plan`, `rag-execute`,
    - Tell the user, then swap `status:ready-for-dev` for
      `status:in-progress` (`gh issue edit <N> --remove-label
      status:ready-for-dev --add-label status:in-progress`), and
-     `bash scripts/board.sh <N> "In Progress"`.
+     `bash scripts/board.sh <N> "In Progress"`, as a publishing chain from
+     `rag-pr`'s "Publishing chains" section.
    - The issue has `answer-quality-change`? Then this run must end with an eval
      result in `verification.md`. Say so now, so the model setup is ready.
    - The issue has `db-change`? Then this run must end with the drift check

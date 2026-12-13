@@ -101,7 +101,7 @@ function Measured({
                   className="h-full rounded-full bg-foreground"
                   style={{ width: `${value * 100}%` }}
                 />
-                <div className="absolute inset-y-[-3px] w-0.5 bg-foreground" style={{ left: `${GATE * 100}%` }} />
+                <div className="absolute inset-y-[-3px] w-0.5 bg-foreground ring-2 ring-background" style={{ left: `${GATE * 100}%` }} />
               </div>
             </li>
           )

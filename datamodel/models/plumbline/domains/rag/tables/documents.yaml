@@ -9,3 +9,4 @@ columns:
   - {name: title, type: text, description: "Title shown to the user."}
   - {name: filename, type: text, description: "Original file name."}
   - {name: connector, type: text, description: "Name of the connector that produced the document."}
+  - {name: embedding_model, type: text, nullable: true, description: "Id of the embedding model (PLUMBLINE_EMBEDDINGS) that made the chunk vectors. NULL means unknown; the app fills it on start."}

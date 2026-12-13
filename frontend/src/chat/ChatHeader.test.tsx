@@ -29,7 +29,24 @@ describe('ChatHeader', () => {
     expect(html).toContain('&lt;script&gt;')
   })
 
-  it('is read-only: no control in it', () => {
-    expect(render('t', 3)).not.toMatch(/<(button|input|select|textarea|a)\b/)
+  it('is read-only: no control in it but the theme switch', () => {
+    const withoutSwitch = render('t', 3).replace(/<button[^>]*role="switch".*?<\/button>/s, '')
+    expect(withoutSwitch).not.toMatch(/<(button|input|select|textarea|a)\b/)
+  })
+
+  it('is one row at any width: title truncates, then scope control, then the switch, nothing wraps', () => {
+    const html = renderToStaticMarkup(
+      <ChatHeader title="A very long chat title that cannot fit at 360 px wide" documentCount={3}>
+        <span>scope control</span>
+      </ChatHeader>,
+    )
+
+    expect(html.indexOf('scope control')).toBeLessThan(html.indexOf('role="switch"'))
+    expect(html.indexOf('<h1')).toBeLessThan(html.indexOf('scope control'))
+    expect(html).not.toContain('flex-wrap') // no second row
+    expect(html).not.toContain('w-full')
+    expect(html).toContain('<div class="min-w-0 flex-1">') // the title takes the spare width
+    expect(html).toMatch(/<h1 class="truncate /)
+    expect(html).toContain('<div class="shrink-0"><span>scope control') // neither control shrinks or moves
   })
 })

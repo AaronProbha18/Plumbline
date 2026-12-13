@@ -31,7 +31,7 @@ def test_answer_row_holds_everything_needed_to_review_it(conn):
         "title": "Doc 1",
         "filename": "handbook.pdf",
         "locator": "p. 1",
-        "text": "not stored",
+        "text": "the passage",
     }
     answer_id = _record(
         conn, {"answer": "14 days [c1]", "citations": [citation], "abstained": False}
@@ -49,10 +49,12 @@ def test_answer_row_holds_everything_needed_to_review_it(conn):
         False,
         [
             {
+                "id": "c1",
                 "document_id": "doc_1",
                 "title": "Doc 1",
                 "filename": "handbook.pdf",
                 "locator": "p. 1",
+                "text": "the passage",
             }
         ],
         "ollama:qwen",

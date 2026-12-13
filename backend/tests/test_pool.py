@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import PoolTimeout
 
+from plumbline.api import deps
 from plumbline.api.app import create_app
 from plumbline.api.deps import Conn
 
@@ -67,6 +68,7 @@ def _closed_port_url():
 
 
 def test_unavailable_postgres_times_out_after_the_borrow_timeout(monkeypatch):
+    monkeypatch.setattr(deps, "BORROW_TIMEOUT", 0.5)
     app = _app(monkeypatch, _closed_port_url())
 
     with TestClient(app) as client:
@@ -77,7 +79,7 @@ def test_unavailable_postgres_times_out_after_the_borrow_timeout(monkeypatch):
             client.get("/_pid")
         elapsed = time.monotonic() - start
 
-    assert 4.5 <= elapsed < 8  # the 5 s borrow timeout ended the request
+    assert 0.4 <= elapsed < 3  # the 0.5 s borrow timeout ended the request
 
 
 def test_pooled_connections_use_utc(database_url, monkeypatch):

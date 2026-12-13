@@ -33,6 +33,7 @@ from plumbline.api.deps import (
 )
 from plumbline.features.collections import service as collections_service
 from plumbline.features.conversations import service as conversations_service
+from plumbline.features.data import service as data_service
 from plumbline.features.documents import service as documents_service
 from plumbline.features.feedback.schemas import FeedbackRequest
 from plumbline.features.feedback.service import record_answer, save_feedback
@@ -176,6 +177,8 @@ def _turn(db, question, result, conversation_id=None, scope=None):
 
 def _citation(document_id):
     return {
+        "id": "c1",
+        "text": f"Passage of {document_id}",
         "document_id": document_id,
         "title": f"Title of {document_id}",
         "filename": "f.pdf",
@@ -524,6 +527,34 @@ def test_job_failed(client, job_runner, job_handlers, spy):
     assert r.json()["result"] is None
 
 
+# data
+
+
+@needs_db
+@pytest.mark.parametrize("include_documents", [False, True])
+def test_delete_everything(client, db, spy, include_documents):
+    deleted = spy(data_service, "delete_everything")
+    _document(db)
+
+    r = check(
+        client,
+        "POST",
+        "/data/delete-everything",
+        deleted,
+        json={"confirm": "delete everything", "include_documents": include_documents},
+    )
+
+    assert set(r.json()) == {
+        "conversations",
+        "answers",
+        "feedback",
+        "unanswered_questions",
+        "jobs",
+        "documents",
+    }  # counts only
+    assert r.json()["documents"] == int(include_documents)
+
+
 # quality
 
 
@@ -650,3 +681,21 @@ def test_model_status(plain, spy, monkeypatch, checked, literal):
     r = check(plain, "GET", "/models/chat/status?refresh=true", chat_status)
 
     assert r.content == literal
+
+
+@needs_db
+def test_embedding_status(client, db, spy, monkeypatch):
+    status = spy(documents_service, "embedding_status")
+    monkeypatch.setenv("PLUMBLINE_EMBEDDINGS", "fake:b")
+    for i, model in enumerate(["fake:a", None, None]):
+        _document(db, f"doc_{i}", f"T{i}")
+        db.execute(
+            "UPDATE documents SET embedding_model = %s WHERE public_id = %s",
+            (model, f"doc_{i}"),
+        )
+
+    r = check(client, "GET", "/models/embeddings/status", status)
+
+    assert r.content == (
+        b'{"status":"mismatch","configured":"fake:b","indexed":["fake:a"],"unrecorded":2}'
+    )
