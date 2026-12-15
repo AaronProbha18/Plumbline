@@ -90,6 +90,7 @@ nav:
       - Privacy: run/privacy.md
       - Troubleshooting: run/troubleshooting.md
       - Showing eval results: run/eval-results.md
+      - Tracing with Langfuse: run/tracing.md
   - Develop:
       - develop/index.md
       - Guides:
